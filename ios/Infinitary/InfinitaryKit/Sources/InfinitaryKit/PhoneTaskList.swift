@@ -28,7 +28,7 @@ public struct PhoneTaskList: Sendable {
             case .earlier: PhoneTaskRowWords.earlier
             }
         }
-        /// The Mac's `OPEN_BY_DEFAULT`: Pinned, Waiting on you, Working, Queued and Earlier always show their rows, with no count.
+        /// Pinned, Waiting on you, Working, Queued and Earlier always show their rows here, with no count.
         public var folds: Bool { self == .group(.backlog) || self == .group(.landed) }
     }
 

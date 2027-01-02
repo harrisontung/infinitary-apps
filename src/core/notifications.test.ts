@@ -380,7 +380,6 @@ describe("CardNotifier", () => {
           at: 1,
         },
         "v2",
-        true,
       ).body;
       expect(drawn.indexOf("The thread loses the line")).toBeGreaterThan(-1);
       expect(drawn.indexOf("The thread loses the line")).toBeLessThan(

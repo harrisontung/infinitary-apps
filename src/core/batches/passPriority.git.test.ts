@@ -1,18 +1,22 @@
 import { expect, it, vi } from "vitest";
 import { METER_ORIGIN, REPO, setup } from "../../../tests/helpers/batchesHarness";
-import { AT, change, type Host, host, run } from "../../../tests/helpers/combineHost";
+import { AT, change, type Host, host, run, write } from "../../../tests/helpers/combineHost";
 import { practiceAt } from "../../../tests/helpers/practiceAt";
-import { type CombineInput, combine, pushAhead, pushBatch } from "./combine";
+import { type CombineInput, combine, pushAhead, pushBatch, pushRef } from "./combine";
 
 // Intent: the ask this file came with. On a busy Mac a fetch of a real pass ran below the UI and
 // was held back past its 30-second limit with a second of work done, so the pass lost its work.
 // So a real pass reaches the project's place at a program's usual priority, and so does a practice
-// run while a batch that came due waits for its tries. Any other practice run stays below the UI,
-// as does all git that has no time limit.
+// run while a batch that came due waits for its tries. INF-24958's ask adds one: "A change's first
+// try runs its Git work at normal priority, not the app's low priority; repeat tries keep today's
+// priority." Any other practice run stays below the UI, as does all other git with no time limit.
 
-/** Each git the app started: its arguments, and whether below the UI. */
+/**
+ * Each git the app started: its arguments, and whether below the UI. A fetch answers the commit it
+ * read and writes no ref, so the ref that commit is then kept at is added to its arguments.
+ */
 const { started, BELOW } = vi.hoisted(() => ({
-  started: [] as { belowUi: boolean; args: string }[],
+  started: [] as { belowUi: boolean; args: string; read?: string }[],
   BELOW: "/usr/bin/env",
 }));
 
@@ -25,8 +29,21 @@ vi.mock("../workspace/gitProcess", async (importOriginal) => {
   return {
     ...real,
     runGitProcess: (...call: Parameters<typeof real.runGitProcess>) => {
-      started.push({ belowUi: call[0] === BELOW, args: call[1].join(" ") });
-      return real.runGitProcess(...call);
+      const git: (typeof started)[number] = {
+        belowUi: call[0] === BELOW,
+        args: call[1].join(" "),
+      };
+      const [, ref, commit = ""] = / update-ref (\S+) (\w{40})$/.exec(git.args) ?? [];
+      const fetch = started.findLast(({ read }) => commit && read?.includes(commit));
+      if (fetch) Object.assign(fetch, { args: `${fetch.args}:${ref}`, read: undefined });
+      started.push(git);
+      const ran = real.runGitProcess(...call);
+      if (git.args.includes(" fetch "))
+        void ran.then(
+          (answer) => Object.assign(git, { read: answer }),
+          () => undefined,
+        );
+      return ran;
     },
   };
 });
@@ -49,7 +66,7 @@ const gauge = (at: Host, n: number) =>
     approvedAt: 1_000 + n,
   });
 
-it("forms a batch at the usual priority and practices the next one below the UI", async () => {
+it("fetches for a batch and for a first try at the usual priority, and writes the batch's commits below the UI", async () => {
   const at = host();
   run(at.home, "config", `url.${at.bare}.insteadOf`, METER_ORIGIN);
   const home = setup(undefined, {
@@ -63,9 +80,11 @@ it("forms a batch at the usual priority and practices the next one below the UI"
   started.length = 0;
   await home.approve(gauge(at, 0));
   await vi.waitFor(() => expect(home.members()).toEqual(["task-part0"]), { timeout: 20_000 });
+  // The commits it writes have no time limit, so nothing cuts them for running late.
+  expect(belowUi(/ (merge-tree|commit-tree) /)).toEqual([true]);
   await home.approve(gauge(at, 1));
   await vi.waitFor(
-    () => expect(belowUi(/ fetch .*task-part1:refs\/infinitary\/practice\//)).toEqual([true]),
+    () => expect(belowUi(/ fetch .*task-part1:refs\/infinitary\/practice\//)).toEqual([false]),
     { timeout: 20_000 },
   );
   await home.pass();
@@ -74,20 +93,18 @@ it("forms a batch at the usual priority and practices the next one below the UI"
 
   expect(belowUi(/ fetch .*task-part0:refs\/infinitary\/batch\//)).toEqual([false]);
   expect(belowUi(/ fetch .*:refs\/infinitary\/batch\//)).toEqual([false]);
-  expect(belowUi(/ fetch .*main:refs\/infinitary\/practice\//)).toEqual([true]);
-  expect(belowUi(/ fetch .*:refs\/infinitary\/practice\//)).toEqual([true]);
-  // The commits it writes have no time limit, so nothing cuts them for running late.
-  expect(belowUi(/ (merge-tree|commit-tree) /)).toEqual([true]);
+  expect(belowUi(/ fetch .*task-part1:refs\/infinitary\/practice\//)).toEqual([false]);
+  expect(belowUi(/ commit-tree .*read gauge 1/)).toEqual([false]);
 });
 
-it("practices at the usual priority only while a due batch waits for its tries", async () => {
+it("runs a change's first try at the usual priority, and its later tries only while a due batch waits for them", async () => {
   const at = host();
-  const line = [0, 1, 2].map((n) => gauge(at, n));
-  const checking = gauge(at, 3);
+  const line = [0, 1, 2, 3].map((n) => gauge(at, n));
+  const checking = gauge(at, 4);
   const none = undefined;
   const home = practiceAt(
     at,
-    { line: line.slice(0, 1) },
+    { line },
     [],
     none,
     none,
@@ -97,8 +114,8 @@ it("practices at the usual priority only while a due batch waits for its tries",
     none,
     (taskId) => taskId === checking.taskId,
   );
+  /** How the run's gits went, for the branch of change `n` as for the rest. */
   const practiced = async (n: number) => {
-    home.set({ line: line.slice(0, n + 1) });
     started.length = 0;
     await home.run();
     return {
@@ -107,20 +124,33 @@ it("practices at the usual priority only while a due batch waits for its tries",
       noLimit: belowUi(/ (merge-tree|commit-tree) /),
     };
   };
+  /** The default branch gains work that clashes with change `n`, so those behind it are tried again. */
+  const lands = (n: number) => {
+    run(at.work, "checkout", "--quiet", "-B", "landed", "origin/main");
+    write(at.work, `src/gauge${n}.ts`, "export const gauge = 'landed';\n");
+    run(at.work, "add", "-A");
+    run(at.work, "commit", "--quiet", "-m", `feat(meter): land gauge ${n}`);
+    run(at.work, "push", "--quiet", "origin", "HEAD:refs/heads/main");
+    run(at.work, "fetch", "--quiet", "origin");
+  };
   const below = { base: [true], branch: [true], noLimit: [true] };
-  expect(await practiced(0)).toEqual(below);
+  expect(await practiced(3)).toEqual({ base: [false], branch: [false], noLimit: [false] });
 
-  home.set({ line: line.slice(0, 2) });
+  lands(0);
+  expect(await practiced(3)).toEqual(below);
+
+  lands(2);
   expect(await home.form(true)).toBeUndefined();
-  expect(await practiced(1)).toEqual({ base: [false], branch: [false], noLimit: [true] });
+  expect(await practiced(3)).toEqual({ base: [false], branch: [false], noLimit: [true] });
 
   // One whose own checks still run is tried after the line, and no batch waits for it.
   await home.tryEarly(checking);
-  expect(belowUi(/ fetch .*task-part3:refs\/infinitary\/practice\//)).toEqual([true]);
+  expect(belowUi(/ fetch .*task-part4:refs\/infinitary\/practice\//)).toEqual([true]);
 
   const formed = await home.form(true);
-  expect(formed?.members.map(({ taskId }) => taskId)).toEqual(["task-part0", "task-part1"]);
-  expect(await practiced(2)).toEqual(below);
+  expect(formed?.members.map(({ taskId }) => taskId)).toEqual(["task-part1", "task-part3"]);
+  lands(1);
+  expect(await practiced(3)).toEqual(below);
 });
 
 it("reads a missing branch's listing at the priority of the combine that asks", async () => {
@@ -144,7 +174,7 @@ it("reads a missing branch's listing at the priority of the combine that asks", 
   }
 });
 
-it("pushes a batch at the usual priority, and what is sent ahead of one below the UI", async () => {
+it("pushes a batch and a version to rebuild on at the usual priority, and what is sent ahead below the UI", async () => {
   const at = host();
   const head = run(at.home, "rev-parse", "HEAD");
   started.length = 0;
@@ -152,6 +182,9 @@ it("pushes a batch at the usual priority, and what is sent ahead of one below th
   expect(belowUi(REMOTE)).toEqual([true]);
   started.length = 0;
   await pushBatch({ repoDir: at.home, branch: "infinitary-batch/one", head, expected: null });
+  expect(belowUi(REMOTE)).toEqual([false]);
+  started.length = 0;
+  await pushRef({ repoDir: at.home, ref: "refs/infinitary/practice/told", head });
   expect(belowUi(REMOTE)).toEqual([false]);
   expect(run(at.bare, "rev-parse", "infinitary-batch/one")).toBe(head);
 });

@@ -40,10 +40,15 @@ export type Run = {
   allowed_at?: string;
   /** Whether it holds the batch's Mac lanes. */
   macs?: boolean;
+  /** The name its workflow gives it, which for HAND_OVER holds the version it hands over. */
+  display_title?: string;
+  /** Whether GitHub has yet to list it: a run just asked for shows from the second time its list is read. */
+  unlisted?: boolean;
 };
 export type Pull = {
   number: number;
   state: string;
+  created_at: string;
   draft: boolean;
   user: { login: string; type: string };
   labels: { name: string }[];
@@ -91,6 +96,8 @@ const WORKFLOWS: Record<string, { id: number; path: string }> = {
 /** The runs GitHub makes for a new version, and the ones it made before the Mac lanes got a run of their own. */
 export const SPLIT = ["ci", "contributors", "contributors-mac"];
 export const WHOLE = ["ci", "contributors"];
+/** The workflow whose run hands one conflicting version over to the crew. */
+export const HAND_OVER = "outside-conflict.yml";
 export const iso = (ms: number) => new Date(ms).toISOString();
 export const MAINTAINER = "maintainer";
 export const MAIN = "d".repeat(40);
@@ -164,6 +171,7 @@ export function addPull(
   const pull: Pull = {
     number,
     state: "open",
+    created_at: iso(world.now),
     draft: false,
     user: { login, type: "User" },
     labels: [{ name: "accepted" }],
@@ -232,6 +240,7 @@ const answerTo = (query: string) => (comment: Comment) =>
  * GitHub's API over `world`. `onWrite` runs just before a write lands, `refuse` answers one with 403,
  * every write is kept in `writes`, each workflow started by name in `woke`, and `reads` counts the
  * requests. `unread` answers a read of the files of one version, or of one pull request, with 502.
+ * `onHandOver` runs just before a version is handed over, and refuses it by throwing.
  */
 export function outsideGitHub(
   world: World,
@@ -239,10 +248,12 @@ export function outsideGitHub(
     onWrite = () => {},
     refuse = () => false,
     unread = () => false,
+    onHandOver = () => {},
   }: {
     onWrite?: (kind: Write, run: Run) => void;
     refuse?: (kind: Write, run: Run) => boolean;
     unread?: (read: "comparison" | "list" | "folder", of: string) => boolean;
+    onHandOver?: (number: number, version: string) => void;
   } = {},
 ) {
   const writes: string[] = [];
@@ -258,6 +269,7 @@ export function outsideGitHub(
     world.runs
       .filter(
         (run) =>
+          !run.unlisted &&
           (!asked.status || run.status === asked.status || run.conclusion === asked.status) &&
           (!asked.head_sha || run.head_sha === asked.head_sha) &&
           (!asked.event || run.event === asked.event) &&
@@ -313,9 +325,11 @@ export function outsideGitHub(
     rest: {
       actions: {
         listWorkflowRunsForRepo: async (asked: Asked) => ({ data: runs(asked) }),
-        listWorkflowRuns: async (asked: Asked) => ({
-          data: Object.assign(runs(asked), { workflow_runs: runs(asked) }),
-        }),
+        listWorkflowRuns: async (asked: Asked) => {
+          const listed = runs(asked);
+          if (asked.workflow_id === HAND_OVER) for (const run of world.runs) delete run.unlisted;
+          return { data: Object.assign([...listed], { workflow_runs: listed }) };
+        },
         listJobsForWorkflowRun: async ({ run_id }: Asked) => ({
           data: [
             ...(world.jobs[run_id as number] ?? []).map((name) => ({
@@ -345,6 +359,17 @@ export function outsideGitHub(
           data: { run_started_at: runOf(run_id).allowed_at },
         }),
         createWorkflowDispatch: async ({ workflow_id, ref, inputs }: Asked) => {
+          if (workflow_id === HAND_OVER) {
+            const { pull, version } = inputs as { pull: string; version: string };
+            onHandOver(Number(pull), version);
+            addRun(world, "outside-conflict", {
+              event: "workflow_dispatch",
+              conclusion: "success",
+              head_sha: world.main,
+              display_title: `Conflict near its turn · #${pull} at ${version}`,
+              unlisted: true,
+            });
+          }
           woke.push({ workflow: workflow_id, ref, inputs });
         },
         approveWorkflowRun: async ({ run_id }: Asked) => go("approve", run_id),
@@ -408,9 +433,12 @@ export function outsideGitHub(
               (pull) => pull.state === "open" && pull.labels.some((each) => each.name === label),
             )
             .map((pull) =>
-              asRead(pull, ({ number, head, mergeable }) => ({
+              asRead(pull, ({ number, created_at, draft, head, mergeable }) => ({
                 number,
+                createdAt: created_at,
+                isDraft: draft,
                 headRefOid: head.sha,
+                headRefName: head.ref,
                 mergeable: mergeable === null ? "UNKNOWN" : mergeable ? "MERGEABLE" : "CONFLICTING",
                 headRepository: head.repo && { nameWithOwner: head.repo.full_name },
                 comments: { nodes: (world.comments[number] ?? []).map(answerTo(query)) },

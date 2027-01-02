@@ -37,6 +37,11 @@ export async function raiseNewVersionCard(
   });
   const from = await sharedCopies.drafting(changing.id, undefined, id);
   if (!from) throw new Error("The settings home holds no runbook to share");
+  // Mine's read links the home's runbooks by name; a share under another repository's id would be another listing's.
+  await sharedCopies.view(false);
+  const linked = sharedCopies.links().find((link) => link.kind === "runbook" && link.item === id);
+  if (!linked?.repositoryId)
+    throw new Error("The settings home lists no repository for its runbook");
   const shared: ShareAskFacts = {
     own: { item: from.item, state: from.state },
     change: "list",
@@ -49,6 +54,8 @@ export async function raiseNewVersionCard(
       name,
       author: STUB_LOGIN,
       repository: `https://github.com/${STUB_LOGIN}/${id}`,
+      repositoryId: linked.repositoryId,
+      folder: undefined,
       versions: [{ version: VERSION, commit: "b".repeat(40), listedOn: "2026-12-12" }],
     }),
     before: null,

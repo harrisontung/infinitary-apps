@@ -38,6 +38,7 @@ import type {
   MergeWays,
 } from "../../src/shared/batches";
 import type { Said } from "../../src/shared/i18n/said";
+import { confirmedFirst } from "./confirmedFirst";
 import { freshDatabase } from "./database";
 
 /**
@@ -1001,7 +1002,7 @@ export function setup(
       branchCode,
     };
     return {
-      batches: new Batches(untilClosed(options, isClosed)),
+      batches: confirmedFirst(new Batches(untilClosed(options, isClosed)), confirmedStories),
       close: () => {
         closed = true;
       },
@@ -1093,9 +1094,10 @@ export function setup(
         body,
         ...(squashSubject ? { squashSubject } : {}),
       };
-      confirmedStories.set(taskId, story);
       return app.batches.revise(REPO, story, sameFiles);
     },
+    /** A newer story is saved for another version, so the one the task confirmed no longer counts. */
+    setAside: (change: BatchChange) => void confirmedStories.delete(change.taskId),
     /** The next `times` reads of a merged batch's landed commits cannot fetch the default branch. */
     landedUnreadFor(times: number) {
       landedUnread = times;

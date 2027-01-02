@@ -68,6 +68,8 @@ export function taskProtocolFixture(
     place?: (
       record: import("../../src/core/storage/taskRecords").TaskRecord,
     ) => import("@shared/tasks").TaskPlace;
+    sandbox?: ConstructorParameters<typeof TaskProtocol>[0]["sandbox"];
+    crewMove?: ConstructorParameters<typeof TaskProtocol>[0]["crewMove"];
     modelLabel?: (model: string) => string | undefined;
     actions?: (
       record: import("../../src/core/storage/taskRecords").TaskRecord,
@@ -116,6 +118,8 @@ export function taskProtocolFixture(
     tasks,
     workPosture: options.workPosture,
     ...(options.place ? { place: options.place } : {}),
+    ...(options.sandbox ? { sandbox: options.sandbox } : {}),
+    ...(options.crewMove ? { crewMove: options.crewMove } : {}),
     repos: {
       get: (id: string) =>
         id === "r1"

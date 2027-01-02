@@ -1017,7 +1017,7 @@ export class FirstmateContext {
       secrets_locked: whole(
         this.options.secretAsks?.restartLocked?.()
           ? // i18n-exempt: served to the first mate model, not shown to a person
-            "Secrets started locked on Linux. Point the captain to the unlock card in any computer’s window, or Settings → Secrets if hidden. Never write an unlock script or ask for the password."
+            "Secrets started locked on Linux. Point the captain to the unlock card in any computer’s window, or Settings → Secrets if hidden; on a phone, Settings → Secrets approvals. Never write an unlock script or ask for the password."
           : undefined,
       ),
       // Per project, so a count that moves sends that project's count alone (INF-16819).

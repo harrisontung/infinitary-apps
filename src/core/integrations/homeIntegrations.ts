@@ -135,7 +135,7 @@ export function startHomeIntegrations(options: {
   cloud: CloudSandboxes;
   now: () => number;
   emit: CoreEventSink;
-  /** Where heard directions can let a write go, for Settings (`directionYeses`). */
+  /** Where confirmed directions can let a write go, for Settings (`directionYeses`). */
   directionYeses?: () => NonNullable<IntegrationPlacesView["directions"]>;
   /** The computer port, read late because it starts after the integrations. */
   port: () => ComputerPort;

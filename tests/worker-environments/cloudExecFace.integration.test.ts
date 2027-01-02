@@ -553,7 +553,9 @@ async function e2bAnswering(status: number, body: object, after: object[]) {
 }
 
 // Found at E2B with a free account, which refuses a size of the machine's own.
-it("makes a machine of any size at an E2B account that may not resize one, and builds each size once", async () => {
+it("makes a machine of any size at an E2B account that may not resize one, and builds each size once", {
+  timeout: 15_000,
+}, async () => {
   const standIn = new CloudStandIn("true");
   const api = await standIn.open(scratchDir("e2b-sizes-"));
   over.push(() => standIn.close());

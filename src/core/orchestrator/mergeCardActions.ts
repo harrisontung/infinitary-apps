@@ -26,6 +26,7 @@ import { opensPullRequest, type RepoView, reviewGateOn } from "@shared/repos";
 import type { Rigor } from "@shared/rigor";
 import { MERGE_WORDS, mergeWordsFor, REVIEW_CAREFULLY_WORDS } from "@shared/vocabulary";
 import { currentChange } from "../storage/changeProjection";
+import { wordsCardFact } from "../storage/choiceLine";
 import type { TaskRecord } from "../storage/taskRecords";
 import { TaskGraphRefusal } from "../tasks/taskGraph";
 import { TaskService } from "../tasks/taskService";
@@ -321,7 +322,7 @@ export class MergeCardActions {
     // goes in by its project's way, a batched one in the next batch (INF-4196).
     const delivery = this.core.facts.taskDelivery(record.id);
     const merge = card.actions.map(mergeEffectOf).find(Boolean);
-    // An outside pull request its review put in the next batch reads as a batched change does.
+    // A pull request its review put in the next batch reads as a batched change does.
     const reviewed = merge?.review
       ? record.delivery?.mergeReviews?.find((item) => item.id === merge.review)
       : record.delivery?.checkTarget;
@@ -354,8 +355,10 @@ export class MergeCardActions {
     // review"): the click sends it for review, whatever its checks read, since
     // checks that skip drafts start only then. A sign-in the host lets merge
     // past the review keeps the plain merge words: its click marks the draft
-    // ready and merges at once (INF-8780, the captain's answer). So does one
-    // already approved, and one no review is asked of since the switch went off.
+    // ready and merges at once (INF-8780, the captain's answer), or once the
+    // checks ready starts pass (`clickPassesReview`).
+    // So does one already approved, and one no review is asked of since the
+    // switch went off.
     if (!merge?.review && offersReviewDraft(record.delivery)) {
       const draft = offeredDraftReview(record.delivery);
       return draft?.signInMaySkip || (gateOn ? !owed : !reviewHolds(draft) || draft?.projectRule)
@@ -401,6 +404,8 @@ export class MergeCardActions {
     if (!record || passesHold(action) || mergeEffectOf(action)?.review) return false;
     if (action.label === MERGE_WORDS.sendForReview || action.label === MERGE_WORDS.onceApproved)
       return false;
+    // The draft's plain words hold with the project's switch off too, where nothing is owed.
+    if (offeredDraftReview(record.delivery)?.signInMaySkip) return true;
     const owed = owedProjectReview(record.delivery, reviewGateOn(this.repoOf(record)));
     return owed?.kept?.signInMaySkip === true;
   }
@@ -674,6 +679,7 @@ export class MergeCardActions {
       holds: ["checks"],
       until: "version",
       ...target,
+      card: card.id,
       at: this.core.now(),
     };
     this.core.options.tasks.delivery.recordPermissionRecords(
@@ -684,7 +690,7 @@ export class MergeCardActions {
         actor: "captain",
         feed: true,
         text: overrideWords(override),
-        data: { news: true, said: overrideRestSaid(override) },
+        data: { news: true, said: overrideRestSaid(override), ...wordsCardFact(card.id) },
       },
     );
     this.core.overrides.overrideNoticed(taskId, override);

@@ -157,6 +157,7 @@ class CardsSwipeJourney : CardBodyJourney() {
         planCritique()
         findingAdvice()
         reviewCarefullyPick()
+        allowMenuPicks()
     }
 
     /** #1316: neither the swipe menu nor a tap sends Discard without confirmation. */
@@ -231,8 +232,15 @@ class CardsSwipeJourney : CardBodyJourney() {
         waitForAction("order-last", "sign")
         assertNull("The diagram card stays unanswered", swipeState().past["order-diagram"])
 
-        // 13. A tapped choice takes its card off the deck, brings up the card drawn under it, and goes once.
+        // 13. A tapped choice takes its card off the deck, brings up the card drawn under it and waits as a throw does: Undo
+        //     brings the card back, and tapped again it goes once.
         reveal(By.res("card-action-confirm-plan"), "the diagram card's main choice").tapWhenStill()
+        requireVisible(By.res("card-title").text(fourth), "the card drawn under the tapped card")
+        tap(UNDO)
+        requireVisible(By.res("card-title").text(diagram), "the tapped card, brought back by Undo")
+        CardNodes.staysTrue(HOLD_PAST_MS, "The tapped choice Undo took back reached the computer") { swipeState().past["order-diagram"] == null }
+        waitForShownBodyRevealed()
+        reveal(By.res("card-action-confirm-plan"), "the diagram card's main choice again").tapWhenStill()
         requireVisible(By.res("card-title").text(fourth), "the card drawn under the tapped card")
         requireAbsent(By.res("card-title").text(diagram), "A tapped choice takes its card off the deck")
         waitForAction("order-diagram", "confirm-plan")
@@ -428,6 +436,77 @@ class CardsSwipeJourney : CardBodyJourney() {
         waitFor("the computer taking $action with the picked model") {
             home("swipe-review-presses", method = "GET").optJSONObject(action)?.optString("model") == fixture.getString("modelKey")
         }
+
+    /**
+     * The ask, "give the "allow" button a dropdown to select "which kind of yes", rather than adding more and more buttons"
+     * (INF-18856's approved plan): on a held change and on a cost limit the picked yes names the button and the line above
+     * it, and the throw toward the main side names and gives that same yes. The computer's own record of each card says
+     * which yes it took. The plan's pick is a part of the card's shared draft: the computer reads the phone's, and the
+     * phone shows another screen's. A computer from before the menu keeps a button for each yes.
+     */
+    private fun allowMenuPicks() {
+        val fixture = home("allow-cards")
+        val integration = fixture.getString("integration")
+        val cost = fixture.getString("cost")
+        val reach = By.res("allow-reach")
+
+        showCard(integration)
+        waitForShownBodyRevealed()
+        val once = By.res("card-action-once")
+        val task = By.res("card-action-task")
+        reveal(By.res("allow-menu"), "the held change's one Allow button")
+        home("allow-older-home")
+        assertTrue("An older computer's card has no menu\n${dump()}", waitForGone(By.res("allow-menu"), OUT_OF_REACH_MS + REACH_MS))
+        reveal(task, "a button for each of an older computer's yeses")
+        reveal(By.res("card-action-always"), "the older computer's widest yes")
+        reveal(once, "the older computer's narrowest yes")
+        assertFalse("An older computer's card has no line on one yes's reach", exists(reach))
+        picture("allow-older-computer")
+        home("scene-current-home")
+        assertTrue("A current computer's yeses are one button\n${dump()}", waitForGone(task, OUT_OF_REACH_MS + REACH_MS))
+        waitForShownBodyRevealed()
+        reveal(By.copy(once).text("Allow only this time"), "the held change's one Allow button")
+        assertFalse("The card's yeses are one button", exists(By.res("card-action-task")) || exists(By.res("card-action-always")))
+        requireVisible(By.copy(reach).text("Covers this one request."), "how far only this time reaches")
+        picture("allow-integration")
+        longPressUntil(once, "the Allow button's words", By.res("allow-place"), "the rows of the Allow menu")
+        picture("allow-integration-menu")
+        tap(By.res("allow-task"))
+        requireVisible(By.res("card-action-task").text("Allow for this task"), "the button naming the yes picked on it")
+        requireVisible(By.copy(reach).textContains("in octo/harbour-charts, until the task closes."), "how far the task's yes reaches")
+        picture("allow-integration-picked")
+        waitFor("the card's draft holding the pick") { home("allow-cards-picked", method = "GET").optString("integration") == "task" }
+        // The buttons can lie below the fold of a long card; the throw is made by its title.
+        reveal(By.res("card-title").text(integration), "the held change's title")
+        throwCard(main = true, title = integration)
+        requireVisible(By.copy(UNDO).descEndsWith("Allow for this task"), "Undo naming the picked yes")
+        waitForAllowed("integration", "task")
+
+        showCard(cost)
+        waitForShownBodyRevealed()
+        reveal(By.res("card-action-allow-more").textEndsWith(" more"), "the cost card starting on more within a limit")
+        // The picked yes's words can wrap the buttons onto a row below a small screen's fold.
+        home("allow-cards-elsewhere")
+        requireVisible(By.copy(reach).textEndsWith("until the task closes."), "how far another screen's pick reaches")
+        reveal(By.res("card-action-no-limit"), "another screen's pick")
+        home("allow-cards-elsewhere-start")
+        requireVisible(By.copy(reach).textContains("up to $"), "how far the start reaches")
+        reveal(By.res("card-action-allow-more"), "another screen's return to the start")
+        reveal(By.res("allow-menu"), "the cost card's Allow menu chevron").tapWhenStill()
+        requireVisible(By.res("allow-no-limit"), "the cost card's no limit row")
+        picture("allow-cost-menu")
+        tap(By.res("allow-no-limit"))
+        val noLimit = By.res("card-action-no-limit").text("Allow with no limit")
+        requireVisible(noLimit, "the button naming no limit")
+        requireVisible(By.copy(reach).text("Covers this task and its parts, until the task closes."), "how far no limit reaches")
+        picture("allow-cost-picked")
+        reveal(noLimit, "Allow with no limit").tapWhenStill()
+        waitForAllowed("cost", "no-limit")
+    }
+
+    /** The computer's record of the card reads the yes it took. */
+    private fun waitForAllowed(card: String, action: String) =
+        waitFor("the computer taking $action on the $card card") { home("allow-cards-answered", method = "GET").optString(card) == action }
 
     private class SwipeState(val open: List<String>, val minimized: List<String>, val past: Map<String, String>)
 

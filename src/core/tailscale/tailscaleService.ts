@@ -169,8 +169,9 @@ function mapBackendState(backendState: string | undefined): TailscaleState {
     case "Running":
       return "running";
     case "NeedsLogin":
-    case "NeedsMachineAuth":
       return "needs-login";
+    // Signed in, and the network has yet to approve this computer.
+    case "NeedsMachineAuth":
     case "Starting":
     case "NoState":
       return "starting";
@@ -247,7 +248,7 @@ function readHeaderLine(socket: Socket, timeoutMs = HEADER_TIMEOUT_MS): Promise<
  * Owns this computer's built-in Tailscale device (`infinitary-tailscale` on tsnet).
  *
  * - Off by default; starts only when enabled in Settings -> Devices or via the
- *   first mate's consent card.
+ *   first mate's consent card, or by `infinitary tailscale on` (docs/run.md).
  * - Spawns the helper via `hostEnv()` with private state in `userData/tailscale`
  *   (mode 0700) and log upload compiled out.
  * - Starts the helper again by itself whenever it ends or fails to start while
@@ -992,11 +993,13 @@ export class TailscaleService {
     }
     if (ev.event === "status") {
       if (!this.current.enabled) return;
+      const state = mapBackendState(ev.backendState);
       this.updateStatus({
         enabled: true,
         available: true,
-        state: mapBackendState(ev.backendState),
-        ...(ev.authUrl ? { authUrl: ev.authUrl } : {}),
+        state,
+        // The helper names the page of a sign-in that ended until it runs.
+        ...(ev.authUrl && state === "needs-login" ? { authUrl: ev.authUrl } : {}),
         ...(ev.account ? { account: ev.account } : {}),
         ...(ev.tailnet ? { tailnet: ev.tailnet } : {}),
         ...(ev.selfName ? { deviceName: ev.selfName } : {}),

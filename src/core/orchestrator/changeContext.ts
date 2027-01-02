@@ -35,6 +35,7 @@ import type { StepRunner } from "../freeze/passSteps";
 import { currentChange, openedByTask, storyNumberOf } from "../storage/changeProjection";
 import type { TaskRecord } from "../storage/taskRecords";
 import type { TaskService } from "../tasks/taskService";
+import { resolveCommit } from "../workspace/changeReading";
 import { checkoutOf, git, REMOTE_TIMEOUT_MS } from "../workspace/git";
 import type { RepoRegistry } from "../workspace/repoRegistry";
 import type { WorkspaceService } from "../workspace/workspaceService";
@@ -592,21 +593,18 @@ export class ChangeContext {
    * project's folder `dir` from the host's own ref of its pull request's
    * head when it is no commit there: the crew's update on the contributor's
    * branch lives in their repository and, for a task on a computer that
-   * runs work, in that computer's working copy, so neither the task's branch
+   * runs work, in that computer's working copy, and so does one on a branch
+   * of the project that is not the task's own, so neither the task's branch
    * nor `branchHome` brings it here (docs/forge.md, "A requested merge").
    * Answers that host ref when its fetch failed, else undefined.
    */
   async reviewHeadHome(record: TaskRecord, dir: string, head: string): Promise<string | undefined> {
     const review = record.delivery?.checkTarget;
-    if (!review || !isForkReview(review)) return undefined;
+    if (!review || !(review.batch || isForkReview(review))) return undefined;
     const ref = REQUEST_HEAD_REFS[review.kind]?.(review.number);
     const id = head.trim();
     if (!ref || !id) return undefined;
-    const here = await git(dir, ["cat-file", "-e", `${id}^{commit}`]).then(
-      () => true,
-      () => false,
-    );
-    if (here) return undefined;
+    if (await resolveCommit(dir, id)) return undefined;
     return git(
       dir,
       ["fetch", "--quiet", "--no-tags", "origin", `+${ref}:${REQUEST_HEAD_REF}${review.number}`],
@@ -667,10 +665,7 @@ export class ChangeContext {
     // Another task's branch at the exact commit a repair declared carries that repair's
     // declaration, and is measured from the version that repair was verified on.
     const hasBound = Boolean(record?.repairSet?.fixes.some((f) => f.boundCommit));
-    const at =
-      hasBound || kept.length
-        ? await git(dir, ["rev-parse", "--verify", "--quiet", `${head}^{commit}`]).catch(() => head)
-        : head;
+    const at = hasBound || kept.length ? ((await resolveCommit(dir, head)) ?? head) : head;
     const repair = record && fixOf ? declarationOf(record, { taskId: fixOf, head: at }) : undefined;
     // The held version verified for this exact version, in line or in the batch, comes first,
     // as the combine reads it (`carried`): another version of the task lends it none.

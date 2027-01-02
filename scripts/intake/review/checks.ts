@@ -37,6 +37,7 @@ export const CHECKS = [
   "migration-order",
   "node-imports",
   "old-names",
+  "page-answers",
   "page-notes",
   "panel-reads",
   "phone-owner-witnesses",

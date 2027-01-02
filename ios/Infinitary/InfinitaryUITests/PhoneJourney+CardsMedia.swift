@@ -302,6 +302,7 @@ extension PhoneJourney {
         // choice above, and on the merge part's note Done (testMergeCard).
         tapOnPhone(gotIt)
         XCTAssertTrue(cardHeading(note).waitForAbsence(timeout: 10), app.debugDescription)
+        try await undoRunsOut(closing: note)
         let closed = try await home("card-state", method: "GET")
         XCTAssertNotNil(closed["note"] as? [String: Any])
         XCTAssertEqual(closed["leaks"] as? Int, 0)

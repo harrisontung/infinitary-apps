@@ -37,12 +37,21 @@ type RecordedCopy = {
   repoDir: string;
   /** Read from a folder at an app's place that is a repository itself (`workspaceAt`). */
   standsAlone?: true;
+  /** The app's own record says the task is open with its copy at `cwd`, which decides for a copy made before copies had marks. */
+  recorded?: true;
 };
 
 /** True when `path` is `folder` itself or anywhere beneath it. */
 export function holds(folder: string, path: string): boolean {
   const rel = relative(resolve(folder), resolve(path));
   return rel === "" || (rel !== ".." && !rel.startsWith(`..${sep}`) && !isAbsolute(rel));
+}
+
+/** Why nothing is made or changed at a task's place that holds files git reads as no working copy. */
+export function historyUnread(dir: string): Error {
+  return new Error(
+    `Infinitary cannot read the work history in ${dir}. The working copy stays here until its history can be read.`,
+  );
 }
 
 /**
@@ -74,8 +83,9 @@ export async function markCheckout(cwd: string, taskId: string): Promise<void> {
  * folder. A copy is the task's by its mark; `HANDOVER_REF` marks one the pool
  * was still handing over when a start was cut short. With no mark there, or
  * none git can read, the app's note of the copy decides. With no note either,
- * the copy was made before copies had them, and is the task's only on the
- * task's own branch in its own repository. A folder with no `.git` is no
+ * the copy was made before copies had them, and is the task's only in the
+ * task's own repository, on the task's own branch or while its task is
+ * recorded as open there (`recorded`). A folder with no `.git` is no
  * copy, unless a disk mounted on the copy hides it, which refuses. A task
  * that works in its project's folder has no copy to tell apart, so that
  * folder is its own.
@@ -99,10 +109,11 @@ export async function folderAtCopy(copy: RecordedCopy): Promise<FolderAtCopy> {
     if (marks.includes(copyMarkFor(taskId)) || marks.includes(HANDOVER_REF)) return "own";
     if (marks.length) return "foreign";
     if (noted !== "none") return noted === "own" ? "own" : "foreign";
-    const head = await git(cwd, ["rev-parse", "--symbolic-full-name", "HEAD"]);
-    if (!head.startsWith("refs/heads/")) return "foreign";
     const project = await repositoryAt(cwd);
     if ((await commonDir(project)) !== (await commonDir(repoDir))) return "foreign";
+    if (copy.recorded) return "own";
+    const head = await git(cwd, ["rev-parse", "--symbolic-full-name", "HEAD"]);
+    if (!head.startsWith("refs/heads/")) return "foreign";
     const on = head.slice("refs/heads/".length);
     return on === branch || (await taskOfBranch(project, on)) === taskId ? "own" : "foreign";
   } catch {

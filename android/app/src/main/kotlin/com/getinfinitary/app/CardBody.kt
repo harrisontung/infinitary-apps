@@ -26,6 +26,7 @@ import androidx.webkit.WebMessageCompat
 import androidx.webkit.WebViewAssetLoader
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
+import com.getinfinitary.kit.PhoneAllowMenu
 import com.getinfinitary.kit.PhoneCard
 import com.getinfinitary.kit.PhoneCardAssets
 import com.getinfinitary.kit.PhoneCardDirection
@@ -62,6 +63,17 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.ByteArrayInputStream
 import kotlin.math.abs
+
+/**
+ * Answers a page's ask with what a read brought, written as text off the UI thread: writing a whole board on it held the
+ * app each time a panel read one (`docs/android/ui-thread.md`). A page that no longer stands hears nothing.
+ */
+internal suspend fun postRead(reply: JavaScriptReplyProxy, id: Double, value: JsonElement, stands: () -> Boolean) {
+    val text = withContext(Dispatchers.Default) {
+        PhoneJson.write(JsonObject(mapOf("id" to JsonPrimitive(id), "ok" to JsonPrimitive(true), "value" to value)))
+    }
+    if (stands()) reply.postMessage(text)
+}
 
 /**
  * One card's body: the generated card runtime (`CardHost.generated.js`) in a sandboxed Android System WebView, the
@@ -352,7 +364,7 @@ class CardBody(
         val effects = card.actions.filter { it["effect"] != null && it["effect"] !is JsonNull }.mapNotNull { it["id"].text }.toSet()
         val actions = card.actions.mapNotNull { it["id"].text }.filter { it !in effects }
         val fields = mutableMapOf<String, JsonElement>(
-            "body" to JsonPrimitive(card.body),
+            "body" to JsonPrimitive(PhoneAllowMenu.body(card, session.drafts.takesAllow.value)),
             "theme" to JsonPrimitive(if (dark) "dark" else "light"),
             "colorTheme" to colorTheme,
             "textScale" to JsonPrimitive(PhoneTextSize.scale(resources.configuration.fontScale)),
@@ -593,6 +605,7 @@ class CardBody(
             if (error == null) fields["value"] = value ?: JsonPrimitive(true) else fields["error"] = JsonPrimitive(error)
             reply.postMessage(PhoneJson.write(JsonObject(fields)))
         }
+        suspend fun answerRead(value: JsonElement) = postRead(reply, id, value) { !closed }
         val type = payload["type"].text
         if (type != null && (type == "press" || type.startsWith("capture-"))) {
             val capture = capture ?: return answer(JsonPrimitive(false))
@@ -671,7 +684,7 @@ class CardBody(
                 // The page checked the body names the file; `assets` checks it is a minted data file's name once more.
                 val name = payload["name"].text ?: return answer(null, PhoneMessages.`phoneCardWebNoDataFile`())
                 reads.launch {
-                    try { answer(JsonPrimitive(assets.data(name))) } catch (error: Exception) {
+                    try { answerRead(JsonPrimitive(assets.data(name))) } catch (error: Exception) {
                         if (error is CancellationException) throw error
                         answer(null, error.message ?: PhoneMessages.`phoneCardWebDataUnreadable`())
                     }
@@ -682,7 +695,7 @@ class CardBody(
                 val name = payload["name"].text ?: return answer(null, PhoneMessages.`phoneCardWebNoDataFile`())
                 val offset = payload["offset"].numeric ?: return answer(null, PhoneMessages.`phoneCardWebNoDataFile`())
                 reads.launch {
-                    try { answer(assets.library(name, offset.toInt())) } catch (error: Exception) {
+                    try { answerRead(assets.library(name, offset.toInt())) } catch (error: Exception) {
                         if (error is CancellationException) throw error
                         answer(null, error.message ?: PhoneMessages.`phoneCardWebDataUnreadable`())
                     }
@@ -700,7 +713,7 @@ class CardBody(
                     ?: return answer(null, PhoneMessages.`phoneCardWebCannotDo`())
                 if (channel == PhoneCardDirection.ask && !followsDirections) { followsDirections = true; hearReads() }
                 reads.launch {
-                    try { answer(session.panelAsk(channel, payload["args"].list)) } catch (error: Exception) {
+                    try { answerRead(PhoneJson.obj("value" to session.panelAsk(channel, payload["args"].list))) } catch (error: Exception) {
                         if (error is CancellationException) throw error
                         answer(null, error.message ?: PhoneMessages.`phoneCardWebCannotDo`())
                     }

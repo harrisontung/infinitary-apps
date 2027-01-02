@@ -1,7 +1,7 @@
 import type { CardAction, CardActionSource } from "@shared/cards";
 import { secretUseAnswerOf } from "@shared/secrets";
 import { CHANGE_SETTING_OP } from "@shared/settingPress";
-import { TERMINAL_STEP_OP } from "@shared/terminalStep";
+import { TERMINAL_HERE_OP, TERMINAL_STEP_OP } from "@shared/terminalStep";
 import { BUILD_ROW_ALWAYS_FIELD, BUILD_ROW_ALWAYS_VALUE } from "@shared/writeAsk";
 
 /**
@@ -30,7 +30,7 @@ export type ChoiceSource = CardActionSource | "voice";
  *   that skip them).
  * - A setting's own card (`CHANGE_SETTING_OP`), such as what a computer may
  *   do, which outlasts the call.
- * - Run in Terminal, a step the captain runs in their own terminal.
+ * - Run in Terminal and Run here, a step the captain runs in a terminal.
  * - Keep and Bring into Secrets, whose values only the window's fields send.
  * - Every open effect but a browser hand-off's: Settings and the rest open in
  *   the window that pressed, and a voice's press has no window to open them
@@ -60,6 +60,7 @@ export function clickOnlyForVoice(
   if (effect.kind === "host")
     return (
       effect.op === TERMINAL_STEP_OP ||
+      effect.op === TERMINAL_HERE_OP ||
       effect.op === CHANGE_SETTING_OP ||
       effect.op === "secrets-keep" ||
       effect.op === "secrets-bring" ||

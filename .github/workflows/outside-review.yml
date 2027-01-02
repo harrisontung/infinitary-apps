@@ -3,7 +3,8 @@ name: outside-review
 # Reviews outside pull requests before their checks run (docs/outside-intake.md,
 # "Reviewed on GitHub"; docs/public-ci.md, "Intake"). A list with no model
 # picks versions and writes each change as text; per version, main's own checks
-# run over it with no key, a reviewer reads it, three readers each look for one
+# run over it with no key, a reviewer reads it and may ask what main's own code
+# does, a job with no key tries that on main, three readers each look for one
 # kind of fault, and a last one checks every finding, all with Claude Code
 # signed in by a dedicated Claude plan's token; a script with no model keeps
 # only what the last one confirms and decides. While GITHUB_REVIEWS in
@@ -15,9 +16,14 @@ name: outside-review
 # Fences, held by tests/outside-review-workflow.test.ts: it never starts on a
 # pull request event and never checks out a pull request's code; the list reads
 # it from git as text, and the checks job lays it over main's files as data,
-# where scripts/intake/review/load-guard.mjs refuses to load any of it as code;
-# every job runs on GitHub's hosted Ubuntu, and the checks job alone uses a
-# cache, for pnpm and before it fetches the change; only the post job can write,
+# in the steps outside-checks.yml runs too (.github/actions/outside-checks), and
+# scripts/intake/review/load-guard.mjs refuses to load any of it as code;
+# the try job is handed the vetted tries alone, and runs what the reviewer
+# wrote behind scripts/intake/review/try-fence.sh, which shows it only main as
+# it stood, with no network, no key and no right to anything else on its
+# machine; every job runs on GitHub's hosted Ubuntu, and
+# those two alone use a cache, for pnpm and before anything of a change or a
+# try is there; only the post job can write,
 # on main alone, with no agent and no plan token; that token is a secret of the
 # intake-agents environment, which admits only main, and only the three agent
 # steps read it; the agents run with no shell, no web tool and no write tool
@@ -205,8 +211,6 @@ jobs:
       matrix:
         pick: ${{ fromJSON(needs.list.outputs.picks) }}
     env:
-      INDEX: ${{ matrix.pick.index }}
-      HEAD: ${{ matrix.pick.head }}
       VERSIONS: ${{ inputs.versions }}
       MAIN_THEN: ${{ matrix.pick.main }}
     steps:
@@ -228,31 +232,32 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         timeout-minutes: 5
         with: *checks-checkout
-      - uses: ./.github/actions/pnpm
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
-        with:
-          node-version: 24
-      # Main's own packages, from main's own lockfile and with no install script,
-      # before any file of the change is on this machine. A trial compares with
-      # main as it was, in a folder of its own beside the checkout that runs it.
-      - name: Lay out main with its packages
+      # A trial compares with main as it was at its version's moment.
+      - name: Refuse a trial's pick that names no commit of main
         run: |
-          if [ -n "$VERSIONS$MAIN_THEN" ] && [ -z "$MAIN_THEN" ]; then
+          if [ -n "$VERSIONS" ] && [ -z "$MAIN_THEN" ]; then
             echo "::error::This trial's pick names no commit of main, and today's main may hold the answer."
             exit 1
           fi
-          git worktree add --detach "$RUNNER_TEMP/tree" "${MAIN_THEN:-HEAD}"
-          pnpm --dir "$RUNNER_TEMP/tree" install --frozen-lockfile --ignore-scripts
-      - name: Fetch the version as git objects
-        run: git fetch origin --no-tags --no-write-fetch-head "$HEAD"
-      - name: Run main's checks over it, loading none of it as code
-        run: |
-          mkdir -p "$RUNNER_TEMP/out"
-          node scripts/intake/review/checks.ts --tree "$RUNNER_TEMP/tree" --head "$HEAD" --out "$RUNNER_TEMP/out/checks-$INDEX.json"
+      # The steps outside-checks.yml runs too.
+      - uses: ./.github/actions/outside-checks
+        with:
+          head: ${{ matrix.pick.head }}
+          main: ${{ matrix.pick.main }}
+          out: ${{ runner.temp }}/out/checks-${{ matrix.pick.index }}.json
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: outside-review-checks-${{ matrix.pick.index }}
           path: ${{ runner.temp }}/out
+          retention-days: 14
+      # The name outside-checks.yml gives its own, so a crew reviewer finds
+      # either by the version. A trial's compares with an older main.
+      - if: ${{ !inputs.versions }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: outside-checks-${{ matrix.pick.head }}
+          path: ${{ runner.temp }}/out
+          overwrite: true
           retention-days: 14
 
   review:
@@ -331,6 +336,11 @@ jobs:
             mkdir "$files"
             git archive "$MAIN_THEN" | tar -x -C "$files"
           fi
+          # Other pull requests' words and changes, as text the reader opens when it needs one.
+          # An artifact keeps no empty folder, so a version with none of them has no folder here.
+          mkdir -p "$files/.outside-review/related"
+          related="$RUNNER_TEMP/list/material/$INDEX/related"
+          if [ -d "$related" ]; then cp -R "$related/." "$files/.outside-review/related"; fi
           echo "READER_FILES=$files" >> "$GITHUB_ENV"
       - name: Reviewer, with file reads of main alone
         if: ${{ steps.input.outputs.wanted == 'true' }}
@@ -341,6 +351,18 @@ jobs:
             --input "$RUNNER_TEMP/input.txt" --cwd "$READER_FILES" --home "$RUNNER_TEMP/reader-home" \
             --claude "$RUNNER_TEMP/claude-code/node_modules/.bin/claude" \
             --out "$RUNNER_TEMP/out/review-$INDEX.json" --usage "$RUNNER_TEMP/out/usage-reviewer-$INDEX.json"
+      # Here, beside the change, so the job that runs the tries is handed them alone.
+      - name: Vet what it asks to try, with no model
+        if: ${{ steps.input.outputs.wanted == 'true' }}
+        run: |
+          node scripts/intake/review/try.ts vet --review "$RUNNER_TEMP/out/review-$INDEX.json" \
+            --added "$RUNNER_TEMP/list/material/$INDEX/added.json" --main "$READER_FILES" --out "$RUNNER_TEMP/tries/tries-$INDEX.json"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: outside-review-tries-${{ matrix.pick.index }}
+          path: ${{ runner.temp }}/tries
+          if-no-files-found: ignore
+          retention-days: 14
       - if: ${{ always() }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
@@ -349,8 +371,91 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
-  look:
+  try:
     needs: [list, checks, review]
+    if: ${{ !cancelled() && needs.list.result == 'success' && needs.list.outputs.picks != '' && needs.list.outputs.picks != '[]' }}
+    name: Manual request · Try main's code ${{ matrix.pick.index }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        pick: ${{ fromJSON(needs.list.outputs.picks) }}
+    env:
+      INDEX: ${{ matrix.pick.index }}
+      VERSIONS: ${{ inputs.versions }}
+      MAIN_THEN: ${{ matrix.pick.main }}
+    steps:
+      # The job is handed the reviewer's vetted tries alone, and none when none
+      # was asked for. Behind the fence, a try sees only main as it stood.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          pattern: outside-review-tries-${{ matrix.pick.index }}
+          path: ${{ runner.temp }}/tries
+          merge-multiple: true
+      - name: See whether anything is to be tried
+        run: |
+          if [ -e "$RUNNER_TEMP/tries/tries-$INDEX.json" ]; then echo "TRIES=true" >> "$GITHUB_ENV"; fi
+      - id: checkout
+        if: ${{ env.TRIES }}
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        continue-on-error: true
+        timeout-minutes: 5
+        with: &try-checkout
+          fetch-depth: 0
+          filter: blob:none
+          persist-credentials: false
+      - name: Wait until GitHub takes the job's token
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        env:
+          TOKEN: ${{ github.token }}
+        run: *wait-for-token
+      - name: Check out again
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        timeout-minutes: 5
+        with: *try-checkout
+      - if: ${{ env.TRIES }}
+        uses: ./.github/actions/pnpm
+      - if: ${{ env.TRIES }}
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+      # Main's own files and packages, and each try's edits beside them.
+      - name: Lay out main and the tries
+        id: lay
+        if: ${{ env.TRIES }}
+        run: |
+          if [ -n "$VERSIONS$MAIN_THEN" ] && [ -z "$MAIN_THEN" ]; then
+            echo "::error::This trial's pick names no commit of main, and today's main may hold the answer."
+            exit 1
+          fi
+          sudo mkdir -p /srv/tries/main
+          sudo chown -R "$(id -u):$(id -g)" /srv/tries
+          git archive "${MAIN_THEN:-HEAD}" | tar -x -C /srv/tries/main
+          pnpm --dir /srv/tries/main install --frozen-lockfile --ignore-scripts
+          # Main's tests load the messages its install would have written.
+          (cd /srv/tries/main && node scripts/generate-messages.ts --compiled)
+          node scripts/intake/review/try.ts lay --tries "$RUNNER_TEMP/tries/tries-$INDEX.json" --root /srv/tries
+      - name: Try them, behind the fence
+        if: ${{ env.TRIES && steps.lay.outputs.laid != '0' }}
+        run: bash scripts/intake/review/try-fence.sh /srv/tries "$RUNNER_TEMP/ran"
+      - name: Keep what each did
+        if: ${{ env.TRIES }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/out"
+          node scripts/intake/review/try.ts tell --tries "$RUNNER_TEMP/tries/tries-$INDEX.json" --ran "$RUNNER_TEMP/ran" --out "$RUNNER_TEMP/out/tried-$INDEX.json"
+      - if: ${{ env.TRIES }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: outside-review-tried-${{ matrix.pick.index }}
+          path: ${{ runner.temp }}/out
+          retention-days: 14
+
+  look:
+    needs: [list, checks, review, try]
     if: ${{ !cancelled() && needs.list.result == 'success' && needs.list.outputs.picks != '' && needs.list.outputs.picks != '[]' }}
     name: Manual request · Look at ${{ matrix.role }} ${{ matrix.pick.index }}
     runs-on: ubuntu-24.04
@@ -398,7 +503,7 @@ jobs:
       # A job before that failed may have left no artifact; the next step then finds no answer to build on.
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
-          pattern: outside-review-{checks,first}-${{ matrix.pick.index }}
+          pattern: outside-review-{checks,first,tried}-${{ matrix.pick.index }}
           path: ${{ runner.temp }}/before
           merge-multiple: true
       - name: Write what this reader gets, with no model
@@ -430,7 +535,7 @@ jobs:
           retention-days: 14
 
   second:
-    needs: [list, checks, review, look]
+    needs: [list, checks, review, try, look]
     if: ${{ !cancelled() && needs.list.result == 'success' && needs.list.outputs.picks != '' && needs.list.outputs.picks != '[]' }}
     name: Manual request · Second reading ${{ matrix.pick.index }}
     runs-on: ubuntu-24.04
@@ -476,7 +581,7 @@ jobs:
       # A job before that failed may have left no artifact; the next step then finds no answer to build on.
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
-          pattern: outside-review-{checks-${{ matrix.pick.index }},first-${{ matrix.pick.index }},look-${{ matrix.pick.index }}-*}
+          pattern: outside-review-{checks-${{ matrix.pick.index }},first-${{ matrix.pick.index }},tried-${{ matrix.pick.index }},look-${{ matrix.pick.index }}-*}
           path: ${{ runner.temp }}/before
           merge-multiple: true
       - name: Write what this reader gets, with no model

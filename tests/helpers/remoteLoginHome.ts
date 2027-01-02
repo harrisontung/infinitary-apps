@@ -104,6 +104,8 @@ export async function home(options: {
   sendTimeoutMs?: number;
   /** This app's version, the copy an update sends. */
   version?: string;
+  /** The port a first mate answers at on the other computer, which a test's own stands in for. */
+  farConnectionPort?: number;
   /** This Mac's own connections, as `connectionCuts` stands them in. */
   connections?: RemoteLoginOptions["connections"];
   /** Hears each step as the home's own emit does, beside the list this keeps. */
@@ -135,6 +137,7 @@ export async function home(options: {
     idleTimeoutMs: options.idleTimeoutMs,
     sendTimeoutMs: options.sendTimeoutMs,
     ...(options.version ? { version: options.version } : {}),
+    ...(options.farConnectionPort ? { farConnectionPort: options.farConnectionPort } : {}),
     listening: async () => {
       await listening?.settled();
     },

@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
 import { CardStore } from "../../src/core/storage/cardStore";
 import { openDatabase } from "../../src/core/storage/db";
+import { denseText } from "../helpers/denseText";
 import { scratchDir } from "../helpers/scratchDirs";
 import { slowLink } from "../helpers/slowLink";
 import { joinAsView } from "./joinView";
@@ -37,7 +38,7 @@ const WORDS = "Sounded the next mile of the channel and noted the depth at each 
 const FAST = 256 * 1024 * 1024;
 /** The long card takes about five seconds at this rate. */
 const SLOW = 60_000;
-const LONG_BODY = `<p>${WORDS}</p>`.repeat(4_000);
+const LONG_BODY = `<p>${WORDS}</p>${denseText(400_000)}`;
 const LONG_BYTES = Buffer.byteLength(LONG_BODY);
 const HELD_MS = 3_500;
 

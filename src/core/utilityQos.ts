@@ -20,7 +20,9 @@ import { hostPlatform } from "./platform";
  * through `atWorkPriority` (./workPriority.ts), which leaves them at the
  * run's own priority on a separate Mac that runs work, and a batch pass's
  * fetches and pushes everywhere: they have a time limit, and a busy Mac held
- * them back past it here (`readRemote`, src/core/batches/stackReplay.ts).
+ * them back past it here (`readRemote`, src/core/batches/stackReplay.ts). So
+ * does an approved change's first try, whose answer the captain waits for
+ * (`gitAtUsualPriority`, src/core/workspace/git.ts).
  */
 
 const TASKPOLICY = "/usr/sbin/taskpolicy";

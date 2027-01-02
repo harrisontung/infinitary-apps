@@ -10,6 +10,7 @@ import { InboxStore } from "../storage/inboxStore";
 import type { MergeWait } from "../storage/taskRecords";
 import { seedTask } from "../tasks/seedTask";
 import { TaskService } from "../tasks/taskService";
+import { BATCH_SENT_BACK_WORDS } from "./batchSentBackWords";
 import {
   armWatch,
   CHECK_REFRESH_MS,
@@ -20,10 +21,10 @@ import {
   checkWatchOnce,
   type WatchedReading,
 } from "./checkWatch";
-import { BATCH_SENT_BACK_WORDS } from "./deliveryWakes";
 import {
   COVERED_BATCH_STEP,
   COVERED_OUTSIDE_LEFT_OUT_STEP,
+  COVERED_PROJECT_BRANCH_LEFT_OUT_STEP,
   coveredNextStep,
   keptApprovalLine,
 } from "./mergeAuthorization";
@@ -687,7 +688,10 @@ describe("CheckWatcher at a version the captain's approval covers (INF-4018)", (
 
   // A reviewed outside pull request its click put in line (docs/forge.md, "An outside pull
   // request in a batch"), with the batch check its last reading kept.
-  function outsideInBatch(queueStatus: { kind: "failed"; words: string; leftOut?: true }) {
+  function outsideInBatch(
+    queueStatus: { kind: "failed"; words: string; leftOut?: true },
+    headRepo = "lin/meter",
+  ) {
     const watched = setup();
     approve(watched.tasks);
     seedDelivery(watched.tasks, "t1", {
@@ -699,7 +703,7 @@ describe("CheckWatcher at a version the captain's approval covers (INF-4018)", (
         name: "meter",
         number: 7,
         headSha: HEAD,
-        headRepo: "lin/meter",
+        headRepo,
         base: "main",
         branch: "patch-1",
         method: "squash",
@@ -750,6 +754,30 @@ describe("CheckWatcher at a version the captain's approval covers (INF-4018)", (
     expect(said).toContain(COVERED_OUTSIDE_LEFT_OUT_STEP);
     expect(said).not.toContain(BATCH_SENT_BACK_WORDS.outside);
   });
+
+  // Intent: the approved plan for outside request #3698: "a real failure goes on a card asking who
+  // fixes it", and the crew never rewrites a branch of the captain's or a teammate's.
+  it.each([
+    ["failed", undefined, BATCH_SENT_BACK_WORDS.projectBranch],
+    ["left out", true, COVERED_PROJECT_BRANCH_LEFT_OUT_STEP],
+  ] as const)(
+    "names the step for a pull request on a branch of the project when its batch %s it",
+    async (_how, leftOut, step) => {
+      const { at, steers } = outsideInBatch(
+        {
+          kind: "failed",
+          words: BATCH_STATUS_WORDS.leftOut(LEFT_OUT_WORDS.moved),
+          ...(leftOut ? { leftOut } : {}),
+        },
+        "octo/meter",
+      );
+      await at(minutes(1));
+      const said = renderWake(steers[0]!);
+      expect(said).toContain(step);
+      expect(step).toContain("never rebase or force-push it");
+      expect(said).not.toMatch(/contributor|outside pull request/);
+    },
+  );
 
   // INF-4161: the pull request merged outside the app while the approval
   // waited on a conflict, between the pass's merge read and its check read.

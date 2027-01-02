@@ -59,7 +59,13 @@ The host's `git worktree` commands and task-remote configuration writes run one 
 Linked checkouts and aliases share that queue; unrelated repositories and ordinary Git commands do not wait on it, and a failed command releases it without a retry.
 The warm pool keeps one line per repository too, and checks its copies outside it, so one project's starts and closes never wait on another's (`WorktreePool` in `src/core/workspace/worktreePool.ts`).
 A fetch the app makes starts none of Git's automatic cleanup, because the fetch's time limit would stop it partway and leave a lock file that fails every later one (`git` in `src/core/workspace/git.ts`).
-The app runs that cleanup itself after each fetch that ends well: one at a time per canonical common Git directory, with no time limit, and with nothing waiting on it (`GitCleanups` in `src/core/workspace/gitCleanup.ts`).
+The app runs that cleanup itself after each fetch that ends well,
+and after each local merge, each personal workspace turn's commit and each save of a task's unlanded commits,
+since a project with no remote is never fetched (`askCleanup` in `src/core/workspace/git.ts`),
+and in a folder after each push the app makes into it:
+one at a time per canonical common Git directory,
+with no time limit,
+and with nothing waiting on it (`GitCleanups` in `src/core/workspace/gitCleanup.ts`).
 It runs in two passes (`cleanUp` in `src/core/workspace/gitCleanup.ts`):
 the prune of folders under `.git/worktrees` runs inside the worktree queue,
 since a prune takes a copy `git worktree add` has not yet locked for a dead one,
@@ -77,9 +83,28 @@ No lock says so, so beside a person's `git gc`, a crewmate's or git's own automa
 So a copy goes only once a pack the app wrote, under a lasting name and on disk, was read back and holds it, and git's `.keep` marks that pack until the copies are gone.
 Its name is one no pack had before,
 since a repack that listed a pack of that name before passes over its objects for the `.keep` and still deletes it.
-The app's own commits and merges still have git start its automatic cleanup (`git maintenance run --auto`),
-and that one does delete by any pack it can read:
-beside a full repack someone typed, which then stops, it can still delete the only copy of an object.
+Git's own automatic cleanup (`git maintenance run --auto`) does delete by any pack it can read, and git starts it after a commit or a merge as after a fetch:
+beside a `git gc` or a full repack someone typed, it deleted the only copies of what branches name, whether that one was stopped or ran on and failed because of it (INF-24358).
+So the app turns it off for every git it runs (`startGit` in `src/core/workspace/git.ts`),
+whatever the project's own `maintenance.auto` says, which only the app's own cleanup reads.
+The git of every other program the app starts, a crewmate's shell and its container included, carries the same setting (`gitRouteEnv` and `environmentGitRoute` in `src/core/hostEnv.ts`).
+A push starts that cleanup at the other end too, where the settings of the repository that receives decide, and it deleted the only copies there the same way.
+So a push into a folder names a receiving end with `receive.autogc` off:
+the app's own (`push` in `src/core/workspace/git.ts`), and a crewmate's to each remote its working copy has when its session opens (`src/core/workspace/folderRemotes.ts`).
+Where a push cannot name that end, its git reads a settings file of the app's in the system's place, which includes the system's own and turns `receive.autogc` off:
+git hands that file on to a receiving end on the same computer and to no host.
+So a crewmate's push to a folder by its address or through a remote added later starts none there,
+nor does a push of the app's or a crewmate's to a remote that pushes to a folder and a host,
+whose git may refuse a named end (`src/core/workspace/receiverSettings.ts`).
+A push into a container's copy does as well (`src/core/workspace/insideCopy.ts`).
+The app cleans such a folder up itself after its own push, and after it saves a task's unlanded commits, unless `receive.autogc` or `maintenance.auto` is off there.
+A push into a folder still starts git's own where a person makes it,
+where a crewmate makes it from inside its container to a folder there, whatever names that folder,
+and, where only that file covers it, in a folder whose settings or whose person's turn `receive.autogc` on,
+with a git from before 2.32 or one told to ignore the system's settings (`GIT_CONFIG_NOSYSTEM`),
+and on a Mac with a git a crewmate runs by its path instead of the app's.
+A folder a crewmate pushed to by its address alone is packed by nothing of the app's.
+A container's copy, and a clone a container works in, are packed by nothing: they go with their task.
 Loose objects are packed over `gc.auto`,
 named by a branch or not,
 and packs merged over `gc.autoPackLimit`,
@@ -88,7 +113,8 @@ git's own packs of old unnamed objects and those `gc.bigPackThreshold` keeps `gc
 `extensions.preciousObjects` leaves everything as it is.
 The packing waits for a later fetch while git's `gc.pid` or `maintenance.lock` or a repack's unfinished pack shows that another cleans up there,
 since git's own cleanup fails when a loose file it has listed goes.
-The app drops no object that nothing names: git's own cleanup still does by age, where the project's settings or a person start one.
+The app drops no object that nothing names: git's own cleanup still does by age, where a person's git starts one or someone types one.
+Where neither happens, those stay, packed.
 Before it removes a pack it removes the one index over all packs (`multi-pack-index`) that a person or git may have written, and writes none:
 git before 2.56 takes an object for lost where that index names a pack that is gone,
 and `git multi-pack-index expire` then deletes the pack that still holds it.
@@ -102,9 +128,10 @@ A step that holds the queue for five seconds or more is logged with what it was 
 After a cleanup that fails, the next one there waits at least an hour, then twice as long after each further failure in a row, up to a day; a restart of the app forgets the wait.
 A cleanup that fails first removes each lock on a ref or its history that a stopped git left, an empty file at least an hour old at `HEAD.lock` or under `refs/` or `logs/`, in the git folder or a working copy's own, and runs once more when it removed one; only a cleanup that still fails starts that wait (`removeLeftOverLocks` in `src/core/workspace/gitLeftOverLocks.ts`).
 A fetch that failed to write or prune a ref, which git says by exiting 1, removes the same locks and fetches once more when it removed one, so such a lock beside a branch the app fetches does not fail that fetch for good (`git` in `src/core/workspace/git.ts`).
-While a launch names kept work again, no command the app runs starts a cleanup, since one deletes a save no ref names; the project's next fetch, commit or merge does.
+A batch's fetch writes no ref, so stopping it leaves no lock on one; the write after it removes the same old locks and writes once more (`fetchInto` in `src/core/batches/stackReplay.ts`).
+While a launch names kept work again, no command the app runs starts a cleanup in the folder it runs in, since one deletes a save no ref names; the project's next fetch or local merge does.
 A repository whose `maintenance.auto` is off, and a fetch that passes `--no-auto-maintenance` as a hand-over's does, get no cleanup.
-Outside that time the app's own commits and merges keep Git's own cleanup, and a crewmate's shell always does: neither runs under such a limit.
+The git a person runs in a terminal of their own still starts Git's own cleanup.
 A personal-workspace task has no worktree (its directory is the workspace), takes no rigor tier, refuses every settle mode, and closes as "built in place" when its report is committed.
 
 Verified operations close `done/finished` from reported evidence through the existing settle owner, retiring an isolated working copy when one exists.

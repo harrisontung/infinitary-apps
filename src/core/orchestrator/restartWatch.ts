@@ -83,7 +83,6 @@ export class RestartWatch {
     const text = englishOf(fact);
     const reasonWords = typeof reason === "string" ? reason : reason && englishOf(reason);
     if (observation.last === text) return;
-    observation.last = text;
     this.options.tasks.note(taskId, text, {
       news: outcome !== "pending",
       feed: outcome !== "pending",
@@ -97,6 +96,8 @@ export class RestartWatch {
         said: fact,
       },
     });
+    // Only once it is noted: a refused note is tried again, and is still news then.
+    observation.last = text;
     if (outcome === "resumed") this.restartObservations.delete(taskId);
   }
 }

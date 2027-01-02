@@ -7,6 +7,7 @@ import { seedTask } from "../tasks/seedTask";
 import { TaskService } from "../tasks/taskService";
 import { ProjectSetups } from "../workspace/projectSetups";
 import { seedProject } from "../workspace/seedProject";
+import { addressKeysToTell, saveAddressKeysToTell } from "./addressKeysToTell";
 import { CardStore } from "./cardStore";
 import { openDatabase, openDatabaseForStart, openInMemoryDatabase } from "./db";
 import { cleanSavedAddresses } from "./savedAddresses";
@@ -223,6 +224,19 @@ describe("a record that names a project's address with a sign-in", () => {
     db.close();
   });
 
+  // Source: INF-23877's approved card: the person is told about each project whose address held a key.
+  it("adds the projects it took a key out of to those still to be told about", () => {
+    const db = openInMemoryDatabase();
+    seedProjects(db);
+    saveAddressKeysToTell(db, { cleaned: ["earlier", "p1"], folders: ["p3"] });
+    cleanSavedAddresses(db);
+    expect(addressKeysToTell(db)).toEqual({
+      cleaned: ["earlier", "p1", "p0", "p2", "p5", "p6"],
+      folders: ["p3"],
+    });
+    db.close();
+  });
+
   it("leaves a record with no sign-in as it is", () => {
     const db = openInMemoryDatabase();
     for (const [n, [, kept]] of ADDRESSES.entries())
@@ -266,12 +280,20 @@ function homeWithSignIns(): string {
   return home;
 }
 
+/** The projects above whose address holds a password: a user name alone is no key (`src/shared/addressKey.ts`). */
+const HELD_A_KEY = ["p0", "p1", "p2", "p5", "p6"];
+
 const readHome = (db: Database.Database) => ({
   origins: originsOf(db),
+  toTell: addressKeysToTell(db).cleaned,
   goal: new TaskService({ db }).get("repair")?.goal,
 });
 
-const CLEAN = { origins: KEPT, goal: `Clone it again from ${KEPT[0]}.` };
+const CLEAN = {
+  origins: KEPT,
+  toTell: HELD_A_KEY,
+  goal: `Clone it again from ${KEPT[0]}.`,
+};
 
 /** The bytes of the home's database files, once it is closed; compared as a yes or no, since a failure would print them all. */
 const bytesOf = (home: string) =>

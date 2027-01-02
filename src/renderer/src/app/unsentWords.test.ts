@@ -3,7 +3,15 @@ import { LOST_ANSWER } from "@shared/lostAnswer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { pageQueue } from "../cards/markedPictures";
 import { useShellStore } from "./store";
-import { card, DECIDE, picture, resetShell, settle, throughDoor } from "./storeTestKit";
+import {
+  card,
+  DECIDE,
+  picture,
+  pressesGoAtOnce,
+  resetShell,
+  settle,
+  throughDoor,
+} from "./storeTestKit";
 import { followUnsentWords, holdsUnsentWords } from "./unsentWords";
 
 /**
@@ -53,6 +61,7 @@ function shown() {
 let at: ReturnType<typeof shown>;
 beforeEach(() => {
   resetShell();
+  pressesGoAtOnce();
   at = shown();
 });
 afterEach(() => {
@@ -125,9 +134,10 @@ describe("words on their way", () => {
   it("hold an update while a card's choice takes the pictures of its field along, until it is answered", async () => {
     state().attachReplyImages("first", [picture("screen")]);
     const pressed = state().actOnCard("first", "go", "chrome", undefined, async () => undefined);
-    expect(state().replyImages.first).toBeUndefined();
     expect(holdsUnsentWords(state())).toBe(true);
     await settle();
+    expect(state().replyImages.first).toBeUndefined();
+    expect(holdsUnsentWords(state())).toBe(true);
     at.answers[0]?.resolve({ refusal: "This card changed while you pressed." });
     await pressed;
     expect(state().replyImages.first).toHaveLength(1);

@@ -157,7 +157,11 @@ extension PhoneJourney {
         let retry = app.buttons["panel-status-phone-tally/retry"]
         XCTAssertTrue(retry.waitForPresence(timeout: 20), app.debugDescription)
         picture("panels-stopped-details")
-        tapOnPhone(retry, repeatDiscarded: false)
+        // INF-20467's plan: only the computer can restart the work, so Retry shows it is working until the answer.
+        try await whileHeld("inf:plugins:retry", press: { tapOnPhone(retry, repeatDiscarded: false) }, shows: {
+            waitUntilWorking(retry, "Retry shows it is working at the tap")
+            picture("panels-retry-working")
+        })
         XCTAssertTrue(mark.waitForAbsence(timeout: 30), app.debugDescription)
         let retried = try await home("panel-state", method: "GET")
         XCTAssertTrue(retried["stopped"] is NSNull, "Retry lifted the stop on the computer")

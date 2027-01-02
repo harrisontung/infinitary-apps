@@ -24,6 +24,7 @@ export const BROWSER_NEVER_SAYS = {
   takesWork: "A browser runs no work.",
   takeOver: "A browser keeps no copy of the record.",
   steppedDown: "A browser was never the first mate's home.",
+  recordLeft: "A browser was never the first mate's home.",
   twoHomes: "A browser knows its home by the door's address, not by a home number.",
   reachesAnother: "A page reaches only the address it was opened at.",
   needsUpdateThere: "The home serves the page, so the page is never newer than its home.",

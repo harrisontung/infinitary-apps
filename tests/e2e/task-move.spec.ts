@@ -35,6 +35,7 @@ import type { ScriptedCall } from "../helpers/scriptedCalls";
 import { seedAccountAuth, seedAccountRegistry, seedAccountStore } from "./accountFixtures";
 import { computerMemory, computerTaskChannel } from "./computerTaskChannel";
 import { waitForFirstmateIdle } from "./crew";
+import { drawnMoves, watchMove } from "./crewMoves";
 import { openDevices } from "./deviceFixtures";
 import { FIRST_CONTACT_TIMEOUT_MS } from "./helperContact";
 import { type HelperRun, startHelper } from "./helperRun";
@@ -45,7 +46,7 @@ import { failHomeReading } from "./placementMemory";
 import { promptInput } from "./prompt";
 import { served, sinceLastUser } from "./providerRequest";
 import { seedQuotaFixture } from "./quotaFixtures";
-import { expandDock, nowRow, recordBar, recordCard } from "./rails";
+import { expandDock, hideRecord, nowRow, recordBar, recordCard } from "./rails";
 import { readSavedData } from "./savedData";
 import { HELD_MOVE_TURN_MARKER, heldMoveTurn } from "./scenarios/heldMoveTurn";
 import { LOAD_RUN_DEMAND, LOAD_RUN_READY, LOAD_RUN_RELEASE } from "./scenarios/loadRun";
@@ -55,7 +56,7 @@ import {
   MOVED_RUN_WOKEN,
   movedLoadRun,
 } from "./scenarios/movedLoadRun";
-import { cardSurface, cardThread, showCard, shownCard } from "./stack";
+import { cardSurface, cardThread, closeOpenCards, showCard, shownCard } from "./stack";
 import { starterFor } from "./starters";
 import { pressKey, pressWindowKey, runFromSearch, typeInto } from "./windowKeys";
 
@@ -128,7 +129,8 @@ function grokModels(port: number): string {
   return JSON.stringify(config);
 }
 
-async function homeAndComputer(options: { heavyRuns?: boolean } = {}) {
+/** `elsewhere`: the computer is a Mac of its own, not another user here, so the crew animation groups it apart. */
+async function homeAndComputer(options: { heavyRuns?: boolean; elsewhere?: boolean } = {}) {
   process.env.PI_OFFLINE = "1";
   const userDataDir = scratchDir("infinitary-e2e-task-move-home-");
   seedGrokKey(userDataDir);
@@ -149,7 +151,10 @@ async function homeAndComputer(options: { heavyRuns?: boolean } = {}) {
     withMockProvider: true,
     scenarios: [heldMoveTurn, movedLoadRun],
     modelsJson: grokModels,
-    env: { INFINITARY_QUOTA_FIXTURE_DIR: quota },
+    env: {
+      INFINITARY_QUOTA_FIXTURE_DIR: quota,
+      ...(options.elsewhere ? { INFINITARY_JOINS_FROM_ANOTHER_MAC: "1" } : {}),
+    },
   });
   apps.push(app);
   const { page } = app;
@@ -395,9 +400,8 @@ test("a started task moves to another computer and back from its record, by keys
   });
 });
 
-test("a move waits for the crewmate's turn, the record says what it waits for, and Cancel move keeps the task here", async () => {
-  test.setTimeout(240_000);
-  const { app, page, deviceId } = await homeAndComputer();
+/** A task in website whose crewmate's first step is held open, so its turn is mid-way. */
+async function heldTask(app: LaunchedApp, page: Page) {
   const { repo } = await page.evaluate(async (path) => {
     const result = await window.infinitary.repos.setup({ kind: "adopt", path, name: "website" });
     await window.infinitary.devices.runsOn(result.repo.id, null);
@@ -405,7 +409,6 @@ test("a move waits for the crewmate's turn, the record says what it waits for, a
   }, projectWithOrigin());
   const mock = app.mockProvider;
   if (!mock) throw new Error("The stand-in provider did not start.");
-  // The crewmate's first step is held open, so its turn is mid-way.
   const words = `Fix the header in website ${HELD_MOVE_TURN_MARKER}.`;
   await ask(app, words, [
     {
@@ -421,7 +424,11 @@ test("a move waits for the crewmate's turn, the record says what it waits for, a
   ]);
   const { key, id } = await started(page, "Fix the header");
   await expect.poll(() => mock.heldRequests(), { timeout: 60_000 }).toBe(1);
+  return { key, id, mock };
+}
 
+/** From its record, by keys: Move to a computer, that one, Move. */
+async function askMove(app: LaunchedApp, page: Page, key: string, deviceId: string) {
   await expandDock(page, "now");
   await pressKey(nowRow(page, key), "Enter");
   await expect(recordCard(page)).toBeVisible();
@@ -431,6 +438,13 @@ test("a move waits for the crewmate's turn, the record says what it waits for, a
   await pressKey(mini, "Space");
   await page.keyboard.press("Tab");
   await page.keyboard.press("Enter");
+}
+
+test("a move waits for the crewmate's turn, the record says what it waits for, and Cancel move keeps the task here", async () => {
+  test.setTimeout(240_000);
+  const { app, page, deviceId } = await homeAndComputer();
+  const { key, id, mock } = await heldTask(app, page);
+  await askMove(app, page, key, deviceId);
 
   const line = page.locator("[data-record-move]");
   await expect(line).toHaveAttribute("data-record-move", "waiting");
@@ -452,6 +466,30 @@ test("a move waits for the crewmate's turn, the record says what it waits for, a
   await expect.poll(async () => (await view(page, id))?.activity, { timeout: 60_000 }).toBe("idle");
   expect((await view(page, id))?.executionDeviceId ?? null).toBeNull();
   expect(existsSync(join(app.userDataDir, "worktrees", id))).toBe(true);
+});
+
+// INF-25124: the crew animation shows a started task's move "as it really
+// stands", so the app's own move, its event and its board reach the stage.
+test("a real move is drawn waiting until its crewmate's turn ends, then crossing, then whole on the other computer", async () => {
+  test.setTimeout(240_000);
+  const { app, page, deviceId } = await homeAndComputer({ elsewhere: true });
+  const { key, id, mock } = await heldTask(app, page);
+  await askMove(app, page, key, deviceId);
+  await expect(page.locator("[data-record-move]")).toHaveAttribute("data-record-move", "waiting");
+  await hideRecord(page).click();
+  // The computer's setup card would cover the stage.
+  await closeOpenCards(page);
+  await expect.poll(() => drawnMoves(page)).toEqual({ [id]: "waiting" });
+  const stood = await watchMove(page, id);
+  mock.releaseHeldCrew();
+  await expect
+    .poll(stood, { timeout: 60_000 })
+    .toEqual(["waiting", `crossing:home>${deviceId}`, `landing:home>${deviceId}`, ""]);
+  await expect(page.locator(`[data-crew-model-name="${id}"]`)).toHaveAttribute(
+    "data-crew-computer",
+    deviceId,
+  );
+  expect((await view(page, id))?.executionDeviceId).toBe(deviceId);
 });
 
 // INF-10198 finding 1, the captain's pick "Start a task now to build it": a

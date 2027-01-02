@@ -38,7 +38,7 @@ import {
 import { HOME_MOVED_LIVE, type HomeMoved, homeMovedSchema } from "@shared/homeMove";
 import { type CoreInvokeChannel, invokeContract, PROTOCOL_VERSION, VIEW_FLOOR } from "@shared/ipc";
 import type { LocalYesRefusalShape } from "@shared/localYes";
-import { LOST_ANSWER } from "@shared/lostAnswer";
+import { LOST_ANSWER, OUT_OF_REACH } from "@shared/lostAnswer";
 import {
   HOME_ROUTES_LIVE,
   homeRoutesSchema,
@@ -67,6 +67,9 @@ import { dialHome } from "./dial";
 import { FIRST_HOME_NUMBER, type HeardTakeOver } from "./homeNumber";
 import { keptRoutes } from "./reachAnother";
 import type { AnswerWait, SlowAnswers } from "./slowAnswers";
+
+/** Asks the home answers once there is something new, so a long wait is no slow answer. */
+const WAITS_FOR_NEWS: ReadonlySet<string> = new Set(["inf:terminal:read"]);
 
 /** A window tells each of two homes with one number of the other (`tellTwoHomes`). */
 const STANDBY_OTHER_HOME = "inf:standby:other-home";
@@ -190,7 +193,7 @@ export class HomeOutOfReachError extends Error {
     message = `The ${COMPUTER.one} this one controls is out of reach, so nothing was sent.`,
   ) {
     super(message);
-    this.name = "HomeOutOfReachError";
+    this.name = OUT_OF_REACH;
   }
 }
 
@@ -428,7 +431,7 @@ export const HOME_WELCOME_TIMEOUT_MS = 10_000;
  * answer is what a ping waits behind when the link slows, so it is kept
  * small enough to drain between two pings on a slow upload.
  */
-const DEVICE_PACING: OutboxOptions = {
+export const DEVICE_PACING: OutboxOptions = {
   pieceBytes: 16 * 1024,
   aheadTrips: 2,
   aheadBytes: 1024 * 1024,
@@ -1505,7 +1508,9 @@ export class HomeLink {
     );
     if (!packed) return Promise.reject(new Error(FRAME_REFUSAL));
     return new Promise((resolve, reject) => {
-      const wait = this.options.slowAnswers?.asked(channel, id);
+      const wait = WAITS_FOR_NEWS.has(channel)
+        ? undefined
+        : this.options.slowAnswers?.asked(channel, id);
       this.pending.set(id, {
         resolve: (value) => {
           wait?.ended("answered");

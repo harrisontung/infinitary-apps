@@ -28,6 +28,7 @@
   "refuseNoCardIsShownOrPutAside": "Нет показанных или убранных в сторону карточек",
   "refuseNoCardThreadIsReadAboveIts": "Ни одна переписка карточки не прокручена выше последнего сообщения",
   "refuseNoCardsAreOpen": "Открытых карточек нет",
+  "refuseNoChoiceToUndo": "Нет выбора, ожидающего отправки",
   "refuseNoMessageToRevert": "Нет сообщения, которое можно отозвать: прошло больше минуты или его уже отозвали",
   "refuseNoOtherCardIsNew": "Других новых карточек нет",
   "refuseNoPageToPointAt": "Не показана страница, на которую можно указать",

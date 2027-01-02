@@ -12,6 +12,7 @@ It is this computer's own, off until a person turns it on in Settings → Keyboa
 | The panel's click shape on Windows | `overlayShape` in `src/shared/cardOverlay.ts`, `followOverlayShape` in `src/renderer/src/overlay/overlayShape.ts` |
 | The shortcut, the phases, the saved file and the carried-key rule | `src/main/cardOverlay.ts` (`CardOverlayController`, `cardOverlayFile`, `carriedKeys`) |
 | The panel window, its keys and the system events that send it away | `src/main/cardOverlayWindow.ts` (`startCardOverlay`) |
+| Whether the panel goes or takes its keys again when it loses them on a Mac | `src/main/overlayKeys.ts` (`keepOverlayKeys`), reading `readDarwinFront` in `src/main/host/darwinFront.ts` |
 | The page: its reads, the card it shows, Escape, the pointer | `src/renderer/src/overlay/` |
 | The first mate's message box in the panel | `OverlayMessage` in `src/renderer/src/overlay/OverlayMessage.tsx` |
 | The window's message lent to the panel and handed back | `DraftRelay` in `src/main/overlayDraft.ts`, `followOverlayLending` in `src/renderer/src/app/lendDraft.ts` |
@@ -49,6 +50,11 @@ The panel reads the cards as the window draws them: put-aside cards and the card
 2. Else the first card on the stack that asks for a choice.
 3. Else the card the stack shows now, else the first.
 
+A picture or file that waits in the window's field for the card,
+or in the panel's,
+stays there,
+and the other says it waits in another window on this computer (`docs/card-authoring.md`,
+"Files that wait elsewhere").
 With no card at all the panel shows the first mate's message box alone, with the keys (the captain's pick: "the key opens it even when no card waits").
 A card that arrives while one is shown waits behind it as in the window; it never replaces the card being read.
 A card that closes in the panel - a choice, putting it aside, its author closing it - leaves the panel up on the next card, which the stack picks by its own rule as in the window (the captain, after using the overlay: "the card stack should stay after closing a card").
@@ -102,6 +108,9 @@ turns the card to its thread.
 The page tells the main process it is ready once the shown card is drawn and live, or with no card once the message box is drawn, or at the stack's own hold limit (`HOLD_LIMIT_MS`), past which the stack shows the card as it is; only then does the panel show, with the keys (`show()`), and without them only to say its first reads failed (`showInactive()`).
 As a nonactivating panel it takes the keys while the game stays the front app.
 
+A choice waits 4 seconds with Undo between the pager's arrows, as in the window (`primitives/predicted-changes.md`, "The wait before a send").
+One that leaves no card is sent at once instead, since the panel goes with its last card, and so is one still waiting as the panel is sent away.
+
 ## Keys and pointer
 
 The shown card takes focus as a card the window points at does (`focusCard`), so the first key reads or acts on that card.
@@ -137,7 +146,7 @@ Each way out sends the panel away without answering, keeping what was typed:
   held here or in Infinitary's window,
   the panel stays as the box alone.
   While that press waits, the box shows alone but takes neither the keys nor a click beside it;
-- a click on the game, another app, another Space (the panel loses the keys);
+- a click on the game, another app, another Space (the panel loses the keys; on a Mac, "A task browser's page that opens" below);
 - the screen locking, the computer sleeping, or a display going away.
 
 The panel hides at once, the page sends its unsent drafts (`DraftSync.settle`) and hands the main message back to the window that lent it, or to the main process to keep when none did, and the window is destroyed once it has, or after one second.
@@ -150,6 +159,38 @@ A panel that lost the keys first went because the person moved to another app, I
 Every way out, and the switch going off or the app quitting, also ends a call started in the panel; a call the window holds goes on (`docs/live-voice/in-the-card-overlay.md`).
 
 A press while the page is still starting, or while it is letting go, does nothing.
+
+### A task browser's page that opens
+
+On a Mac a page that opens in a task's browser brings its Chrome or Edge to the front for an instant,
+which takes the panel's keys,
+and the program that runs that browser puts the person's app back in front (`docs/task-browser.md`,
+"The person's own browser on a Mac").
+That gives the keys to the app,
+never to the panel over it,
+so the panel stays up and takes them again itself (the captain's choice on the change's review:
+"Keep the overlay up and take the keys back").
+The program that runs the browser can be another one than the overlay's,
+such as Infinitary running in the background,
+so the overlay asks it nothing and reads macOS:
+the app in front,
+the name of its program,
+and macOS's notice that another app came to the front.
+
+- Another app in front that is no Chrome or Edge is where the person went: the panel goes at once.
+- A Chrome or Edge in front may be a task's, so the panel waits for it to go; one still there after half a second (`GIVEN_BACK_MS`) is where the person went, and the panel goes then.
+- With the person's app in front again, the panel takes its keys back.
+- Keys lost with no notice of another app, as by a click on the game, send the panel away after 0.15 s (`TOLD_LATE_MS`), since macOS can take the keys before it tells of the app that did.
+
+The notice alone does not say which app is in front:
+on a busy computer the front already reads as the person's app again when macOS tells of Chrome,
+and it can still read as Chrome when macOS tells of the app after it.
+So the panel reads it every 50 ms until the front settles, and never otherwise.
+
+A key pressed in that instant goes to Chrome, or to the app under the panel in the few hundredths of a second before the panel has the keys again.
+Over a full-screen app a page's window with a size takes the keys twice, as macOS slides to the desktop and back (`docs/task-browser.md`, same place).
+After a click on the card Infinitary itself can be the active app, and macOS then stays on the desktop its window is on, behind the panel, until the panel goes and brings the game back.
+A click on the app under the panel within half a second of a page opening reads as the front given back, so the panel takes its keys once more, and the next click sends it away.
 
 ## The message box
 

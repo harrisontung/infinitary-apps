@@ -83,6 +83,7 @@
   "mergeSetByFirstMate": "Défini par votre second pour cette tâche.",
   "mergeSetInProject": "Défini dans les réglages de ce projet.",
   "mergeStartHoldChanged": "Votre directive {id} a été modifiée ou retirée après le démarrage de cette tâche : cette fusion vous est donc demandée.",
+  "mergeStartHoldElsewhere": "Votre directive {id} laisse fusionner des modifications sans vous uniquement dans une branche autre que la branche principale. L’app vous laisse chaque fusion relevant de cette directive.",
   "mergeStartHoldRisk": "Les notes de risque de ce changement ne respectent pas la règle de risque de votre directive {id} : cette fusion vous est donc demandée.",
   "mergeStartHoldUnpermitted": "Votre directive {id} ne dit pas que des modifications peuvent être fusionnées sans vous : cette fusion vous est donc demandée.",
   "mergeStartHoldUnread": "Le modèle de décision n’a pas de lecture claire de ce que votre directive {id} dit des fusions : cette fusion vous est donc demandée.",
@@ -90,9 +91,10 @@
   "mergeStartSetItem": "Défini par votre second au démarrage de cette tâche, selon le point {item} de votre directive {id}.",
   "mergeWaitsForReview": "Cette fusion attend que vous répondiez à la revue :",
   "mergeWordsAsks": "Une directive vous réserve les fusions.",
-  "mergeWordsBansAll": "Une directive interdit à l’app toute fusion.",
+  "mergeWordsBansAll": "Une directive interdit à l’app toute fusion dans la branche principale.",
   "mergeWordsBansSome": "Une directive interdit à l’app certaines fusions.",
   "mergeWordsNothing": "Une directive ne dit pas qui fusionne.",
   "mergeWordsPermits": "Une directive laisse fusionner certaines modifications sans vous demander.",
-  "mergeWordsPermitsBansSome": "Une directive laisse fusionner certaines modifications sans vous demander et en interdit d’autres."
+  "mergeWordsPermitsBansSome": "Une directive laisse fusionner certaines modifications sans vous demander et en interdit d’autres.",
+  "mergeWordsPermitsElsewhere": "Une directive laisse fusionner des modifications sans vous demander uniquement dans une branche autre que la branche principale."
 }

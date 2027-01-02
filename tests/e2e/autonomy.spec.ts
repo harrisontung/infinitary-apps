@@ -108,6 +108,12 @@ test.beforeEach(async ({ directedMerge }) => {
       DIRECTION,
       { from: "turn" },
     );
+    knowledge.confirmDirection("d-meter", 1, {
+      from: "card",
+      card: "card-meter-merges",
+      title: "Is this rule your yes?",
+      at: now,
+    });
     knowledge.close();
   }
   launched = await launchApp({
@@ -293,7 +299,7 @@ test("a pull request the captain merged on GitHub himself closes its task as mer
   await page.screenshot({ path: test.info().outputPath("merged-by-hand-closed.png") });
 });
 
-// The merge-offer ruling: a heard direction can approve one version without changing the task's policy or receiving a captain click.
+// The merge-offer ruling: a confirmed direction can approve one version without changing the task's policy or receiving a captain click.
 test.describe("direction at the merge offer", () => {
   test.use({ directedMerge: true });
   test("keeps the project's ask-first setting and records the direction that merged this head", async () => {

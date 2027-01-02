@@ -267,8 +267,8 @@ export const workShapeSchema = z.object({
    */
   autonomy_ask: z.boolean().optional(),
   /**
-   * The captain's heard standing direction, with its item, that the first
-   * mate cited for `autonomy_ask` true at the start (`startDirectionSchema`);
+   * The standing direction the captain confirmed, with its item, that the
+   * first mate cited for `autonomy_ask` true at the start (`startDirectionSchema`);
    * the host sets it only after checking the direction, never from the ask.
    */
   autonomy_direction: startDirectionSchema.optional(),
@@ -544,6 +544,8 @@ export const workShapeSchema = z.object({
         fetch: fetchFailureSchema.optional(),
         /** How git status failed, on `unreadable` (INF-14995); absent on a repair filed before it. */
         status: statusFailureSchema.optional(),
+        /** What held the folder back, as a digest (#3276); absent on other causes and a repair filed before it. */
+        blocker: z.string().optional(),
         /** The merged task whose refresh was refused, by key, or the task that found the folder. */
         after: z.string().optional(),
         /** What found the folder so (INF-572); absent on a repair a merge filed before it. */
@@ -584,6 +586,15 @@ export type InPlacePull = Extract<InPlaceWork, { pull: unknown }>;
 
 export function isFolderRepair(facts: InPlaceWork | undefined): facts is InPlaceFacts {
   return facts !== undefined && "cause" in facts;
+}
+
+/**
+ * Whether starting a dropped task again works in the project's folder: one
+ * whose repair names its blocker, which no later merge files again while it
+ * holds (#3276). Any other starts again as ordinary work.
+ */
+export function startsAgainInFolder(facts: InPlaceWork | undefined): facts is InPlaceFacts {
+  return isFolderRepair(facts) && facts.blocker !== undefined;
 }
 
 /** Work the first mate declared works in the project's folder (`WorkShape.in_place`). */

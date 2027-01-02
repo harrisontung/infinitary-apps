@@ -72,13 +72,34 @@ export const PANEL_GROUP_LABELS: Readonly<Record<PanelGroup, string>> = {
   },
 };
 
-export const OPEN_BY_DEFAULT: ReadonlySet<PanelGroup> = new Set([
-  "pinned",
-  "waiting",
-  "working",
-  "queued",
-  "earlier",
-]);
+/** The groups with a label and no control: they are open whenever they are listed. */
+export const ALWAYS_OPEN: ReadonlySet<PanelGroup> = new Set(["pinned", "waiting", "earlier"]);
+
+/** The groups that start open and collapse on a press; Backlog and Done start collapsed. */
+export const STARTS_OPEN: ReadonlySet<PanelGroup> = new Set(["working", "queued"]);
+
+/** The panel store's key for the groups of `STARTS_OPEN` left collapsed, so a restart finds them so. */
+export const CLOSED_GROUPS_KEY = "closedGroups";
+
+export function closedGroupsOf(value: unknown): PanelGroup[] {
+  return Array.isArray(value)
+    ? value.filter((group): group is PanelGroup => STARTS_OPEN.has(group as PanelGroup))
+    : [];
+}
+
+/**
+ * Whether a status group shows its rows, outside a search: `closed` holds the
+ * groups of `STARTS_OPEN` left collapsed, `expanded` the others opened by hand.
+ */
+export function groupOpen(
+  group: PanelGroup,
+  closed: ReadonlySet<PanelGroup>,
+  expanded: ReadonlySet<PanelGroup>,
+): boolean {
+  return (
+    ALWAYS_OPEN.has(group) || (STARTS_OPEN.has(group) ? !closed.has(group) : expanded.has(group))
+  );
+}
 
 /** How deep a child row indents at most. */
 export const MAX_DEPTH = 3;

@@ -75,6 +75,9 @@ internal class CardOpeners(
 
 internal val LocalCardOpeners = compositionLocalOf<CardOpeners?> { null }
 
+/** The cards the computer is bringing forward (`PhoneSession.bringing`): the line that asked shows it working. */
+internal val LocalBringing = compositionLocalOf<Set<String>> { emptySet() }
+
 /**
  * What happens after the merge, as the iPhone's `PhoneAfterMerge` and the Mac's AfterMergeStrip (INF-3149): the person's
  * own steps first under a lead in the warning color, then the steps the crew starts on its own, each with its goal, what it
@@ -221,10 +224,13 @@ internal fun CardAskedLine(card: PhoneCard, asked: PhoneAsked) {
         val label = asked.label()
         val source = asked.cardId
         if (source != null && openCard != null) {
-            Text(
-                label, style = PhoneFonts.caption.copy(textDecoration = TextDecoration.Underline), color = palette.muted,
-                modifier = Modifier.clickable(role = Role.Button) { openCard(source) }.testTag("card-asked-label"),
-            )
+            Row(horizontalArrangement = Arrangement.spacedBy(PhoneTheme.space2)) {
+                Text(
+                    label, style = PhoneFonts.caption.copy(textDecoration = TextDecoration.Underline), color = palette.muted,
+                    modifier = Modifier.weight(1f, fill = false).clickable(role = Role.Button) { openCard(source) }.testTag("card-asked-label"),
+                )
+                if (source in LocalBringing.current) WorkingMark()
+            }
         } else Text(label, style = PhoneFonts.caption, color = palette.muted, modifier = Modifier.testTag("card-asked-label"))
         if (asked.inBubble) {
             QuestionBubble(asked.shown, open, onToggle = { open = !open }, tag = "card-asked-toggle")

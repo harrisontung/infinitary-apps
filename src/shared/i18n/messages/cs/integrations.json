@@ -62,7 +62,7 @@
     "many": "{minutes} minuty bez práce",
     "other": "{minutes} minutách bez práce"
   },
-  "integrationsCloudLeaseNote": "Jak dlouho cloudový sandbox běží dál poté, co v něm člen posádky naposledy pracoval. Když práce pokračuje, znovu se spustí. Smaže se, když se úkol zavře, u E2B a Agent37 také 14 dní po zastavení.",
+  "integrationsCloudLeaseNote": "Jak dlouho cloudový sandbox běží dál poté, co v něm člen posádky naposledy pracoval. Když práce pokračuje, znovu se spustí. Smaže se, když se úkol zavře, pokud v něm není něco, co se nemůže vrátit s prací, například vlastní repozitář Gitu. E2B a Agent37 ho smažou 14 dní po zastavení.",
   "integrationsCloudLimit": "Měsíční limit",
   "integrationsCloudLimitAmount": "Měsíční limit v amerických dolarech",
   "integrationsCloudLimitNote": "Kolik smějí cloudové sandboxy tohoto účtu nejvýše stát za jeden kalendářní měsíc, pro všechny jeho projekty dohromady, podle ceníku {provider}. Nad tuto částku žádný nezačne ani nepoběží dál.",
@@ -76,9 +76,12 @@
   "integrationsCloudPauseDetail": "Žádný sandbox tam nezačne, dokud ho neobnovíte; běžící pokračují, dokud se nezastaví",
   "integrationsCloudRefused": "klíč odmítnut",
   "integrationsCloudRemoveStuck": "{provider} zůstává: práci úkolů {tasks} se odtud nepodařilo přenést zpět. Na nic se nezapomnělo.",
+  "integrationsCloudRemoveStuckClosed": "{provider} zůstává: v sandboxu zavřených úkolů ({tasks}) je repozitář nebo submodul Gitu, který se nemůže vrátit s prací: {names}. Ať první důstojník zahodí {tasks}, čímž se sandbox smaže i s tím, co v něm je, a pak {provider} odeberte znovu.",
   "integrationsCloudRemoveStuckLimit": "{provider} zůstává: práce úkolů {tasks} je v zastaveném sandboxu a měsíční limit nemá místo na jeho spuštění. Zvyšte limit a pak {provider} odeberte znovu.",
   "integrationsCloudRemoveStuckNotServed": "{provider} zůstává: práce úkolů {tasks} je v zastaveném sandboxu a {provider} už jejich projektu neslouží. Změňte „Použít pro“ a pak {provider} odeberte znovu.",
   "integrationsCloudRemoveStuckPaused": "{provider} zůstává: práce úkolů {tasks} je v zastaveném sandboxu a žádný tam nezačne, dokud má {provider} pauzu. Obnovte {provider} a pak ho odeberte znovu.",
+  "integrationsCloudRemoveStuckRepositories": "{provider} zůstává: v sandboxu úkolů {tasks} je repozitář nebo submodul Gitu, který se nemůže vrátit s prací: {names}. Ať ho posádka uloží jinam a ze sandboxu ho smaže, a pak {provider} odeberte znovu.",
+  "integrationsCloudRemoveStuckUntil": "{why} {provider} sandbox smaže 14 dní po zastavení.",
   "integrationsCloudRemoveUnanswered": "{provider} neodpovídá, takže se nic neodebralo. Zkuste to za chvíli znovu.",
   "integrationsCloudRemoveWords": "Nejdřív se z {provider} vrátí práce úkolů {tasks}. Pak tam Infinitary sandboxy smaže a klíč zapomene.",
   "integrationsCloudRunning": {

@@ -99,6 +99,7 @@ test("a card's button menus open again with the rows they last had, however slow
   const bridge = fakeBridge(home);
   bridge.answer("inf:cards:seen-update", { ok: true });
   bridge.answer("inf:cards:draft", draftStandIn([untouchedDraft(card)]).change);
+  bridge.answer("inf:cards:build-waits", { ok: false, reason: "no-menu" });
   const settings = slowReads(bridge, "inf:cards:build-menu");
   const reviewers = slowReads(bridge, "inf:cards:review-models");
   await openSize();

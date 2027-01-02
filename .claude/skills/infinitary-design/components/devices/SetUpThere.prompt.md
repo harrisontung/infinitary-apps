@@ -5,10 +5,21 @@ Setting the first mate up on another computer from this app's first launch (capt
 <SetUpThere state="working" step="send" sent={42}/>             // the steps, one under way
 <SetUpThere state="stopped" step="sign-in"/>                    // a stop at a step
 <SetUpThere state="runs" name="studio"/>                        // Infinitary already runs there
+<SetUpThere state="ready" name="studio" shown="Mac mini"/>      // from a window that shows a first mate
 ```
 **The address.**
 Another computer opens the stage's framed aside (`--line-1`, `--radius-m`, `--bg-1`): "Set me up on another computer" at `--text-base --fg-1` weight 500, then Join by its address's own line, field, narrow "Port" field, small primary "Continue", "Your account" and `On this network` rows (`JoinAnotherMac.prompt.md`, "By its address"), with no Cancel: "‹ Where I live" above leaves it.
 Under it a ghost "Set it up with commands" opens the commands route.
+
+**From any window.**
+"Set up a new first mate" in the menu at the top left and in Settings → Devices opens the same form in the aside there, headed by those words (the captain's wording).
+Its line says what it makes: "The account and computer, as you sign in to it with SSH.
+It gets a first mate of its own, with its own projects and subscription."
+A ghost "Cancel" closes it, and under it "To have a computer take work for Mac mini instead, add it under Your devices." leads a ghost "Add a computer", which opens + A computer's form with the address typed.
+The run outlives the form: the menu item and the row say how it stands in one `--text-sm --fg-2` line, "Setting up: Check its system", "Setting up, 86 MB sent", "Stopping…", "Needs your answer", "Stopped.
+See why" or "studio is ready", and opening either shows the run as it is.
+At its end, in place of the steps: "Your first mate on studio is ready" at `--text-base --fg-1` weight 500, "Show it to connect a subscription for it." at `--text-sm --fg-2`, a small primary "Show it and sign in", which holds focus, and a ghost "Stay on Mac mini".
+The window never switches by itself.
 
 **Questions.**
 The key line, the password once and a root sign-in's question take the aside as Join by its address's do: the key line with "This is the computer" and a ghost "Cancel" holding focus; on Linux root, "studio signs you in as root, and Infinitary does not run as root." over "Make an account named infinitary there for your first mate?", a small primary "Make it" and a ghost "Cancel".
@@ -35,4 +46,10 @@ Then a small primary "Ask again", a small secondary "Set it up with commands" an
 Cancel's stop says "Stopped.
 Nothing was started on studio." or, once connecting, "Stopped.
 Your first mate keeps running on studio."
+Three stops come before anything is sent, each with what to do in a `--fg-2` line; where only the copy sent can read the organization's rule, the last one comes at step 5 instead, with nothing started and the copy deleted:
+- the account works for a first mate: "The account at kun@studio runs work for your first mate on Mac mini, so no first mate can live in it.", or "for a first mate on another computer" where this computer does not keep it, then "Set it up under another account there, or on another computer."
+- port 47623 answers there: "Something on studio already answers on port 47623, which a first mate there needs: most likely a first mate under another account.", then "Connect to that one instead, or stop it there and ask again."
+- that computer's organization lets no other computer control a first mate there: what the organization allows, as Join by its address says it.
+
+A phase that arrives by itself takes focus only where focus was in the setup or nowhere; a field the person types in elsewhere keeps it.
 Every control is reached with Tab and draws the focus ring; no spinner.

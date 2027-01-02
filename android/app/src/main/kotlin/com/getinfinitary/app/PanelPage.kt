@@ -494,6 +494,7 @@ class PanelPage(
             if (error == null) fields["value"] = value ?: JsonPrimitive(true) else fields["error"] = JsonPrimitive(error)
             reply.postMessage(PhoneJson.write(JsonObject(fields)))
         }
+        suspend fun answerRead(value: JsonElement) = postRead(reply, id, value) { view === web && web != null }
         when (payload["type"].text) {
             "loaded" -> answer(null)
             "mounted" -> {
@@ -553,7 +554,7 @@ class PanelPage(
                 val channel = PhonePanelGate.allows(payload["channel"].text, args, panel, granted ?: emptyList())
                     ?: return answer(null, PhoneMessages.`phonePanelWebCannotAsk`())
                 scope.launch {
-                    try { answer(session.panelAsk(channel, args)) } catch (error: CancellationException) { throw error } catch (error: Exception) {
+                    try { answerRead(PhoneJson.obj("value" to session.panelAsk(channel, args))) } catch (error: CancellationException) { throw error } catch (error: Exception) {
                         answer(null, error.message ?: PhoneMessages.`phonePanelWebCannotDo`())
                     }
                 }

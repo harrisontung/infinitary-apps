@@ -32,9 +32,10 @@ vi.mock("../utilityQos", async (importOriginal) =>
  * no builder that did not ask is handed it or reads it in its review history,
  * while the asking task's own history keeps it for its reviewer. Only a card
  * that is the answer itself, marked `answering` or offering the plan's parts,
- * still answers the task (docs/delivery-rigor.md, "What the captain already
- * allowed": a yes given on a plan reaches the parts its approval files). An
- * empty list of steps names nothing, so it makes no card the plan's.
+ * still answers the task. A plan card asks no permission of its own: the app
+ * draws its buttons, so one that marks a yes is refused
+ * (docs/delivery-rigor.md, "A plan card's buttons"). An empty list of steps
+ * names nothing, so it makes no card the plan's.
  *
  * A bounded check: every permission below under everything its crewmate can
  * declare beside it, with either choice, on an answer task and on a change,
@@ -208,17 +209,33 @@ describe("the captain's choice on a card that asks a permission (bounded check)"
         for (const choice of CONSENT.actions) {
           // Only an answer task's card offers a plan's parts.
           if (task === "change" && says.what === "the plan's parts") continue;
+          const plan = says.what === "the plan's parts";
+          if (plan && permission !== "none") {
+            if (choice.id === "yes")
+              it(`refuses ${permission} on a card declaring the plan's parts`, async () => {
+                await expect(asked(task, permission, says.fields)).rejects.toThrow(
+                  "it also asks the captain's consent",
+                );
+              });
+            continue;
+          }
+          // A plan card's buttons are the app's, whatever its crewmate wrote.
+          const pressed = !plan
+            ? choice
+            : choice.id === "yes"
+              ? { id: "approve", label: "Approve and build" }
+              : { id: "abandon", label: "Abandon" };
           const answers = !says.continues && (permission === "none" || says.answers);
           it(`${answers ? "answers" : "goes back on"} an ${task} task: ${permission}, declaring ${says.what}, on ${choice.id}`, async () => {
             const h = await asked(task, permission, says.fields);
-            await h.choose(choice.id);
+            await h.choose(pressed.id);
 
             const closes = answers && task === "answer";
             expect(h.tasks.get(h.taskId)?.status).toBe(closes ? "done" : "active");
             expect(h.tasks.capture.resultHandoffOf(h.taskId)).toBe(answers);
-            const chosen = h.crewmateHeard().filter((heard) => heard.includes(choice.label));
+            const chosen = h.crewmateHeard().filter((heard) => heard.includes(pressed.label));
             expect(chosen).toHaveLength(closes ? 0 : 1);
-            const told = h.firstmateHeard().filter((heard) => heard.includes(choice.label));
+            const told = h.firstmateHeard().filter((heard) => heard.includes(pressed.label));
             expect(told).toHaveLength(closes ? 1 : 0);
             const answersRead = (id: string) =>
               reviewHistory(h.tasks, h.tasks.get(id) as TaskRecord).flatMap((entry) =>

@@ -6,6 +6,12 @@ import { basename, dirname, join, resolve } from "node:path";
  * the task, and the `.git` there, which stays the same one when the folder is moved.
  */
 
+export const COPY_NOTES_DIR = "copy-notes";
+
+export function copyNoteName(taskId: string): string {
+  return `${taskId}.json`;
+}
+
 /** Whether the `.git` at `cwd` is the one noted as `taskId`'s; `none` with no note, or no `.git` to compare. */
 export async function noteAt(cwd: string, taskId: string): Promise<"none" | "own" | "other"> {
   const noted = await readFile(copyNote(cwd), "utf8").catch(() => null);
@@ -29,7 +35,7 @@ export async function forgetCopy(cwd: string): Promise<void> {
 
 /** Never among the copies, whose folder each computer lists. */
 function copyNote(cwd: string): string {
-  return join(resolve(cwd, "..", "..", "copy-notes"), `${basename(cwd)}.json`);
+  return join(resolve(cwd, "..", "..", COPY_NOTES_DIR), copyNoteName(basename(cwd)));
 }
 
 async function noteOf(cwd: string, taskId: string): Promise<string> {

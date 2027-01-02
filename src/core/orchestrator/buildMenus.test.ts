@@ -119,7 +119,7 @@ describe("the settings menu on a plan's approval", () => {
   it("lists the computers that take the project's work and each placed model once, strongest first, a spent one with why", async () => {
     const h = await planUp([BUILD, ANSWER]);
     const { buildMenus } = h.supervisor.cardActions;
-    const read = (picked: string | null) => buildMenus.read(h.plan.id, "build", picked, HOME);
+    const read = (picked: string | null) => buildMenus.read(h.plan.id, "approve", picked, HOME);
     const models = [
       { key: "xai/grok-5-heavy", name: "grok-5-heavy", level: "premium" },
       { key: "openai-codex/gpt-6", name: "gpt-6", level: "high" },
@@ -154,7 +154,12 @@ describe("the settings menu on a plan's approval", () => {
         { ref: { provider: "google-antigravity", id: "gemini-3.1-pro" }, slots: ["high"] },
       ],
     });
-    const menu = await h.supervisor.cardActions.buildMenus.read(h.plan.id, "build", "cloud", HOME);
+    const menu = await h.supervisor.cardActions.buildMenus.read(
+      h.plan.id,
+      "approve",
+      "cloud",
+      HOME,
+    );
     expect(menu.ok && menu.computers).toEqual([
       { id: "this-mac", name: HOME },
       { id: "cloud", name: "Cloud sandbox" },
@@ -165,10 +170,52 @@ describe("the settings menu on a plan's approval", () => {
     ]);
   });
 
+  // The ask on INF-24564's card: "in Approve and build's menu, the Computer row lists each computer, and the cloud
+  // sandbox choice where offered, with how many heavy runs wait there now. When a plan's builds would run on another
+  // computer than the plan did, the line above the buttons says so, with both waits", and "An unknown wait is shown
+  // as unknown, never as none".
+  it("answers each place's wait at once from what the home holds, an unread one left out, and asks each line again", async () => {
+    const cloud = { offered: () => true } as unknown as ReturnType<
+      NonNullable<SetupExtras["cloud"]>
+    >;
+    const waits: Record<string, number | undefined> = { "this-mac": 67 };
+    const asked: string[] = [];
+    const h = await planUp([BUILD], {
+      machines,
+      cloud: () => cloud,
+      lineWait: (id) => waits[id],
+      askLine: (id) => void asked.push(id),
+    });
+    const { buildMenus } = h.supervisor.cardActions;
+    const read = () => buildMenus.waits(h.plan.id, "approve", HOME);
+    const answer = (mini: object) => ({
+      ok: true,
+      computers: [
+        { id: "this-mac", name: HOME, waiting: 67 },
+        // As a sentence names it, where the menu's own row says Running as Builder.
+        { id: MINI, name: "Builder", ...mini },
+        { id: "cloud", name: "Cloud sandbox", waiting: 0 },
+      ],
+      plan: "this-mac",
+      builds: ["this-mac"],
+    });
+    expect(read()).toEqual(answer({}));
+    expect(asked).toEqual(["this-mac", MINI]);
+    waits[MINI] = 0;
+    expect(read()).toEqual(answer({ waiting: 0 }));
+    // The project's own computer is where its builds run with nothing picked; Automatic names none beforehand.
+    h.repos.setRunsOn("meter", MINI);
+    expect(read()).toMatchObject({ plan: "this-mac", builds: [MINI] });
+    expect(buildMenus.waits(h.plan.id, "save-and-defer", HOME)).toEqual({
+      ok: false,
+      reason: "no-menu",
+    });
+  });
+
   it("names no computers with only one to choose, and no merging where every part is an answer", async () => {
     const h = await planUp([ANSWER], {});
     expect(
-      await h.supervisor.cardActions.buildMenus.read(h.plan.id, "build", null, HOME),
+      await h.supervisor.cardActions.buildMenus.read(h.plan.id, "approve", null, HOME),
     ).toMatchObject({ ok: true, computers: [], merging: false });
   });
 
@@ -186,14 +233,14 @@ describe("the settings menu on a plan's approval", () => {
         }),
       );
     const merging = async (h: Awaited<ReturnType<typeof planUp>>) => {
-      const menu = await h.supervisor.cardActions.buildMenus.read(h.plan.id, "build", null, HOME);
+      const menu = await h.supervisor.cardActions.buildMenus.read(h.plan.id, "approve", null, HOME);
       return menu.ok && menu.merging;
     };
     expect(await merging(await withOwn([NOTES]))).toBe(false);
 
     const h = await withOwn([NOTES, BUILD]);
     expect(await merging(h)).toBe(true);
-    h.supervisor.cardActions.act(h.plan.id, "build", "chrome", {
+    h.supervisor.cardActions.act(h.plan.id, "approve", "chrome", {
       answers: [],
       buildSettings: { merging: "own" },
     });
@@ -213,8 +260,8 @@ describe("the settings menu on a plan's approval", () => {
   it("opens from the approval of a plan with parts alone", async () => {
     const h = await planUp([BUILD]);
     const { buildMenus } = h.supervisor.cardActions;
-    expect(h.plan.actions.filter(hasBuildMenu).map((action) => action.id)).toEqual(["build"]);
-    for (const other of ["defer", "abandon", PLAN_CRITIQUE_ACTION])
+    expect(h.plan.actions.filter(hasBuildMenu).map((action) => action.id)).toEqual(["approve"]);
+    for (const other of ["save-and-defer", "abandon", PLAN_CRITIQUE_ACTION])
       expect(await buildMenus.read(h.plan.id, other, null, HOME)).toEqual({
         ok: false,
         reason: "no-menu",
@@ -227,12 +274,12 @@ describe("the settings menu on a plan's approval", () => {
   // The captain's words: "why this card's approve and build button doesn't have the dropdown options? bug?"
   it("opens from an approval that also answers the card's question, and the press carries the picks with the answer", async () => {
     const h = await planUp([BUILD, ANSWER], { machines }, undefined, { ...LOOK, asking: true });
-    expect(h.plan.actions.filter(hasBuildMenu).map((action) => action.id)).toEqual(["build"]);
+    expect(h.plan.actions.filter(hasBuildMenu).map((action) => action.id)).toEqual(["approve"]);
     expect(
-      await h.supervisor.cardActions.buildMenus.read(h.plan.id, "build", null, HOME),
+      await h.supervisor.cardActions.buildMenus.read(h.plan.id, "approve", null, HOME),
     ).toMatchObject({ ok: true, merging: true });
     const look = { name: "opening_look", values: ["outline"], changed: true };
-    h.supervisor.cardActions.act(h.plan.id, "build", "chrome", {
+    h.supervisor.cardActions.act(h.plan.id, "approve", "chrome", {
       answers: [look],
       buildSettings: PICKS,
     });
@@ -252,7 +299,7 @@ describe("the settings menu on a plan's approval", () => {
 describe("whose press carries the picks", () => {
   // Every source a choice arrives from (`ChoiceSource`), on every button of the card.
   const SOURCES = ["chrome", "voice", "frame", "firstmate", "host"] as const;
-  const BUTTONS = ["build", "defer", "abandon"] as const;
+  const BUTTONS = ["approve", "save-and-defer", "abandon"] as const;
   it.each(SOURCES.flatMap((source) => BUTTONS.map((button) => ({ source, button }))))(
     "a $source press of $button",
     async ({ source, button }) => {
@@ -269,7 +316,7 @@ describe("whose press carries the picks", () => {
       }
       await tick();
       const kept = h.supervisor.cards.newestResolutionForTask(h.taskId)?.buildSettings;
-      const theirs = (source === "chrome" || source === "voice") && button === "build";
+      const theirs = (source === "chrome" || source === "voice") && button === "approve";
       expect(kept).toEqual(theirs ? PICKS : undefined);
     },
   );
@@ -281,7 +328,7 @@ describe("whose press carries the picks", () => {
       const picked = drafts.change(h.plan.id, {
         since: 0,
         ...(h.plan.lifecycleId ? { lifecycle: h.plan.lifecycleId } : {}),
-        buildSettings: { actionId: "build", settings: PICKS },
+        buildSettings: { actionId: "approve", settings: PICKS },
       });
       expect(picked).not.toHaveProperty("refused");
       const came = homeVoiceCardHost({ supervisor: h.supervisor, drafts, tasks: h.tasks }).press(
@@ -294,7 +341,7 @@ describe("whose press carries the picks", () => {
       await tick();
       return h.supervisor.cards.newestResolutionForTask(h.taskId)?.buildSettings;
     };
-    expect(await press("build")).toEqual(PICKS);
-    expect(await press("defer")).toBeUndefined();
+    expect(await press("approve")).toEqual(PICKS);
+    expect(await press("save-and-defer")).toBeUndefined();
   });
 });

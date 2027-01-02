@@ -285,6 +285,11 @@ export const LOCAL_DOOR_KEY_HEADER = "x-infinitary-local-key";
  * your terminal"). Only the door's listener answers it.
  */
 export const COMMAND_PATH = "/command";
+/**
+ * Where `infinitary tailscale` posts on that same listener, with the same
+ * key (docs/run.md, "Tailscale by command").
+ */
+export const TAILSCALE_COMMAND_PATH = "/tailscale";
 
 /**
  * The largest frame either side accepts. Sized to the largest request the

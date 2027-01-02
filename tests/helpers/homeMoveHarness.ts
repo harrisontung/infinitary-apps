@@ -245,6 +245,7 @@ export function move(
     removeMovedHome: () => {},
     localTasks: async () => [],
     moveTask: async () => ({ ok: true, text: "" }),
+    lookAgain: () => {},
     cancelTask: () => {},
     projects: () => [{ id: "r1", path: old.project }],
     providers: () => [{ id: "claude", name: "Claude" }],

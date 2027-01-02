@@ -16,6 +16,10 @@ import { execFailure } from "./execFailure";
  * it could not list. lsof exits 1 when some listing failed, with what it
  * could read on stdout, which is kept; a reading stopped at its time limit
  * is cut short, so it is null. `failed` hears why a null came back.
+ *
+ * `keep`, for a listing in `-F0` fields, where a newline ends each process's
+ * and each file's set of fields, passes on only the sets it matches, so
+ * `maxBuffer` bounds what the caller reads and never what it discards.
  */
 export async function readLsof(
   select: readonly string[],
@@ -23,6 +27,7 @@ export async function readLsof(
     timeoutMs: number;
     maxBuffer?: number;
     requireComplete?: boolean;
+    keep?: RegExp;
     failed?: (why: string) => void;
   },
 ): Promise<string | null> {
@@ -35,6 +40,7 @@ export async function readLsof(
       args: ["-b", "-n", "-P", "-w", ...select],
       env: hostEnv({ LC_ALL: "C" }),
       maxBuffer: options.maxBuffer ?? 1024 * 1024,
+      ...(options.keep ? { keepLines: options.keep } : {}),
     },
     options.timeoutMs,
   );

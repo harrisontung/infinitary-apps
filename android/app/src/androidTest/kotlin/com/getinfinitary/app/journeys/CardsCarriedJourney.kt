@@ -10,10 +10,10 @@ import org.junit.runner.RunWith
  * queued on a card's paragraph with a comment, and a library photo in the card's field, go with whichever choice is
  * pressed, which the footer names in the Mac's words; one tap on a choice takes the card away; the first mate's turn
  * reads the choice with the note's comment and the photo, carried as an image; the card's record keeps both; the card
- * opened again as a past card shows the note and the photo above its buttons; a choice on a card answered elsewhere before the
- * press arrives leaves its words and photo in the message box, unsent, under the Mac's words saying why (outside issue
- * #2901); and a computer whose welcome leaves `choice-attachments` out holds every choice while a photo waits, in the
- * Mac's words.
+ * opened again as a past card shows the note and the photo above its buttons; Undo on the choice while it waits (#2904,
+ * #2781) brings the card back with both; a choice on a card answered elsewhere before the press arrives leaves its words
+ * and photo in the message box, unsent, under the Mac's words saying why (outside issue #2901); and a computer whose
+ * welcome leaves `choice-attachments` out holds every choice while a photo waits, in the Mac's words.
  *
  * Data: a first mate card on the disposable test home with a paragraph and two choices, a note with a comment, and a
  * library photo. Completion: the home's record of the choice carries the note and the photo.
@@ -50,6 +50,17 @@ class CardsCarriedJourney : TalkJourney() {
         picture("0-photo-and-note-go-with-the-choice")
         reveal(By.res("card-action-hold"), "the hold choice").tapWhenStill()
         requireThat(waitForGone(By.res("card-title").text(title)), "One tap on a choice takes the card away")
+        fact("Undo brings the card back with its note and its photo") {
+            tap(By.res("swipe-undo"))
+            requireSoon("Undo never brought the card back") { device.hasObject(By.res("card-title").text(title)) || device.hasObject(By.res("card-action-hold")) }
+            reveal(By.res("carried-line"), "the carried line on the card brought back")
+            requireWords(By.res("carried-line"), fixture.getString("line"), "The carried line on the card brought back")
+            reveal(By.res("reply-photo-chip"), "the photo on the card brought back")
+        }
+        reveal(By.res("card-action-hold"), "the hold choice")
+        waitUntilEnabled(By.res("card-action-hold"), "The hold choice")
+        reveal(By.res("card-action-hold"), "the hold choice").tapWhenStill()
+        requireThat(waitForGone(By.res("card-title").text(title)), "The choice pressed again takes the card away")
 
         val heard = home("carried-heard")
         requireThat(heard.optString("chosen") == "hold", "The Mac heard the choice ${heard.optString("chosen")}")

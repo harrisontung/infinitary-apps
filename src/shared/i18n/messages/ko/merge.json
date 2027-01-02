@@ -83,6 +83,7 @@
   "mergeSetByFirstMate": "일등항해사가 이 작업에 맞춰 정했어요.",
   "mergeSetInProject": "이 프로젝트의 설정에서 정했어요.",
   "mergeStartHoldChanged": "이 작업이 시작된 뒤 지침 {id}이 바뀌거나 폐기되어 이 병합은 직접 확인을 요청합니다.",
+  "mergeStartHoldElsewhere": "지침 {id}은(는) 기본 분기가 아닌 분기로 병합할 때만 직접 확인 없이 병합하도록 허용해요. 이 지침에 따른 병합은 모두 직접 확인을 요청해요.",
   "mergeStartHoldRisk": "이 변경의 위험도 등급이 지침 {id}의 위험도 규칙을 충족하지 않아 이 병합은 직접 확인을 요청합니다.",
   "mergeStartHoldUnpermitted": "지침 {id}에는 직접 확인 없이 변경을 병합해도 된다는 말이 없어 이 병합은 직접 확인을 요청합니다.",
   "mergeStartHoldUnread": "결정 모델이 지침 {id}에서 병합에 관한 내용을 분명히 파악하지 못해 이 병합은 직접 확인을 요청합니다.",
@@ -90,9 +91,10 @@
   "mergeStartSetItem": "이 작업이 시작될 때 지침 {id}의 {item}번 항목에 따라 일등항해사가 정했어요.",
   "mergeWaitsForReview": "이 병합은 검토에 대한 답을 기다려요:",
   "mergeWordsAsks": "지침에 따라 병합은 직접 결정합니다.",
-  "mergeWordsBansAll": "지침은 앱의 모든 병합을 금지합니다.",
+  "mergeWordsBansAll": "지침은 앱이 기본 분기로 병합하는 것을 모두 금지합니다.",
   "mergeWordsBansSome": "지침은 앱의 일부 병합을 금지합니다.",
   "mergeWordsNothing": "지침에는 누가 병합하는지에 대한 말이 없습니다.",
   "mergeWordsPermits": "지침은 일부 변경을 묻지 않고 병합하도록 허용합니다.",
-  "mergeWordsPermitsBansSome": "지침은 일부 변경을 묻지 않고 병합하도록 허용하고 다른 변경은 금지합니다."
+  "mergeWordsPermitsBansSome": "지침은 일부 변경을 묻지 않고 병합하도록 허용하고 다른 변경은 금지합니다.",
+  "mergeWordsPermitsElsewhere": "지침은 기본 분기가 아닌 분기로 병합할 때만 묻지 않고 병합하도록 허용해요."
 }

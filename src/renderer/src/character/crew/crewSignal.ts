@@ -10,6 +10,7 @@ import { prefersReducedMotion } from "../reducedMotion";
 import { stageNow } from "../stageClock";
 import { ComputerOrbits } from "./computers";
 import { programsOf } from "./constellation";
+import { cloudGroupOf } from "./crewGroups";
 import type { CrewOrbit, CrewStatus, CrewWait, LeaveMode } from "./orbit";
 
 // Side channel from the store's event stream to the crew orbit, as a module
@@ -61,7 +62,7 @@ function centerNode(task: TaskView): CenterNode {
     id: task.id,
     key: task.key,
     blockedBy: task.blockedBy,
-    deviceId: task.executionDeviceId ?? null,
+    deviceId: task.executionDeviceId ?? cloudGroupOf(task.sandbox?.provider) ?? null,
     idleDependency: task.workPosture?.state === "idle" && task.workPosture.reason === "dependency",
     crewed: task.kind === "work" && task.status === "active",
   };
@@ -232,7 +233,20 @@ export function applyCrewEvent(model: CrewOrbit, event: FmEvent, now: number): v
       if (model instanceof ComputerOrbits && event.projectId !== undefined)
         model.setProject(event.taskId, event.projectId);
       if (model instanceof ComputerOrbits && event.executionDeviceId !== undefined)
-        model.setPlacement(event.taskId, event.executionDeviceId);
+        // A close names no sandbox any more, and its crewmate still leaves from the group it sat in.
+        model.setPlacement(
+          event.taskId,
+          event.executionDeviceId,
+          event.status === "active" && event.sandbox !== undefined
+            ? (event.sandbox?.provider ?? null)
+            : undefined,
+        );
+      if (
+        model instanceof ComputerOrbits &&
+        event.status === "active" &&
+        event.crewMove !== undefined
+      )
+        model.setMove(event.taskId, event.crewMove);
       // A review is a host-shaped child of the builder. Its task's lifetime
       // owns the cue, regardless of whether its crewmate is running or idle.
       model.setReview(event.taskId, event.status === "active" ? (event.reviewOf ?? null) : null);
@@ -294,7 +308,8 @@ export function seedCrew(model: CrewOrbit, tasks: readonly TaskView[], now: numb
   for (const task of tasks) {
     if (task.kind !== "work" || task.status !== "active") continue;
     if (model instanceof ComputerOrbits && task.executionDeviceId !== undefined)
-      model.setPlacement(task.id, task.executionDeviceId);
+      model.setPlacement(task.id, task.executionDeviceId, task.sandbox?.provider ?? null);
+    if (model instanceof ComputerOrbits) model.setMove(task.id, task.crewMove ?? null, true);
     place(
       model,
       task.id,

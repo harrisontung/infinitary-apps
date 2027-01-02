@@ -28,7 +28,13 @@ import { cardBody } from "./frames";
 import type { LaunchedApp } from "./launch";
 import { feedLine } from "./rails";
 import { joinByLink } from "./replacedPage";
-import { crewUse, launchSecrets, type SecretsJourneyGlobal, secretsArea } from "./secretsHarness";
+import {
+  crewUse,
+  launchSecrets,
+  type SecretsJourneyGlobal,
+  secretsArea,
+  withHeldEndAccess,
+} from "./secretsHarness";
 import { settingsSection } from "./settings";
 import { shownCard } from "./stack";
 import { focusOn, pressKey, runFromSearch } from "./windowKeys";
@@ -374,9 +380,12 @@ test("a window on another computer follows Secrets, reviews, cancels and ends us
       const end = rowOf(CALENDAR).getByRole("button", { name: SECRETS_WORDS.end, exact: true });
       const reading = rowOf(CALENDAR).getByText(SECRETS_WORDS.readingUntil("").trim());
       await expect(reading).toBeVisible();
-      await pressKey(end, "Enter");
-      // The line leaves once the first mate's computer has ended the read. The button loses its
-      // name as soon as it is pressed.
+      await withHeldEndAccess(pro.app, "read", async (reached) => {
+        await pressKey(end, "Enter");
+        await reached();
+        await expect(end).toHaveCount(0);
+        await expect(reading).toBeVisible();
+      });
       await expect(reading).toHaveCount(0);
       expect((await homeView()).reads).toEqual([]);
       await expect(
@@ -809,7 +818,7 @@ test("a window on another computer shows Secrets needing recovery there, with St
       );
     const before = await availability();
     expect(["lost", "tampered"]).toContain(before);
-    await pressKey(startOver, "Enter");
+    await pressKey(startOver, "Enter", { whileOff: true });
     // Pressed anyway, nothing starts over on the first mate's computer.
     expect(await availability()).toBe(before);
   } finally {

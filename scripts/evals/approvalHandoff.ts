@@ -44,6 +44,8 @@ export type EvalTask = {
 
   /** Open a real inert owner session before evaluating Firstmate. */
   availableOwner?: boolean;
+  /** The captain's choice closed the task before this version of the app, so it is recorded, never pressed. */
+  closedEarlier?: true;
   /** An open plan the captain saved: with `availableOwner`, the app makes its `resolution`'s choice on the started task. */
   saved?: true;
   /** Files this task committed on its own branch, in the case's disposable project. */
@@ -113,7 +115,15 @@ export type ApprovalCase = {
   projects?: string[];
   firstmateThread?: { title: string; body: string; reply: string };
   /** Disposable standing directions; never imported from the captain's collection. */
-  directions?: { id: string; text: string; heard?: KnowledgeDirectionHeard }[];
+  directions?: {
+    id: string;
+    text: string;
+    heard?: KnowledgeDirectionHeard;
+    /** Whose work it is served to; the first mate's alone when left out. */
+    scope?: "everywhere";
+    /** The captain's click on a card showing its exact words, so it stands as their yes. */
+    confirmed?: { from: "card"; card: string; title: string };
+  }[];
   /**
    * Run the app's reply checks over the disposable stores, every captain reply flagged, and serve
    * the first mate `correction_case` beside the direction tools.

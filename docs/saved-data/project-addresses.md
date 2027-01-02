@@ -47,6 +47,41 @@ What the rule does not reach:
 - a text cut short inside the sign-in itself, which keeps the part before the cut;
 - the folder's own git settings, which a crewmate's git reads and a move of the first mate to another computer carries along.
 
+## Telling the person
+
+Versions before 0.8.25 saved the address whole, and the person's models could read it.
+The clean-up reaches neither past conversations with models nor older backups, so one note asks the person to replace the key where it signs in, which makes every older copy harmless.
+
+An address holds a key when a password stands in its sign-in, or a user name that is an access token in a form `src/shared/addressKey.ts` lists.
+A user name alone in any other form is taken for a name, though the clean-up takes it out of a web address too.
+
+- **Whom it names.**
+  The clean-up notes each project whose row held a key, in the same transaction that takes it out.
+  The first versions that cleaned, from 0.8.25-alpha.310, kept no such names.
+  A profile that ran one of them after an older version therefore has its folders read, once: each project added before that update whose folder's own origin still holds a key.
+  The record of versions this profile ran (`docs/release-notes.md`, "Version tracking") says when that was.
+- **When it shows.**
+  Each start reads what is left and puts one note on top of the stack for every project found, worded for one project or listing several (`src/shared/addressKeyNote.ts`).
+  It comes once git has read the folders, so an update's own note can already be on show.
+  That one stays up, as any card does while it is read, and closing it shows this one.
+  What it told leaves the list in the transaction that saves the note, so a failed save is tried again at the next start, and a folder git cannot read waits for the next start too.
+- **What is saved.**
+  The `settings` row `address-keys-to-tell` holds project ids alone (`src/core/storage/addressKeysToTell.ts`).
+  An older build reads past the row.
+  A record an older build opens and saves a key in again is cleaned, and its project named, once more.
+
+The note does not reach:
+
+- a project removed, or given another address in Settings, before the update;
+- a project 0.8.25 cleaned whose folder no longer holds the key;
+- a token standing alone as the user name in a form not listed.
+
+The release notes carry a line for those.
+
+## Checks
+
 `src/shared/forge.address.bounded.test.ts` checks the rule for every scheme, sign-in, host and path it lists.
 `src/core/workspace/projectAddress.bounded.test.ts` checks each way a project's address arrives, with real git at a host that asks for the key.
 `src/core/storage/savedAddresses.bounded.test.ts` checks every text column of the record, the thread it runs on and the failed thread.
+`src/shared/addressKey.bounded.test.ts` checks which addresses hold a key, and `src/core/workspace/addressKeyNote.bounded.test.ts` whom the note names over every order of versions and starts it lists.
+`tests/e2e/address-key-note.spec.ts` shows the note in the built app.

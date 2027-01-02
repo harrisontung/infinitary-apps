@@ -119,7 +119,8 @@ export const FIREWALL = [
  * computer - a private address, its firewall, and on a Mac whether this
  * account is logged in, since its agent starts only in a logged-in session
  * - then `start-at-boot`, its exit as `infinitary:boot=<code>`, then on
- * Linux whether this account lingers. Exit 4: no program there.
+ * Linux whether this account lingers. `$2`, when given, is the option
+ * `start-at-boot` takes (`BOOT_FOR_WINDOW`). Exit 4: no program there.
  */
 // i18n-exempt: a shell script run on the other computer, never shown
 export const HOME_START = [
@@ -136,7 +137,8 @@ export const HOME_START = [
   "else",
   ...FIREWALL.map((line) => `  ${line}`),
   "fi",
-  '"$X" start-at-boot </dev/null >/dev/null 2>&1',
+  'if [ -n "$2" ]; then set -- start-at-boot "$2"; else set -- start-at-boot; fi',
+  '"$X" "$@" </dev/null >/dev/null 2>&1',
   "printf 'infinitary:boot=%s\\n' \"$?\"",
   'if [ "$O" != Darwin ]; then',
   '  L="$(loginctl show-user "$(id -un)" -p Linger --value 2>/dev/null)"',
@@ -160,7 +162,7 @@ const ADD_KEYS = [
 ].join("\n");
 
 /** The account a root sign-in makes there for the first mate. */
-export const HOME_ACCOUNT = "infinitary";
+export { HOME_ACCOUNT } from "@shared/homeAt";
 
 /**
  * What root runs once the person agreed to make an account there: an
@@ -188,6 +190,25 @@ export const MAKE_ACCOUNT = [
   `su -s /bin/sh "$U" -c '${ADD_KEYS}' firstmate "$H" < "$HOME/.ssh/authorized_keys"`,
   'loginctl enable-linger "$U" 2>/dev/null || true',
   "printf 'infinitary:account=%s\\n' \"$U\"",
+].join("\n");
+
+/**
+ * Whether something already answers at the port a first mate listens on
+ * there (`$1`): `infinitary:port=busy`, `free`, or `unread` with no curl to
+ * ask with. A first mate on another account there holds that port, and one
+ * started beside it could not be reached. Anything but a refused connection
+ * counts as an answer, since a first mate's own door speaks only to a paired
+ * computer. With `$2`, `infinitary:account=yes` when that account exists.
+ */
+// i18n-exempt: a shell script run on the other computer, never shown
+export const PORT_LOOK = [
+  "u=/usr/bin/curl",
+  '[ -x "$u" ] || u="$(command -v curl)"',
+  'if [ -z "$u" ]; then printf "infinitary:port=unread\\n"; else',
+  '  "$u" -q -s --noproxy "*" --connect-timeout 3 --max-time 6 -o /dev/null "http://127.0.0.1:$1/"',
+  '  if [ "$?" = 7 ]; then printf "infinitary:port=free\\n"; else printf "infinitary:port=busy\\n"; fi',
+  "fi",
+  'if [ -n "$2" ] && id -u "$2" >/dev/null 2>&1; then printf "infinitary:account=yes\\n"; fi',
 ].join("\n");
 
 /** What `HOME_START` said of that computer. */

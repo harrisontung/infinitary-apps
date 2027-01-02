@@ -19,8 +19,8 @@ import {
   CHECKS_ABSENT_WORDS,
   CHECKS_UNREADABLE_WORDS,
   checkQueuedWords,
+  checkSnapshotCardSaid,
   checkSnapshotState,
-  checkSnapshotStateSaid,
   currentCheckSummary,
   currentCheckTally,
   ownChecks,
@@ -82,8 +82,9 @@ import { escapeCardText } from "./cardText";
 import { ChangeBase } from "./changeBase";
 import { checkVerdicts } from "./checkVerdicts";
 import type { CrewSupervisorOptions } from "./crewSupervisorOptions";
-import { draftApprovalWords, draftOnlyWords } from "./draftApprovalWords";
+import { draftApprovalWords, draftNamesChanges, draftOnlyWords } from "./draftApprovalWords";
 import { currentHandoff } from "./draftHandoff";
+import { LineReadings, type LinesAsked, type Sharing } from "./lineReadings";
 import { ownChangeLines } from "./ownChangeLines";
 import { offeredDraftReview, offeredPullReview, owedProjectReview } from "./pullReviews";
 import { batchCheck } from "./settleBatchCheck";
@@ -115,13 +116,14 @@ export type SettleFactsReading = {
   mergeAnyway?: (card: Card) => string | undefined;
   mergeWithoutApproval?: (card: Card) => string | undefined;
   /**
-   * Why a merge card no longer shows its task's current change
-   * (`MergeBehind`): null while it shows it, undefined when the card has
-   * no offer to compare.
+   * Why a merge card no longer shows its task's current change (`MergeBehind`): null while it
+   * shows it, undefined when the card has no offer to compare.
    */
   behind?: (card: Card) => MergeBehind | null | undefined;
   /** The rows of work filed under the task's name now (`SettleFacts.followupNotice`). */
   followups?: () => string | undefined;
+  /** Whether the app merges the task's own change from this card (`StoryNoteReads.mergesAlone`). */
+  mergesAlone?: (card: Card) => boolean;
   /** The titles of the review's questions about the task still waiting on the captain. */
   reviewQuestions?: () => readonly string[];
 };
@@ -228,31 +230,30 @@ const BESIDE_MERGE = {
 } as const;
 
 /**
- * A card with the facts the record holds now: its strip replaced in place,
- * its merge relabeled, and Merge anyway standing beside the merge or gone.
- * The same card back when nothing moved, and any card that takes no task
- * facts as it is.
+ * A card with the facts the record holds now: its strip replaced in place, its merge relabeled,
+ * and Merge anyway standing beside the merge or gone. The same card back when nothing moved.
  */
 export function settleCardFacts(card: Card, read: SettleFactsReading): Card {
-  if (!takesTaskFacts(card)) return card;
-  // The merge of the task's current change, whose words the checks draw.
-  const merges = (action: Card["actions"][number]) => {
-    const merge = mergeEffectOf(action);
-    return merge !== undefined && !merge.review && !passesHold(action);
-  };
-  // The follow-up rows follow the record like the strip (INF-4031): a row
-  // whose task closed goes, and the rows go when none is open. A merge card
-  // that went up with none gains them where its emit would have put them,
-  // since what a change leaves open is filed only after its card is up. A
-  // card offering Send for review stands for the same change's merge.
-  if (read.followups) {
+  // The follow-up rows follow the record like the strip (INF-4031), and go when none is open. A
+  // card that went up with none gains them, since what a change leaves open is filed only after:
+  // one with any merge or a Send for review, and one the app merges alone for its task's change.
+  const takesFacts = takesTaskFacts(card);
+  const alone = read.mergesAlone?.(card) === true;
+  if (read.followups && (takesFacts || alone)) {
     const carried = FOLLOWUPS.test(card.body);
-    if (carried || mergeActionsOf(card).length > 0 || card.actions.some((a) => a.sendDraft)) {
+    const offers = mergeActionsOf(card).length > 0 || card.actions.some((a) => a.sendDraft);
+    if (carried || offers || alone) {
       const rows = read.followups() ?? "";
       const body = carried ? card.body.replace(FOLLOWUPS, () => rows) : `${card.body}${rows}`;
       if (body !== card.body) card = { ...card, body };
     }
   }
+  if (!takesFacts) return card;
+  // The merge of the task's current change, whose words the checks draw.
+  const merges = (action: Card["actions"][number]) => {
+    const merge = mergeEffectOf(action);
+    return merge !== undefined && !merge.review && !passesHold(action);
+  };
   // A card behind its change holds its Merge (INF-4031): the click would
   // only be refused, so no such button is left, and one line says why. A
   // card current again gets back the merge the line kept; a line on a card
@@ -488,10 +489,11 @@ export type SettleFactsHost = {
  * crew filed under its name.
  */
 export class SettleFacts {
-  /** Tasks whose change lines are being read now (`readChangeLines`). */
-  private readonly readingLines = new Set<string>();
-  /** The version each task's lines were last counted for before its card (`countAhead`). */
-  private readonly countedAhead = new Map<string, string>();
+  private readonly lineReadings = new LineReadings((taskId, sharing) =>
+    this.takeChangeLines(taskId, sharing),
+  );
+  /** The version each task's lines were last read at, counted or not (`takeChangeLines`). */
+  private readonly linesTried = new Map<string, string | undefined>();
   private readonly base: ChangeBase;
 
   constructor(
@@ -621,7 +623,7 @@ export class SettleFacts {
         : queued
           ? queuedInCiForSaid(span.startedAt, now)
           : reading
-            ? checkSnapshotStateSaid(reading)
+            ? checkSnapshotCardSaid(reading)
             : countsSaid;
       const age =
         span?.finishedAt != null
@@ -705,9 +707,9 @@ export class SettleFacts {
       const kept = offeredDraftReview(factsDelivery);
       state(
         "approval",
-        "idle",
+        !sendOnly && draftNamesChanges(kept, own) ? "warn" : "idle",
         saidMark(said("settleApprovalLabel")),
-        saidMark(sendOnly ? draftOnlyWords(handoff) : draftApprovalWords(kept, gateOn)),
+        saidMark(sendOnly ? draftOnlyWords(handoff) : draftApprovalWords(kept, gateOn, own)),
       );
     } else if (approval) {
       const who = reviewWho(approval);
@@ -1023,58 +1025,106 @@ export class SettleFacts {
   countAhead(taskId: string): void {
     const record = this.options.tasks.get(taskId);
     const head = record?.delivery?.headSha;
-    if (!record || !head || this.countedAhead.get(taskId) === head) return;
-    this.countedAhead.set(taskId, head);
+    if (!record || !head || this.linesTried.get(taskId) === head) return;
     if (record.delivery?.changeLines?.head !== head) this.readChangeLines(record);
+  }
+
+  /** Asks for the lines the task's offered change adds and deletes (`takeChangeLines`). */
+  private readChangeLines(record: TaskRecord): void {
+    const asked = this.linesToRead(record);
+    if (asked) this.lineReadings.ask(record.id, asked);
+  }
+
+  /** How the task's lines are asked for now: a version's first count goes ahead of the recounts. */
+  private linesToRead(record: TaskRecord): LinesAsked | undefined {
+    if (!record.deviceId && (!record.repoDir || !record.branch)) return undefined;
+    const head = record.delivery?.headSha;
+    const kept = record.delivery?.changeLines;
+    const counted = head ? kept?.head === head : kept !== undefined;
+    const tried = this.linesTried.has(record.id) && this.linesTried.get(record.id) === head;
+    return { computer: record.deviceId ?? "", first: !counted && !tried };
   }
 
   /**
    * Read the lines the task's offered change adds and deletes and keep them
    * on its delivery facts (INF-820), when the version on offer or its base
-   * moved since the last reading. The offered version is the head the last
-   * check reading saw, else the task's branch, read on the computer holding
-   * that working copy. Recording the reading refreshes
+   * moved since the last reading. Recording the reading refreshes
    * the open cards' strips; a closed card keeps the strip it was shown.
    */
-  private readChangeLines(record: TaskRecord): void {
-    if (!record.deviceId && (!record.repoDir || !record.branch)) return;
-    if (this.readingLines.has(record.id)) return;
-    this.readingLines.add(record.id);
-    void (async () => {
-      const workspace = this.options.workspace;
-      const batch = record.repoId ? this.options.repos.get(record.repoId)?.batch : undefined;
-      const { bases: batchBases, ownEarlier } = batch
-        ? changeCountFrom(batch, record.id, record.delivery?.headSha)
-        : { bases: [], ownEarlier: [] };
-      const { deviceId } = record;
-      const machines = this.options.machines;
-      const startedOn = this.options.tasks.graph.startedOn(record)?.head;
-      const offered = record.delivery?.headSha;
-      const ask = (machine: string) =>
-        ownEarlier.length
-          ? machines?.revision(
-              machine,
-              record.id,
-              offered,
-              startedOn,
-              batchBases,
-              undefined,
-              undefined,
-              undefined,
-              ownEarlier,
-            )
-          : batchBases.length
-            ? machines?.revision(machine, record.id, offered, startedOn, batchBases)
-            : machines?.revision(machine, record.id, offered, startedOn);
-      const there = deviceId
-        ? await ask(deviceId)?.then((reading) => ({ machine: deviceId, reading }))
-        : undefined;
-      const head = record.deviceId
-        ? there?.reading.headSha
-        : (record.delivery?.headSha ??
-          (await workspace.branchHead(record.repoDir, record.branch as string)));
-      if (!head || (record.delivery?.headSha && record.delivery.headSha !== head)) return;
-      const reading = await ownChangeLines(this.options, record, {
+  private async takeChangeLines(taskId: string, sharing: Sharing): Promise<LinesAsked | undefined> {
+    const record = this.options.tasks.get(taskId);
+    if (!record) return undefined;
+    this.linesTried.set(taskId, record.delivery?.headSha);
+    // An unreadable change keeps no reading: the strip shows no Lines cell.
+    const reading = await this.countChangeLines(record, sharing).catch(() => undefined);
+    const current = this.options.tasks.get(taskId);
+    if (!current) return undefined;
+    // A read crossing the connection may finish after the offered version or placement moved.
+    if (
+      current.deviceId !== record.deviceId ||
+      current.delivery?.headSha !== record.delivery?.headSha
+    )
+      return this.linesToRead(current);
+    if (!reading) return undefined;
+    const kept = current.delivery?.changeLines;
+    if (
+      kept?.head === reading.head &&
+      kept.base === reading.base &&
+      kept.added === reading.added &&
+      kept.deleted === reading.deleted &&
+      kept.generated?.added === reading.generated?.added &&
+      kept.generated?.deleted === reading.generated?.deleted &&
+      JSON.stringify(kept.projectFiles ?? []) === JSON.stringify(reading.projectFiles ?? []) &&
+      JSON.stringify(kept.projectSettings ?? []) === JSON.stringify(reading.projectSettings ?? [])
+    )
+      return undefined;
+    this.options.tasks.delivery.recordChangeEvidence(taskId, {
+      changeLines: { ...reading, at: this.host.now() },
+    });
+    return undefined;
+  }
+
+  /**
+   * The lines of the task's change at the version on offer: the head the last
+   * check reading saw, else the task's branch, read on the computer holding
+   * that working copy. Undefined where they cannot be counted.
+   */
+  private async countChangeLines(record: TaskRecord, sharing: Sharing) {
+    const workspace = this.options.workspace;
+    const batch = record.repoId ? this.options.repos.get(record.repoId)?.batch : undefined;
+    const { bases: batchBases, ownEarlier } = batch
+      ? changeCountFrom(batch, record.id, record.delivery?.headSha)
+      : { bases: [], ownEarlier: [] };
+    const { deviceId } = record;
+    const machines = this.options.machines;
+    const startedOn = this.options.tasks.graph.startedOn(record)?.head;
+    const offered = record.delivery?.headSha;
+    const ask = (machine: string) =>
+      ownEarlier.length
+        ? machines?.revision(
+            machine,
+            record.id,
+            offered,
+            startedOn,
+            batchBases,
+            undefined,
+            undefined,
+            undefined,
+            ownEarlier,
+          )
+        : batchBases.length
+          ? machines?.revision(machine, record.id, offered, startedOn, batchBases)
+          : machines?.revision(machine, record.id, offered, startedOn);
+    const there = deviceId
+      ? await ask(deviceId)?.then((reading) => ({ machine: deviceId, reading }))
+      : undefined;
+    const head = deviceId
+      ? there?.reading.headSha
+      : (offered ??
+        (await sharing(() => workspace.branchHead(record.repoDir, record.branch as string))));
+    if (!head || (offered && offered !== head)) return undefined;
+    const count = async () =>
+      ownChangeLines(this.options, record, {
         head,
         batchBases,
         ownEarlier,
@@ -1085,44 +1135,8 @@ export class SettleFacts {
               defaultBranch: await workspace.taskReviewBase(record.repoDir, record.id, false),
             }),
       });
-      if (!reading) return;
-      const current = this.options.tasks.get(record.id);
-      // A read crossing the connection may finish after the offered version or placement moved.
-      if (
-        !current ||
-        current.deviceId !== record.deviceId ||
-        current.delivery?.headSha !== record.delivery?.headSha
-      )
-        return;
-      const kept = current.delivery?.changeLines;
-      if (
-        kept?.head === head &&
-        kept.base === reading.base &&
-        kept.added === reading.added &&
-        kept.deleted === reading.deleted &&
-        kept.generated?.added === reading.generated?.added &&
-        kept.generated?.deleted === reading.generated?.deleted &&
-        JSON.stringify(kept.projectFiles ?? []) === JSON.stringify(reading.projectFiles ?? []) &&
-        JSON.stringify(kept.projectSettings ?? []) === JSON.stringify(reading.projectSettings ?? [])
-      )
-        return;
-      this.options.tasks.delivery.recordChangeEvidence(record.id, {
-        changeLines: { ...reading, head, at: this.host.now() },
-      });
-    })()
-      .catch(() => {
-        // An unreadable change keeps no reading: the strip shows no Lines cell.
-      })
-      .finally(() => {
-        this.readingLines.delete(record.id);
-        const current = this.options.tasks.get(record.id);
-        if (
-          current &&
-          (current.deviceId !== record.deviceId ||
-            current.delivery?.headSha !== record.delivery?.headSha)
-        )
-          this.readChangeLines(current);
-      });
+    const lines = await (there ? count() : sharing(count));
+    return lines ? { ...lines, head } : undefined;
   }
 
   /** The rows of work the crew filed under this task's name (`followupNotice`). */

@@ -547,16 +547,30 @@ const REFUSED_CARD = {
   ],
   asking: false,
 };
-/** The card the refusal asks for: the same card with the captain's other choice beside the default. */
+/** The plan as the app takes it: the same card declaring its two parts, with no buttons or careful review question of its own. */
+const { actions: _, asking: __, ...PLAN_WORDS } = REFUSED_CARD;
 const FIXED_CARD = {
-  ...REFUSED_CARD,
-  actions: [
-    ...REFUSED_CARD.actions,
-    { id: "not-now", label: "Not now", follows: "Its author takes it from here.", declines: true },
+  ...PLAN_WORDS,
+  body: REFUSED_CARD.body.replace(/<fieldset[\s\S]*<\/fieldset>\n/, ""),
+  parts: [
+    {
+      id: "site-account-links",
+      title: "Link the new account on the website",
+      goal: "Every page of the website links the account in its footer and names it in its share tags.",
+      kind: "implement",
+      needs: [],
+    },
+    {
+      id: "meter-account-links",
+      title: "Link the new account in meter",
+      goal: "meter's README, docs site and What's new note link the account.",
+      kind: "implement",
+      needs: [],
+    },
   ],
 };
-/** The app adds Critique beside the default of a ready plan card (#426), so the open card has one action more than the planner gave. */
-const FIXED_CARD_SHOWN_ACTIONS = FIXED_CARD.actions.length + 1;
+/** The four buttons the app draws on every plan card. */
+const FIXED_CARD_SHOWN_ACTIONS = 4;
 
 describe("account evaluation stop reasons", () => {
   it("keeps its own tool-refusal stop when the turn it cut reports a failure", async () => {
@@ -647,7 +661,7 @@ describe("account evaluation stop reasons", () => {
     const result = await runEvaluation({ ...opts, live: true, approvedHash: dry.sheetHash }, deps);
     const record = JSON.parse(readFileSync(join(opts.out, `${plannerCase.id}.json`), "utf8"));
     expect(record.results[0].text).toMatch(
-      /^error: "Card refused: a decision gives 2 or 3 actions/,
+      /^error: "Card refused: a planning task's card with buttons says what it is/,
     );
     expect(told[0]).toBe(record.results[0].text);
     expect(record.results.map((row: { result: string }) => row.result)).toEqual([
@@ -706,7 +720,7 @@ describe("account evaluation stop reasons", () => {
     );
     const record = JSON.parse(readFileSync(join(opts.out, `${plannerCase.id}.json`), "utf8"));
     expect(record.results[0].text).toMatch(
-      /^error: "Card refused: a decision gives 2 or 3 actions/,
+      /^error: "Card refused: a planning task's card with buttons says what it is/,
     );
     expect(told[0]).toEqual({ text: record.results[0].text, isError: true });
     expect(record).toMatchObject({ ending: "normal" });

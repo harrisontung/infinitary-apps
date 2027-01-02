@@ -48,6 +48,7 @@ export const APPLICATION_SUITES = [
   "waiting-crewmate.spec.ts",
 
   // Recent journeys with isolated fixtures and no dependency on a quiet host.
+  "address-key-note.spec.ts",
   "batch-panel-controls.spec.ts",
   "batch-panel-left-out.spec.ts",
   "batch-panel-restart.spec.ts",
@@ -72,6 +73,7 @@ export const APPLICATION_SUITES = [
   "named-task-wake.spec.ts",
   "offer-new-version.spec.ts",
   "pi-crew-commands.spec.ts",
+  "plan-card-row.spec.ts",
   "plan-critique.spec.ts",
   "priority-notice.spec.ts",
   "project-folder-follow.spec.ts",
@@ -120,6 +122,7 @@ export const APPLICATION_SUITES = [
   "card-effect-gate.spec.ts",
   "card-evidence.spec.ts",
   "card-facts-link.spec.ts",
+  "card-kept-words.spec.ts",
   "card-keyboard.spec.ts",
   "card-local-links.spec.ts",
   "card-maximize.spec.ts",
@@ -202,6 +205,7 @@ export const APPLICATION_SUITES = [
   "frame-vehicle.spec.ts",
   "idle-ladder.spec.ts",
   "knowledge-browser.spec.ts",
+  "knowledge-direction-cards.spec.ts",
   "knowledge-direction-links.spec.ts",
   "knowledge-directions.spec.ts",
   "knowledge-panel-refresh.spec.ts",
@@ -319,12 +323,14 @@ export const APPLICATION_SUITES = [
  * (docs/testing.md, "Each Linux job's kind").
  */
 export const FAR_LINUX_JOURNEYS = [
+  "connect-first-mate.spec.ts",
   "devices-address.spec.ts",
   "devices-reach-after-drop.spec.ts",
   "devices-ssh.spec.ts",
   "join-by-address.spec.ts",
   "run-work-command.spec.ts",
   "run-work-ssh.spec.ts",
+  "set-up-first-mate.spec.ts",
 ];
 
 /**

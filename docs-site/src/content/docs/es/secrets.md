@@ -319,6 +319,7 @@ Para el primer dispositivo, usa cualquier computadora que controle a tu primer o
 Si Secretos sigue bloqueado cuando tu primer oficial se inicia en Linux, aparece una tarjeta en cada ventana.
 Hasta que lo desbloquees, la tripulación no puede usar los secretos guardados, los inicios de sesión de Integraciones ni las claves de Google y MCP.
 Con GNOME Keyring, escribe la contraseña del llavero en la tarjeta, incluso desde otra computadora.
+En un teléfono o una tableta, pulsa **Desbloquear** en el aviso debajo del cuadro de mensaje y escribe ahí la contraseña.
 Con KWallet o KeePassXC, desbloquea el almacén en la propia computadora con Linux.
 La tarjeta desaparece de todas las ventanas en cuanto se abre Secretos.
 
@@ -342,6 +343,8 @@ Una tarjeta que te pide añadir un secreto muestra el mismo paso en lugar de **G
 
 Si tu primer oficial vive en una computadora Linux sin pantalla, el aviso del propio almacén de secretos no tiene dónde mostrarse.
 Si ese almacén es GNOME Keyring, abre **Configuración** y luego **Secretos** en la computadora desde la que controlas a tu primer oficial: **Configurar llavero** pide dos veces una contraseña de llavero nueva, y **Desbloquear** pide la contraseña del llavero.
+En un teléfono o una tableta, abre **Configuración** y luego **Aprobaciones de Secretos**: pide la misma contraseña, o muestra la línea que debes ejecutar en esa computadora si no tiene un almacén de secretos.
+Antes de que la contraseña salga de tu teléfono o tableta, el dispositivo confirma que eres tú.
 La contraseña va una sola vez a la computadora sin pantalla y no se guarda en ningún sitio.
 Con otro almacén de secretos, Secretos dice que solo la propia pantalla de esa computadora lo abre.
 Si esa computadora tiene un TPM que funciona y aún no tiene llavero, Infinitary usa el TPM y no hay ningún llavero que configurar.

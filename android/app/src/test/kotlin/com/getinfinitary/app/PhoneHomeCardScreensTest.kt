@@ -136,6 +136,7 @@ class PhoneHomeCardScreensTest : PhoneScreenFixture() {
         val before = computer.invokes.size
         compose.onNodeWithTag("note-done").assertIsDisplayed()
         compose.onNodeWithText("Got it").performClick()
+        undoRunsOut()
         until { computer.invokes.size > before }
 
         val done = computer.invokes.last()
@@ -167,17 +168,18 @@ class PhoneHomeCardScreensTest : PhoneScreenFixture() {
         assertTrue("The long choice's label takes more than one line", layouts.single().lineCount > 1)
     }
 
-    @Test fun aChoiceLeavesAtTheTapAndARefusalBringsItBackWithTheComputersWords() {
+    @Test fun aSentChoiceLeavesTheStackAndARefusalBringsItsCardBackWithTheComputersWords() {
         val computer = StandInComputer()
         val session = inReach(computer)
         val before = computer.invokes.size
         compose.onNodeWithTag("card-action-publish").performClick()
+        undoRunsOut()
         until { computer.invokes.size > before }
 
         val act = computer.invokes.last()
         assertEquals(PhoneCardRequest.`act`.raw, act["channel"].text)
         assertEquals(listOf("c-chart", "publish", "chrome"), act["args"].list.take(3).map { it.text })
-        // Shown at the tap: the stage moves to the next card before the computer answers.
+        // Shown before the answer: the stage moves to the next card before the computer answers.
         until { session.cards.value.none { it.id == "c-chart" } }
         compose.onNodeWithText("The buoy count is in").assertIsDisplayed()
 

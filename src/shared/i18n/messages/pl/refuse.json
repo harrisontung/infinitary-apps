@@ -28,6 +28,7 @@
   "refuseNoCardIsShownOrPutAside": "Żadna karta nie jest pokazana ani odłożona na bok",
   "refuseNoCardThreadIsReadAboveIts": "Żaden wątek karty nie jest czytany powyżej najnowszej wiadomości",
   "refuseNoCardsAreOpen": "Żadna karta nie jest otwarta",
+  "refuseNoChoiceToUndo": "Żaden wybór nie czeka na wysłanie",
   "refuseNoMessageToRevert": "Nie ma wiadomości do cofnięcia: ma ponad minutę albo już ją cofnięto",
   "refuseNoOtherCardIsNew": "Żadna inna karta nie jest nowa",
   "refuseNoPageToPointAt": "Nie jest pokazana żadna strona, na której można coś wskazać",

@@ -4,6 +4,18 @@ import { isAbsolute, join, posix, resolve, sep, win32 } from "node:path";
 import { HOOK_FILE_MAX_BYTES, type HookArg, type HookFile, type HookPart } from "@shared/hooks";
 import { hostPlatform } from "../platform";
 import { digestFile, needsItsFolder } from "../programFile";
+import {
+  type ArgumentReader,
+  argumentReader,
+  type InlineCode,
+  isCode,
+  NOTHING,
+  plainReader,
+  type Reading,
+  type RunsAs,
+  SHELL_WORD,
+} from "./hookPrograms";
+import { cmdFindsPath, fileThere } from "./windowsProgram";
 
 /**
  * The files a hook's command line names, and the line with each replaced by
@@ -22,6 +34,7 @@ import { digestFile, needsItsFolder } from "../programFile";
  * one under `$CLAUDE_PROJECT_DIR`, `./` or `../` anywhere in the line, or a
  * relative path where the line names a program to run or the script a shell
  * or interpreter runs (`.claude/hooks/guard.sh`, `bash scripts/check.sh`),
+ * itself or behind a program that starts another (`timeout 5 ./guard.sh`),
  * in a user hook or missing from the project's folder. A name with no folder
  * counts only as that script (`python3 guard.py`): anywhere else it may be
  * any word. Other relative arguments, such as `eslint src/`, are what a
@@ -30,7 +43,8 @@ import { digestFile, needsItsFolder } from "../programFile";
  * in the project's folder, where another file may have its name. What code
  * given inline names (`bash -c '...'`) is not kept either: that code stays as
  * written, and a shell's that starts with a file from the project's folder
- * marks the hook `unkept`.
+ * marks the hook `unkept`. Where nothing in the line says which files from
+ * the working copy a program runs, `mayRun` names that program.
  */
 
 export type HookPlaces = {
@@ -75,18 +89,17 @@ const isRelative = (text: string, platform: NodeJS.Platform) =>
   text !== "" && !absoluteOn(text, platform) && !/^[~$]/.test(text);
 
 /**
- * A word that names a file from the project's folder, which a crewmate's
+ * A text that names a file from the project's folder, which a crewmate's
  * hook would read from its working copy, where the crewmate writes, unless
  * a kept copy runs in its place.
  */
 function fromProject(
-  word: string,
-  role: WordRole | undefined,
+  text: string,
+  role: RunsAs | undefined,
   platform: NodeJS.Platform = hostPlatform(),
 ): boolean {
-  const text = unquoted(word);
-  if (role === "shell") return codeFromProject(text, platform);
-  if (role === "other") return false;
+  if (isCode(role)) return codeRuns(text, role, platform) === "first";
+  if (role === "module") return false;
   if (platform === "win32")
     return fromProjectOnWindows(inShWords(text, platform), role !== undefined);
   if (namesProject(text, platform)) return true;
@@ -118,218 +131,17 @@ function inShWords(text: string, platform = hostPlatform()): string {
     .replace(/%(?:CLAUDE_PROJECT_DIR|CD)%(?=[\\/])/gi, () => "$CLAUDE_PROJECT_DIR");
 }
 
-/** The shells that take an option's name only from the next word; zsh takes `-oerrexit` too. */
-const PLAIN_SHELLS = ["sh", "bash", "dash"];
-const SHELLS = [...PLAIN_SHELLS, "zsh"];
-
-/**
- * bash's long options that hold an o or a c. It takes each with one dash too,
- * where those letters are not its `-o` and `-c`.
- */
-const NOT_BASH_LONG =
-  "(?!-(?:login|noediting|noprofile|norc|posix|protected|rcfile|restricted|verbose|version|wordexp)$)";
-
-/** Each program's short options that take no value, which may stand before one that does, as in `-ne`. */
-const FLAGS = {
-  python: "-[bBdEiIOPqRsStuvx]*",
-  ruby: "-[acdlnpsSUvwWy0-9]*",
-  perl: "-[acdfglnpsStTuUvwWX0-9]*",
-};
-
-/**
- * Programs whose first argument that is not an option is the script they
- * run, each with its options that give it code inline or a module instead:
- * in the same word, which the group holds, or else in the next. An option
- * with a value attached, such as `ruby -rset`, holds no other option's letter.
- */
-const RUNS_SCRIPT = new Map<string, RegExp>([
-  ...PLAIN_SHELLS.map((shell): [string, RegExp] => [
-    shell,
-    new RegExp(`^${NOT_BASH_LONG}-[A-Za-z]*c[A-Za-z]*$`),
-  ]),
-  ["zsh", /^-[A-Za-np-z]*c[A-Za-z]*$/],
-  // node reads its code from the next word even after `--print=1`.
-  ["node", /^(?:-e|-p|-pe|--print(?:=.*)?|--eval(?:=(.*))?)$/s],
-  ["bun", /^(?:-[ep]|--(?:eval|print)(?:=|$))(.*)$/s],
-  ["python", new RegExp(`^${FLAGS.python}[cm](.*)$`, "s")],
-  ["python3", new RegExp(`^${FLAGS.python}[cm](.*)$`, "s")],
-  ["ruby", new RegExp(`^${FLAGS.ruby}e(.*)$`, "s")],
-  ["perl", new RegExp(`^${FLAGS.perl}[eE](.*)$`, "s")],
-]);
-
-/** A program's entry in `RUNS_SCRIPT`: looked up by its file name, a Windows path's and `.exe` included. */
-const programName = (program: string) => win32.basename(program).replace(/\.exe$/i, "");
-
-/** The entry of an interpreter under its other names: a version's (`python3.12`), Debian's `nodejs` and Windows' `py`. */
-function otherName(name: string): string {
-  if (name === "nodejs") return "node";
-  return name === "py" ? "python" : name.replace(/[\d.]+$/, "");
-}
-
-/** The name `RUNS_SCRIPT` holds for the interpreter a word calls, or the word's own file name. */
-function interpreterName(program: string): string {
-  const called = programName(program);
-  return RUNS_SCRIPT.has(called) ? called : otherName(called);
-}
-
-/** What may stand before a command's program: a variable it sets, a shell's own word, or a program that starts it. */
-const BEFORE_PROGRAM =
-  /^(?:[A-Za-z_]\w*=.*|!|\{|if|then|elif|else|while|until|do|exec|command|(?:.*\/)?(?:env|nohup|nice|time))$/s;
-
-/** Code a program is given inline: a shell's is a command line of its own, another program's is not. */
-type InlineCode = "shell" | "other";
-
-/** Matches one of these options alone. */
-const oneOf = (options: string) => new RegExp(`^(?:${options.trim().split(/\s+/).join("|")})$`);
-
-const PYTHON_VALUE = new RegExp(`^(?:${FLAGS.python}[WX]|--check-hash-based-pycs)$`);
-
-/**
- * The options, of `RUNS_SCRIPT`'s programs and of those that start another
- * (`BEFORE_PROGRAM`), whose value is the next argument, so that value is not
- * the script, as each program's own help and a run of it say. One missing
- * here makes its value read as the script: the hook is then listed as Not
- * run, unless that value is a full path or a kept file, when the script after
- * it goes unchecked. One missing from the last four, which start another
- * program, makes its value read as that program. bun's `--config` is not
- * one: its value counts only after `=`.
- */
-const OPTION_VALUE = new Map<string, RegExp>([
-  ...PLAIN_SHELLS.map((shell): [string, RegExp] => [
-    shell,
-    new RegExp(`^(?:${NOT_BASH_LONG}[-+][A-Za-z]*[oO][A-Za-z]*|--?rcfile|--?init-file)$`),
-  ]),
-  ["zsh", /^(?:[-+][A-Za-np-z]*o|--emulate)$/],
-  [
-    "node",
-    // i18n-exempt: node's own options, never shown
-    oneOf(`
-      -r -C --(?:experimental-)?loader --allow-fs-(?:read|write) --build-snapshot-config
-      --conditions --(?:cpu|heap)-prof-(?:dir|interval|name) --debug-port --diagnostic-dir
-      --disable-(?:proto|warning) --dns-result-order --env-file(?:-if-exists)?
-      --experimental-(?:config-file|sea-config|test-isolation) --heapsnapshot-near-heap-limit
-      --(?:heapsnapshot|report|watch-kill)-signal --icu-data-dir --import --input-type
-      --inspect-(?:port|publish-uid) --localstorage-file --max-http-header-size
-      --max-old-space-size-percentage --network-family-autoselection-attempt-timeout
-      --openssl-config --redirect-warnings --report-(?:dir|directory|filename) --require --run
-      --secure-heap(?:-min)? --snapshot-blob --test-(?:concurrency|global-setup|isolation)
-      --test-coverage-(?:branches|exclude|functions|include|lines) --test-(?:name|skip)-pattern
-      --test-reporter(?:-destination)? --test-(?:rerun-failures|shard|timeout) --title
-      --tls-(?:cipher-list|keylog) --trace-event-(?:categories|file-pattern)
-      --trace-require-module --unhandled-rejections --use-largepages --v8-pool-size --watch-path
-    `),
-  ],
-  [
-    "bun",
-    // i18n-exempt: bun's own options, never shown
-    oneOf(`
-      -r -d -l -F --preload --require --import --conditions --console-depth --cron-(?:period|title)
-      --(?:cpu|heap)-prof-(?:dir|interval|name) --cwd --define --dns-result-order --drop
-      --elide-lines --env-file --extension-order --feature --fetch-preconnect --filter --install
-      --jsx-(?:factory|fragment|import-source|runtime) --loader --main-fields
-      --max-http-header-size --port --shell --title --tsconfig-override --unhandled-rejections
-      --user-agent
-    `),
-  ],
-  ["python", PYTHON_VALUE],
-  ["python3", PYTHON_VALUE],
-  [
-    "ruby",
-    new RegExp(
-      `^(?:${FLAGS.ruby}[rICEX]|--(?:(?:external-|internal-)?encoding|enable|disable|dump))$`,
-    ),
-  ],
-  ["perl", new RegExp(`^${FLAGS.perl}I$`)],
-  ["env", /^(?:-[A-Za-z0]*[uP]|--unset)$/],
-  ["nice", /^(?:-n|--adjustment)$/],
-  ["exec", /^-[cl]*a$/],
-  ["time", /^(?:-[A-Za-z]*[fo]|--format|--output)$/],
-]);
-
-/** The options that run a program in another folder, which follows in the same word or the next. */
-const OPTION_FOLDER = new Map<string, RegExp>([
-  ["bun", /^--cwd(?:=|$)(.*)$/s],
-  ["ruby", new RegExp(`^${FLAGS.ruby}[CX](.*)$`, "s")],
-  ["env", /^(?:-C|--chdir(?:=|$))(.*)$/s],
-]);
-
-/** The option that has a shell read its script from standard input, alone or within a cluster. */
-const SHELL_INPUT = new RegExp(`^${NOT_BASH_LONG}-[A-Za-z]*s[A-Za-z]*$`);
-const ZSH_INPUT = /^-[A-Za-np-z]*s[A-Za-z]*$/;
-
-/** An option that has `name` read its program from standard input, so a word after it is that program's argument. */
-function readsInput(name: string, option: string): boolean {
-  if (!SHELLS.includes(name)) return option === "-";
-  return (name === "zsh" ? ZSH_INPUT : SHELL_INPUT).test(option);
-}
-
-/**
- * What an option of `name` leaves for the word after it: a value, the
- * folder the program runs in, or nothing; `folder` is one it names itself.
- */
-function optionTakes(
-  name: string,
-  option: string,
-): { folder?: string; next: "" | "value" | "folder" } {
-  const folder = OPTION_FOLDER.get(name)?.exec(option)?.[1];
-  if (folder) return { folder, next: "" };
-  if (folder === "") return { next: "folder" };
-  return { next: OPTION_VALUE.get(name)?.test(option) ? "value" : "" };
-}
-
-/** What a program does with one of its arguments: the script it runs, code it is given inline, or neither. */
-type Role = "script" | InlineCode;
-
-/** What a line does with one of its words: a program it starts, or what that program does with it. */
-type WordRole = "program" | Role;
-
-type ArgumentReader = {
-  /** The next argument's role, and the folder an option has the program run in. */
-  read: (text: string) => { role?: Role | undefined; folder?: string };
-  /** No argument so far was the program's script or its code. */
-  waits: () => boolean;
-};
-
-/**
- * Reads the arguments of the program `name` in their order. Only a shell
- * takes more options between `-c` and its code; `node -p` before another
- * option runs a script, and every other program takes the next word as its
- * code even when that starts with a dash.
- */
-function argumentReader(name: string): ArgumentReader {
-  const inline = RUNS_SCRIPT.get(name);
-  const shell = SHELLS.includes(name);
-  let next: Role | undefined = inline && "script";
-  let value: "" | "value" | "folder" = "";
-  const read: ArgumentReader["read"] = (text) => {
-    if (value || !next) {
-      const folder = value === "folder" ? { folder: text } : {};
-      value = "";
-      return folder;
-    }
-    const option =
-      text.startsWith("-") ||
-      (shell && /^\+[A-Za-z]/.test(text)) ||
-      (name === "bun" && text === "run");
-    if (option && (next !== "other" || name === "node")) {
-      const code = inline?.exec(text);
-      if (code) next = code[1] ? undefined : shell ? "shell" : "other";
-      else if (next === "other") next = "script";
-      const takes = optionTakes(name, text);
-      value = takes.next;
-      return takes.folder === undefined ? {} : { folder: takes.folder };
-    }
-    const role = next;
-    next = undefined;
-    return { role };
-  };
-  return { read, waits: () => next === "script" };
-}
-
 /** The folder the line is in: a path from the top of the working copy, `~` outside it, undefined when it cannot be told. */
 type Folder = string | undefined;
 const TOP = ".";
 const OUTSIDE = "~";
+
+/**
+ * Where the commands that `&` would start on their own and the pipeline a
+ * line is in began: in neither does a `cd` move what follows.
+ */
+type Began = { list: Folder; pipe: Folder; piped: boolean };
+const beganIn = (folder: Folder): Began => ({ list: folder, pipe: folder, piped: false });
 
 /** The folder that `cd` or a folder option naming `to` leads to. */
 function folderAfter(from: Folder, to: string): Folder {
@@ -345,61 +157,115 @@ function folderAfter(from: Folder, to: string): Folder {
 const joinedLines = (command: string) =>
   command.replace(/\\\r?\n/g, (joint) => " ".repeat(joint.length));
 
-type LineWord = {
+type LineWord = Reading & {
   word: string;
   index: number;
+  /** What `role` is for: the word without its quotes, or the part of it the program runs. */
+  text: string;
+  /** `text` is all of the word, so a kept copy's path can stand in its place. */
+  whole: boolean;
   /** What an organization's hook is read by, on each command's first word and its interpreter's arguments alone. */
-  plain?: WordRole | undefined;
-  /** A program, past what may stand before one. */
-  program: boolean;
-  /** Certainly a file the line runs from the working copy, so one with no folder in its name is a file too. */
-  script: boolean;
-  /** Code a program is given inline, which names no file by itself. */
-  code?: InlineCode | undefined;
-  /** The line is at the top of the working copy here, so a relative path is the project folder's. */
-  top: boolean;
+  plain?: RunsAs | undefined;
+  /** A command's own program, past what may stand before one; one that program starts is not. */
+  starts: boolean;
+  /** Certainly a file from the folder the line is in, so a script with no folder in its name is one too. */
+  runs?: "program" | "script" | undefined;
+  folder: Folder;
+  /** Its command has a program that runs what it reads from standard input, once the line is read. */
+  waits: () => boolean;
 };
+
+/** The condition of cmd.exe's `if`, which stands before the command it guards. */
+const CMD_CONDITION =
+  /^if\s+(?:\/i\s+)?(?:not\s+)?(?:(?:cmdextversion|defined|errorlevel|exist)\s+(?:"[^"]*"|[^\s"])+|(?:"[^"]*"|[^\s"=])+(?:\s*==\s*|\s+(?:equ|geq|gtr|leq|lss|neq)\s+)(?:"[^"]*"|[^\s"])+)/i;
+
+/**
+ * How many more pieces of code inside others are read for one word of a
+ * hook's line. A person's line holds a few; past that nothing says what runs,
+ * so a line made to hold thousands cannot keep the app busy.
+ */
+type Left = { lines: number };
+const linesLeft = (): Left => ({ lines: 10 });
+
+/** What parts one command from the next: `&&`, `||`, `|`, `|&`, `&`, `;` or a line break, and no redirection such as `>&` or `>|`. */
+const JOINT = /(?<![<>|&])(?:&&|\|\||\|&?|&(?!>)|[;\n])/y;
+
+/** The words that open and close commands which `|` and `&` then take as one. */
+const OPENS = /^(?:\{|if|while|until|for|case|select)$/;
+const CLOSES = /^(?:\}|fi|done|esac)$/;
 
 /**
  * Each word of a command line with whether the line runs it: a program, at
  * the line's start and after each `;`, `&`, `|`, `(` or line break, never
- * after a redirection such as `&>` or `2>&1`, or the script a shell or
- * interpreter it names runs, as an argument or from `<`. Code given inline,
- * as `bash -c` or `node -e` takes it, is the command's own text, kept whole.
+ * after a redirection such as `&>` or `2>&1`, or what that program runs, as
+ * an argument or from `<`: a script, code given inline, as `bash -c` or
+ * `node -e` takes it, or another program, whose own arguments are read next
+ * (`argumentReader`).
  *
  * `plain` is what an organization's hook is read by. It knows only a
  * program at a command's start and the arguments of an interpreter named
  * there: reading more would stop every call of a hook that runs now.
  *
- * `program`, `script` and `code` follow the line as a shell does: past what
- * stands before a program with its options, past redirections, and into the
- * folder a `cd` leads to. Text over several lines, in quotes or after `<<`,
- * and a comment are never commands. Since `bun lint` runs a package's script
- * by its name, a name counts after `bun` only with an ending.
+ * Everything else follows the line as a shell does: past what stands before
+ * a program with its options, past redirections, and into the folder a `cd`
+ * leads to. Text over several lines, in quotes or after `<<`, and a comment
+ * are never commands. `sh` is whether a shell other than cmd.exe and
+ * PowerShell reads it, whose `&` starts what stands before it on its own.
  */
-function* lineWords(command: string): Generator<LineWord> {
+function* lineWords(
+  command: string,
+  sh = hostPlatform() !== "win32",
+  left = linesLeft(),
+): Generator<LineWord> {
   let end = 0;
-  let plainly = argumentReader("");
+  let plainly = NOTHING;
   /** The quote, `#` or `<<` whose text the words are in, and the word that ends a `<<`. */
   let aside = "";
   let heredoc = "";
+  /** The command's own program has not come yet. */
   let starts = true;
-  /** The word before the program whose options are read. */
-  let before = "";
-  let name = "";
-  let args = argumentReader("");
-  /** What the next word is to the option before it, of the program in `before`. */
-  let value: "" | "value" | "folder" = "";
-  let input = false;
+  let args = NOTHING;
   let folder: Folder = TOP;
   /** The folder an option gives this one command. */
   let own: { folder: Folder } | undefined;
   let moves = false;
+  let from = beganIn(TOP);
+  /** `from` of each command such as `{` or `if` that is open. */
+  const groups: Began[] = [];
+  /** Each program of this command so far runs what follows it within the line's own shell, as `command` does. */
+  let within = false;
+  /** Where the text starts of a quote over several lines that opens a word, and does not go on with one as in `MSG="`. */
+  let opened: number | undefined;
+  /** cmd.exe's `for`, whose command follows its `do`. */
+  let loop = false;
+  /** Where the condition of a cmd.exe `if` ends. */
+  let guarded = 0;
   /** What each open parenthesis or backquote returns the line to. */
-  const outer: { by: string; folder: Folder; starts: boolean; before: string }[] = [];
+  const outer: {
+    by: string;
+    at: number;
+    folder: Folder;
+    starts: boolean;
+    args: ArgumentReader;
+    own: { folder: Folder } | undefined;
+    within: boolean;
+    loop: boolean;
+    from: Began;
+  }[] = [];
+  /** The last substitution, as written, which names the program it gives. */
+  let given = "";
   const pushed: Folder[] = [];
-  const enter = (to: string) => {
-    own = { folder: folderAfter(own ? own.folder : folder, to) };
+  const begin = (text: string) => {
+    moves = /^(?:cd|chdir|pushd)$/i.test(text);
+    if (/^pushd$/i.test(text)) pushed.push(folder);
+    if (/^popd$/i.test(text) && pushed.length > 0) folder = pushed.pop();
+  };
+  const part = (joint: string) => {
+    const piped = joint === "|" || joint === "|&";
+    if (piped || from.piped) folder = from.pipe;
+    if (joint === "&" && sh) folder = from.list;
+    const list = /^[&;\n]$/.test(joint) ? folder : from.list;
+    from = { list, pipe: piped ? from.pipe : folder, piped };
   };
 
   for (const match of command.matchAll(WORD)) {
@@ -409,139 +275,288 @@ function* lineWords(command: string): Generator<LineWord> {
     const between = command.slice(end, index);
     const gap = between.replace(/&>>?|>>?&|<&/g, "");
     const first = end === 0 ? /^\s*$/.test(gap) : /[;&|(\n]/.test(gap);
-    if (first) plainly = argumentReader(programName(text));
+    if (first) plainly = plainReader(text);
     const plain = first ? "program" : plainly.read(text).role;
-    end = index + word.length;
 
     let shell = "";
     /** The word goes on from a substitution, as `/lib` does in `$(pwd)/lib`. */
     let joined = false;
-    for (const [at, ch] of [...between].entries()) {
+    for (const [offset, ch] of [...between].entries()) {
+      const at = end + offset;
       if (ch === "\n" && aside === "#") aside = "";
       if (ch === "\n" && aside === "" && heredoc) aside = "<<";
       if (ch === aside) {
         aside = "";
         // The text those quotes held is one argument, such as code after `-c`.
-        args.read("");
+        if (opened !== undefined) args.read(command.slice(opened, at));
       }
       // A quote WORD left alone has its pair on a later line.
-      else if (/['"]/.test(ch) && !aside && command.includes("\n", index - between.length + at))
+      else if (/['"]/.test(ch) && !aside && command.includes("\n", at)) {
         aside = ch;
-      else if (!aside) {
+        opened = /[^\s;&|(]/.test(command[at - 1] ?? "") ? undefined : at + 1;
+      } else if (!aside) {
         shell += ch;
         if (moves && /[;&|\n()`]/.test(ch)) {
           folder = /[(`]/.test(ch) ? undefined : OUTSIDE;
           moves = false;
         }
+        JOINT.lastIndex = at;
+        const joint = JOINT.exec(command)?.[0];
+        if (joint) part(joint);
         const closes = ch === ")" || (ch === "`" && outer.at(-1)?.by === ch);
         joined = closes && outer.length > 0;
-        if (closes || ch === "(" || ch === "`") {
-          if (!closes) outer.push({ by: ch, folder, starts, before });
+        if (closes) {
+          const back = outer.pop();
           // A `)` that closes nothing ends a `case` pattern, and a command follows it.
-          const to = (closes && outer.pop()) || { folder, starts: true, before: "" };
-          ({ folder, starts, before } = to);
-          value = "";
-          args = argumentReader("");
+          ({ folder, starts, args, own, within, loop, from } = back ?? {
+            folder,
+            starts: true,
+            args: NOTHING,
+            own: undefined,
+            within: false,
+            loop: false,
+            from: beganIn(folder),
+          });
+          if (back) given = command.slice(back.by === "`" ? back.at : back.at - 1, at + 1);
+        } else if (ch === "(" || ch === "`") {
+          if (ch === "`" && !/[^\s;&|(]/.test(command[at - 1] ?? "")) {
+            // `$(` leaves its `$` as a word of its own; what backquotes give is a word too.
+            if (starts) args = argumentReader("$");
+            else args.read("$");
+            starts = false;
+          }
+          outer.push({ by: ch, at, folder, starts, args, own, within, loop, from });
+          from = beganIn(folder);
+          starts = true;
+          args = NOTHING;
           own = undefined;
+          loop = false;
         }
       }
     }
+    end = index + word.length;
     const inText = aside !== "";
     if (aside === "<<" && text === heredoc && between.includes("\n")) aside = heredoc = "";
     if (!inText && word.startsWith("#")) aside = "#";
 
-    let program = false;
-    let script = false;
-    let code: InlineCode | undefined;
+    let begins = false;
+    let reading: Reading = {};
     if (!inText && !aside && !joined) {
       if (/[;&|(\n]/.test(shell.replace(/&>>?|>>?&|<&|>\|/g, ""))) {
         starts = true;
-        before = value = "";
-        args = argumentReader("");
+        args = NOTHING;
         own = undefined;
       }
+      if (starts && OPENS.test(text)) {
+        groups.push(from);
+        from = beganIn(folder);
+      }
+      if (starts && CLOSES.test(text)) from = groups.pop() ?? from;
       const redirect = /[<>]+[&|]?(?=\s*$)/.exec(shell)?.[0];
       if (redirect !== undefined || (/^\d+$/.test(word) && /[<>]/.test(command[end] ?? ""))) {
         if (redirect === "<<") heredoc = text.replace(/^-/, "");
-        script = redirect === "<" && args.waits();
-      } else if (value) {
-        if (value === "folder") enter(text);
-        value = "";
-      } else if (starts && before && text.startsWith("-")) {
-        const takes = optionTakes(before, text);
-        if (takes.folder) enter(takes.folder);
-        value = takes.next;
-      } else if (starts) {
-        const called = programName(text);
-        // `env` takes any name before `=`, and `$(cat .env)` and `$VARS` hold settings for it.
-        const setting = before === "env" && /^\$|=/.test(text);
-        starts = setting || BEFORE_PROGRAM.test(text);
-        if (starts) before = setting ? before : called;
-        else {
-          program = true;
-          name = interpreterName(text);
-          args = argumentReader(name);
-          input = false;
-          script = text.includes("/");
-          moves = /^(?:cd|chdir|pushd)$/i.test(text);
-          if (/^pushd$/i.test(text)) pushed.push(folder);
-          if (/^popd$/i.test(text) && pushed.length > 0) folder = pushed.pop();
-        }
-      } else if (moves) {
-        if (!/^(?:-[A-Za-z@]+|--|\/d)$/i.test(text)) {
-          folder = folderAfter(folder, text);
-          moves = false;
+        if (redirect === "<" && args.waits()) reading = { role: "script" };
+      } else if (index < guarded) {
+        // cmd.exe reads its condition's words, and runs none.
+      } else if (/^if$/i.test(text) && (starts || args.starts())) {
+        guarded = index + (CMD_CONDITION.exec(command.slice(index))?.[0].length ?? 0);
+      } else if (starts || (loop && /^do$/i.test(text))) {
+        starts = SHELL_WORD.test(text);
+        if (!starts) {
+          begins = true;
+          reading = { role: "program" };
+          args = argumentReader(text);
+          loop = /^for$/i.test(text);
         }
       } else {
-        input ||= args.waits() && readsInput(name, text);
-        const { role, folder: to } = args.read(text);
-        if (to !== undefined) enter(to);
-        if (role !== "script") code = role;
-        else script = !input && (name !== "bun" || win32.extname(text) !== "");
+        reading = args.read(text, word);
+        const code = isCode(reading.role) ? reading.role : reading.maybe;
+        if (code && code !== "other") {
+          const { text: line = text } = reading;
+          let known: boolean | undefined;
+          const waits = () => {
+            known ??= codeWaits(line, code, left);
+            return known;
+          };
+          args = { ...args, waits };
+        }
+        if (moves && !/^(?:-[A-Za-z@]+|--|\/d)$/i.test(text)) {
+          folder = code ? undefined : folderAfter(folder, text);
+          moves = false;
+        }
+        if (reading.folder !== undefined)
+          own = { folder: folderAfter(own ? own.folder : folder, reading.folder) };
+      }
+      if (reading.role === "program") {
+        // The `cd` of a process that another program starts, as in `sudo cd /opt`, moves that process alone.
+        const inside: boolean = begins || within;
+        if (inside) begin(text);
+        within = inside && /^@?(?:call|command|eval)$/i.test(text);
       }
     }
     const here = own ? own.folder : folder;
+    const { role, mayRun } = reading;
+    const script = role === "script" && !reading.data && !reading.packaged;
+    const program = role === "program" || script ? role : undefined;
     yield {
+      ...reading,
       word,
       index,
+      text: reading.text ?? text,
+      whole: reading.text === undefined,
       plain,
-      program,
-      script: script && here !== OUTSIDE,
-      code,
-      top: here === TOP,
+      starts: begins,
+      runs: here === OUTSIDE ? undefined : program,
+      mayRun: here === OUTSIDE ? undefined : mayRun === "$" ? given : mayRun,
+      folder: here,
+      waits: args.waits,
     };
   }
 }
 
 /**
- * A word the line runs from the working copy, unless a kept copy runs in its
- * place. One that starts with a variable is what that variable holds, but
- * for the two that cmd.exe reads as the working copy.
+ * Every word as the words after it leave it: no `mayRun` that they settle, and
+ * no text for code that goes on with them.
  */
-function runsWorkingCopy({ word, plain, script, code }: LineWord): boolean {
-  if (fromProject(word, code ?? plain)) return true;
-  const text = unquoted(word);
-  if (/^%(?!(?:CLAUDE_PROJECT_DIR|CD)%)[^%]+%/i.test(text)) return false;
-  return script && isRelative(text, hostPlatform());
+const settled = <Word extends Reading & { text: string }>(words: Iterable<Word>): Word[] =>
+  [...words].map((each) => {
+    if (each.mayRunIf?.() === false) return { ...each, mayRun: undefined };
+    return each.ends?.() === false ? { ...each, text: "" } : each;
+  });
+
+/** Whether a program that code starts runs what it reads from standard input, or may, where no more is read. */
+function codeWaits(line: string, code: InlineCode, left: Left): boolean {
+  if (left.lines <= 0) return true;
+  left.lines -= 1;
+  return settled(lineWords(joinedLines(line), code === "shell", left)).some((each) => each.waits());
 }
 
 /**
- * Whether a shell's inline code starts by running a file from the project's
- * folder. A shell reads it on Windows too, so its words are read as sh does.
- * Only its first command is read, since a `cd` may have moved where a later
- * one looks.
+ * Whether the line runs a word from the working copy, unless a kept copy
+ * runs in its place. One that starts with a variable is what that variable
+ * holds, but for the two that cmd.exe reads as the working copy.
  */
-function codeFromProject(line: string, platform: NodeJS.Platform): boolean {
-  let programs = 0;
-  for (const { word, program, script, code } of lineWords(joinedLines(line))) {
-    if (program) programs += 1;
-    if (programs > 1) return false;
-    const text = unquoted(word);
-    if (code === "shell" && codeFromProject(text, platform)) return true;
-    if ((program || script) && namesProject(text, platform)) return true;
-    if (script && isRelative(text, platform)) return true;
+function runsWorkingCopy(
+  { text, plain, role, runs }: LineWord,
+  platform: NodeJS.Platform = hostPlatform(),
+): boolean {
+  if (fromProject(text, isCode(role) ? role : plain, platform)) return true;
+  if (!runs) return false;
+  if (platform === "win32" && fromProjectOnWindows(inShWords(text, platform), true)) return true;
+  if (/^%(?!(?:CLAUDE_PROJECT_DIR|CD)%)[^%]+%/i.test(text)) return false;
+  return (runs === "script" || text.includes("/")) && isRelative(text, platform);
+}
+
+/** PowerShell's own names for the folder a hook runs in, the project's. */
+const POWERSHELL_PROJECT = /^\$(?:\{?env:CLAUDE_PROJECT_DIR\b|\{?pwd\b)/i;
+
+/** Whether a program or script inline code runs is a file from the project's folder. */
+function codeRunsFile(
+  { text, runs }: LineWord,
+  code: InlineCode,
+  platform: NodeJS.Platform,
+): boolean {
+  if (!runs) return false;
+  // sh reads a shell's code on Windows too.
+  if (code === "shell")
+    return (
+      namesProject(text, platform) ||
+      ((runs === "script" || text.includes("/")) && isRelative(text, platform))
+    );
+  const named = inShWords(text, "win32");
+  if (namesProject(named, "win32") || POWERSHELL_PROJECT.test(text)) return true;
+  if (/^[~$]/.test(text) || (/^%/.test(text) && hostPlatform() !== "win32")) return false;
+  return fromProjectOnWindows(named, true) || (runs === "script" && isRelative(named, "win32"));
+}
+
+/**
+ * Whether code a program is given inline runs a file from the project's
+ * folder: `first` when its first command does, and `later` when a later one
+ * would, which a `cd` before it may have moved, or when nothing in the code
+ * says whether it does, as where an argument after it names what runs (`$1`)
+ * or the code holds too much more code to read.
+ */
+function codeRuns(
+  line: string,
+  code: InlineCode | undefined,
+  platform: NodeJS.Platform,
+  left = linesLeft(),
+): "first" | "later" | undefined {
+  if (code === undefined || code === "other" || line === "") return undefined;
+  if (left.lines <= 0) return "later";
+  left.lines -= 1;
+  let commands = 0;
+  let later = false;
+  for (const each of settled(lineWords(joinedLines(line), code === "shell", left))) {
+    if (each.starts) commands += 1;
+    const own = isCode(each.role) ? each.role : undefined;
+    // A full path in code is not looked up, so nothing says whether it is a line.
+    const inner = codeRuns(each.text, own ?? each.orLine ?? each.maybe, platform, left);
+    const runs = (own && inner === "first") || codeRunsFile(each, code, platform);
+    if (runs && commands <= 1) return "first";
+    const given = each.runs && /^\$\{?[\d@*]/.test(each.text);
+    later ||= runs || Boolean(given) || (each.mayRun ?? inner) !== undefined;
   }
-  return false;
+  return later ? "later" : undefined;
+}
+
+/**
+ * A word as cmd.exe reads it on this computer: a full path that holds a space
+ * is a file where that file is, and else a line.
+ */
+async function lookedUp<Word extends Reading & { text: string }>(each: Word): Promise<Word> {
+  if (!each.orLine) return each;
+  if (await cmdFindsPath(each.text)) return { ...each, maybe: undefined };
+  return each.maybe ? each : { ...each, role: each.orLine };
+}
+
+/** The program that may run a file from the working copy which neither a kept copy nor Not run covers. */
+function mayRunOf(
+  { role, maybe, text, by, mayRun }: Reading & { text: string },
+  platform: NodeJS.Platform,
+): string | undefined {
+  if (mayRun !== undefined) return mayRun;
+  const runs = codeRuns(text, isCode(role) ? role : maybe, platform);
+  return runs === "later" || (maybe && runs) ? by : undefined;
+}
+
+/** The first file under `top` of those a program runs when they are there, by its path from it. */
+async function presentFile(
+  { runsIfThere = [], folder }: Pick<LineWord, "runsIfThere" | "folder">,
+  top: string | undefined,
+): Promise<string | undefined> {
+  if (top === undefined || folder === undefined || folder === OUTSIDE) return undefined;
+  for (const path of runsIfThere)
+    if (await fileThere(join(top, folder, path))) return posix.join(folder, path);
+  return undefined;
+}
+
+/**
+ * What a hook runs from `top`, the working copy it runs in or its project's
+ * own folder, because of the files this computer holds: a file there that a
+ * program looks for, as `python3 -m guard` does `guard.py`, or a full path
+ * that is a line because no such file is. No copy of one is kept.
+ */
+export async function fileRunThere(
+  hook: {
+    parts: readonly HookPart[];
+    args?: readonly HookPart[] | undefined;
+    files: readonly { name: string }[];
+  },
+  top: string | undefined,
+): Promise<string | undefined> {
+  // Only the name of a kept file says what the words after it are.
+  const at = (index: number) => `/${inOneWord(hook.files[index]?.name ?? "")}`;
+  const words = hook.args
+    ? execTexts([...hook.parts, ...hook.args], at)
+    : lineWords(joinedLines(runLine(hook.parts, at) ?? ""));
+  for (const word of settled<Reading & { text: string; folder: Folder }>(words)) {
+    const file = await presentFile(word, top);
+    if (file !== undefined) return file;
+    const { orLine, role, text } = await lookedUp(word);
+    if (orLine && role === orLine && codeRuns(text, role, hostPlatform()) === "first") return text;
+  }
+  return undefined;
 }
 
 /**
@@ -550,18 +565,17 @@ function codeFromProject(line: string, platform: NodeJS.Platform): boolean {
  * folder that is not a script the line runs, or is relative where the line
  * has left the top of the working copy.
  */
-function wordPath({ word, script, top }: LineWord, places: HookPlaces): string | undefined {
-  const text = unquoted(word);
+function wordPath({ text, runs, folder }: LineWord, places: HookPlaces): string | undefined {
   const project = places.project;
   const expanded = inShWords(text)
     .replace(/^~(?=\/|$)/, places.home)
     .replace(/\$\{HOME\}|\$HOME\b/g, places.home)
     .replace(/\$\{CLAUDE_PROJECT_DIR\}|\$CLAUDE_PROJECT_DIR\b/g, project ?? "\u0000");
   if (expanded.includes("\u0000") || expanded.includes("$")) return undefined;
-  if (!script && !expanded.includes("/") && !expanded.includes(sep)) return undefined;
+  if (runs !== "script" && !expanded.includes("/") && !expanded.includes(sep)) return undefined;
   if (expanded.startsWith("-")) return undefined;
   if (isAbsolute(expanded)) return resolve(expanded);
-  return project && top ? resolve(project, expanded) : undefined;
+  return project && folder === TOP ? resolve(project, expanded) : undefined;
 }
 
 /** A path as a disk that ignores the case and form of letters reads it, or wider: ß reads as SS. */
@@ -616,6 +630,8 @@ type NamedFiles = {
   large: boolean;
   /** A word names a file from the project's folder that has no kept copy, so it would run from the working copy. */
   unkept: boolean;
+  /** The first program that may run files from the working copy, where nothing in the command says which. */
+  mayRun?: string;
 };
 
 /**
@@ -639,6 +655,9 @@ async function fileAt(
   return read === undefined || read === "large" ? read : files.push(read) - 1;
 }
 
+/** Where the quotes of a program that cmd.exe's `/c` is given open, in a word that may hold `/c` too. */
+const QUOTED_PROGRAM = /^(?:\/[a-z](?::\w+)?)*(?=")/i;
+
 /** The files a command names and its parts, each file read now. */
 export async function hookCommandFiles(
   command: string,
@@ -648,21 +667,39 @@ export async function hookCommandFiles(
   const parts: HookPart[] = [];
   let large = false;
   let unkept = false;
+  let mayRun: string | undefined;
   let at = 0;
-  for (const each of lineWords(joinedLines(command))) {
-    const { word, index: start } = each;
-    const index = each.code ? undefined : await fileAt(wordPath(each, places), files, places);
+  /** What has to stand before a program in quotes, once a copy's path with quotes of its own comes after it. */
+  let leads: { place: number; lead: string }[] = [];
+  for (const said of settled(lineWords(joinedLines(command)))) {
+    const { word, index: start } = said;
+    if (said.starts) leads = [];
+    if ((await presentFile(said, places.project)) !== undefined) unkept = true;
+    const named = said.whole && !isCode(said.role) && !(said.reread && runsWorkingCopy(said));
+    const index = named ? await fileAt(wordPath(said, places), files, places) : undefined;
+    const each = typeof index === "number" ? said : await lookedUp(said);
+    // A file with a kept copy is not one the program finds in the working copy.
+    if (each.role || typeof index !== "number") mayRun ??= mayRunOf(each, hostPlatform());
     if (index === "large") large = true;
+    const quotes = typeof index === "number" ? 0 : QUOTED_PROGRAM.exec(word)?.[0].length;
+    if (each.lead && quotes !== undefined) leads.push({ place: start + quotes, lead: each.lead });
     if (index === undefined || index === "large") {
       if (runsWorkingCopy(each)) unkept = true;
       continue;
     }
-    if (start > at) parts.push(command.slice(at, start));
+    let before = "";
+    for (const { place, lead } of leads) {
+      before += command.slice(at, place) + lead;
+      at = place;
+    }
+    leads = [];
+    before += command.slice(at, start);
+    if (before) parts.push(before);
     parts.push({ file: index });
     at = start + word.length;
   }
   if (at < command.length) parts.push(command.slice(at));
-  return { files, parts, large, unkept };
+  return { files, parts, large, unkept, ...(mayRun ? { mayRun } : {}) };
 }
 
 /**
@@ -673,11 +710,12 @@ export async function hookCommandFiles(
 export const withProject = (text: string, folder: string) =>
   text.replace(/\$\{CLAUDE_PROJECT_DIR\}/g, () => folder);
 
-type ExecWord = {
+type ExecWord = Reading & {
+  /** The argument as written. */
+  whole: string;
+  /** What `role` is for: the argument, or the part of it the program runs. */
   text: string;
-  role?: WordRole | undefined;
-  /** No option before it has the program run in another folder. */
-  top: boolean;
+  folder: Folder;
 };
 
 /**
@@ -687,14 +725,33 @@ type ExecWord = {
  * and `$HOME` included.
  */
 function* execWords(command: string, args: readonly string[]): Generator<ExecWord> {
-  yield { text: command, role: "program", top: true };
-  const reader = argumentReader(interpreterName(command));
+  yield { whole: command, text: command, role: "program", folder: TOP };
+  const reader = argumentReader(command);
   let folder: Folder = TOP;
-  for (const text of args) {
-    const { role, folder: to } = reader.read(text);
-    if (to !== undefined) folder = folderAfter(folder, to);
-    yield { text, role, top: folder === TOP };
+  for (const whole of args) {
+    const reading = reader.read(whole);
+    const to = reading.folder;
+    if (to !== undefined) {
+      // A full path leads outside after a program that starts another. An interpreter, which
+      // still waits for its script when its own option names one, is not followed there.
+      const leaves = absoluteOn(to, hostPlatform()) && !reader.waits();
+      const after = folderAfter(folder, to);
+      folder = after === OUTSIDE && folder !== OUTSIDE && !leaves ? undefined : after;
+    }
+    const mayRun = folder === OUTSIDE ? undefined : reading.mayRun;
+    yield { ...reading, whole, text: reading.text ?? whole, mayRun, folder };
   }
+}
+
+/** `execWords` of an approved hook, each file it keeps at the path `at` gives. */
+function execTexts(
+  parts: readonly HookPart[],
+  at: (index: number) => string | undefined,
+): Generator<ExecWord> {
+  const [command = "", ...args] = parts.map((part) =>
+    typeof part === "string" ? part : (at(part.file) ?? ""),
+  );
+  return execWords(command, args);
 }
 
 /** Whether a program is named by a path, not looked up by its name; Windows reads `C:guard.exe` as one. */
@@ -706,11 +763,15 @@ const byPath = (text: string, platform: NodeJS.Platform) =>
  * names, unless a kept copy takes its place. The program, by a path, and the
  * script a shell or interpreter runs, by any name, are what runs.
  */
-function execFromProject({ text, role }: ExecWord, platform: NodeJS.Platform): boolean {
-  if (role === "shell") return codeFromProject(text, platform);
-  if (role === "other") return false;
-  const runs = role === "script" || (role === "program" && byPath(text, platform));
-  return (runs && !absoluteOn(text, platform)) || namesProject(text, platform);
+function execFromProject(
+  { text, role, data, folder }: ExecWord,
+  platform: NodeJS.Platform,
+): boolean {
+  if (isCode(role)) return codeRuns(text, role, platform) === "first";
+  if (role === "module") return false;
+  const runs = (role === "script" && !data) || (role === "program" && byPath(text, platform));
+  const here = folder !== OUTSIDE && !absoluteOn(text, platform);
+  return (runs && here) || namesProject(text, platform);
 }
 
 /**
@@ -727,23 +788,30 @@ export async function hookArgsFiles(
   const kept: HookArg[] = [];
   let large = false;
   let unkept = false;
-  for (const each of execWords(command, args)) {
-    const { text, role, top } = each;
+  let mayRun: string | undefined;
+  for (const said of settled(execWords(command, args))) {
+    const { whole, text, role, folder } = said;
+    if ((await presentFile(said, places.project)) !== undefined) unkept = true;
     const placed = withProject(text, places.project ?? "\u0000");
-    const code = role === "shell" || role === "other";
-    const names = role === "script" || (!code && byPath(text, platform));
+    // A path that needs more around it than itself cannot stand here: an argument is the path alone.
+    const holds =
+      whole === text && !((said.reread || said.lead) && execFromProject(said, platform));
+    const names =
+      holds && !isCode(role) && ((role === "script" && !said.data) || byPath(text, platform));
     const path =
       !names || placed.includes("\u0000")
         ? undefined
         : isAbsolute(placed)
           ? resolve(placed)
-          : places.project && top
+          : places.project && folder === TOP
             ? resolve(places.project, placed)
             : undefined;
     const file = await fileAt(path, files, places);
+    const each = typeof file === "number" ? said : await lookedUp(said);
+    if (each.role || typeof file !== "number") mayRun ??= mayRunOf(each, platform);
     if (file === "large") large = true;
     if (typeof file !== "number" && execFromProject(each, platform)) unkept = true;
-    kept.push({ text, ...(typeof file === "number" ? { file } : {}) });
+    kept.push({ text: whole, ...(typeof file === "number" ? { file } : {}) });
   }
   const [program, ...rest] = kept;
   return {
@@ -752,6 +820,7 @@ export async function hookArgsFiles(
     args: rest,
     large,
     unkept,
+    ...(mayRun ? { mayRun } : {}),
   };
 }
 
@@ -761,16 +830,15 @@ export const argParts = (args: readonly HookArg[]): HookPart[] =>
 
 /**
  * The first text of an exec-form hook that `platform` would read from the
- * working copy, each file it keeps standing at the path `at` gives.
+ * working copy, each file it keeps standing at the path `at` gives, or that
+ * names a file in the project's folder.
  */
 function execWorkingCopyWord(
   parts: readonly HookPart[],
   at: (index: number) => string | undefined,
   platform: NodeJS.Platform,
 ): string | undefined {
-  const texts = parts.map((part) => (typeof part === "string" ? part : (at(part.file) ?? "")));
-  const [command = "", ...args] = texts;
-  for (const each of execWords(command, args))
+  for (const each of settled(execTexts(parts, at)))
     if (execFromProject(each, platform)) return each.text;
   return undefined;
 }
@@ -793,11 +861,14 @@ export function organizationCommandProblem(
   let any = false;
   for (const { word, plain } of lineWords(command)) {
     any = true;
-    if (fromProject(word, plain)) return "working-copy";
+    if (fromProject(unquoted(word), plain)) return "working-copy";
     if ((plain === "program" || plain === "script") && !absolute(word)) return "not-absolute";
   }
   return any ? undefined : "not-absolute";
 }
+
+/** A kept file's path or name as a hook is read again: a copy runs whole, and no space makes a line of it. */
+const inOneWord = (path: string) => path.replace(/\s/g, "_");
 
 /**
  * The first word of a hook's line, or of a hook with `args`, that a Windows
@@ -809,11 +880,20 @@ export function windowsWorkingCopyWord(hook: {
   parts: readonly HookPart[];
   args?: readonly HookPart[] | undefined;
   files: readonly { name: string }[];
+  organization?: true | undefined;
 }): string | undefined {
-  const copy = (index: number) => win32.join("C:\\", hook.files[index]?.name ?? "");
+  const copy = (index: number) => win32.join("C:\\", inOneWord(hook.files[index]?.name ?? ""));
   if (hook.args) return execWorkingCopyWord([...hook.parts, ...hook.args], copy, "win32");
-  for (const { word, plain, code } of lineWords(runLine(hook.parts, copy, "win32") ?? ""))
-    if (fromProject(word, code ?? plain, "win32")) return unquoted(word);
+  for (const each of settled(lineWords(runLine(hook.parts, copy, "win32") ?? "", false))) {
+    const { word, text, plain, role } = each;
+    const organizations = isCode(role) || role === "module" ? role : plain;
+    if (
+      hook.organization
+        ? fromProject(unquoted(word), organizations, "win32")
+        : runsWorkingCopy(each, "win32")
+    )
+      return text;
+  }
   return undefined;
 }
 
@@ -861,10 +941,13 @@ export function unkeptScript(hook: {
   args?: readonly HookArg[] | undefined;
   files: readonly Pick<HookFile, "path">[];
 }): string | undefined {
-  const at = (index: number) => hook.files[index]?.path;
+  const at = (index: number) => {
+    const path = hook.files[index]?.path;
+    return path === undefined ? undefined : inOneWord(path);
+  };
   if (hook.args)
     return execWorkingCopyWord([...hook.parts, ...argParts(hook.args)], at, hostPlatform());
-  for (const each of lineWords(joinedLines(runLine(hook.parts, at) ?? "")))
-    if (runsWorkingCopy(each)) return unquoted(each.word);
+  for (const each of settled(lineWords(joinedLines(runLine(hook.parts, at) ?? ""))))
+    if (runsWorkingCopy(each)) return each.text;
   return undefined;
 }

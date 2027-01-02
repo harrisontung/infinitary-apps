@@ -22,7 +22,13 @@ Each event is a log record in Claude Code's event shape: a body naming it (`infi
   A frame inside a page is not a page.
   A page's own move to a `blob:` address is heard once on the built-in engine, which asks its policy about it; a move to `about:blank` reaches no check on either engine and is not sent, and Google Chrome loads every such move without a request and sends none of them.
   A crewmate's open the browser refuses before any page loads, such as a `file:` address, is a refused page too.
-  It carries `browser.outcome` (`opened` or `refused`) and, for a refusal, `browser.refusal`, the browser policy's reason (`RequestDecision.kind`, or `kept-profile` for a site its task may not use in the kept profile, or the open check's own).
+  It carries `browser.outcome` (`opened` or `refused`) and,
+  for a refusal,
+  `browser.refusal`,
+  the browser policy's reason (`RequestDecision.kind`,
+  or `kept-profile` for a site its task may not use in the kept profile,
+  `own-chrome` for an address kept out of the person's own Chrome,
+  or the open check's own).
 - `infinitary.browser.download`: each download, once at its start and once at its end (`download.phase`), with its size (`file.size`) and, at the end of one that completed, the saved file's SHA-256 (`file.hash.sha256`), read from the evidence folder after the file is whole, so the end may arrive after later pages.
   `download.outcome` is `completed`, `cancelled`, `interrupted`, or `not-saved` where the evidence folder could not take it.
 - `infinitary.integration.call`: each call that reached a rule's decision, with the integration's kind, the connection's name, the action and its effect (`reads`, `changes` or `sends`), the caller (`task`, `firstmate` or `panel`), the yes that let it run (`integration.approval`) and how it ended (`integration.outcome`: `ran`, `refused`, `unknown` or `asked`).

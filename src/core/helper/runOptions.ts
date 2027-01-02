@@ -105,6 +105,8 @@ export type StartHelperOptions = {
   typefaceProbe?: TypefaceProbe;
   /** Host memory observations, independent of accounts and conversations. */
   resourceMemory?: (gate?: ResourceMemoryGate) => Promise<ResourceMemory | null>;
+  /** The program a paced download's relay runs in (`resolveTailscaleBinary`); absent, downloads here run at full speed. */
+  downloadRelay?: () => string | null;
   /** Whether someone uses this computer now; undefined where it cannot tell. */
   someoneUsing?: () => boolean | undefined;
   /**

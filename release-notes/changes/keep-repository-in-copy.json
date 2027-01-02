@@ -1,0 +1,17 @@
+{
+  "entries": [
+    {
+      "id": "keep-repository-in-copy",
+      "kind": "fix",
+      "area": "tasks",
+      "title": "A repository inside a cloud sandbox is not deleted without a word",
+      "body": "When a task closed, or you removed a cloud provider's account, its sandbox was deleted with any Git repository of its own and any submodule work that was never pushed. Now the sandbox stays, and the task or Settings names the folder. Have your crew save the work elsewhere, or discard the closed task, which deletes the sandbox at once. A sandbox that stays stops by itself, and E2B and Agent37 delete it 14 days later. A container or virtual machine stays the same way, stopped, so it uses no processor or memory.",
+      "noPicture": "No screen changes: the task's timeline and the provider's row in Settings show one more reason in the line they already have.",
+      "noDocsSite": "The docs site does not describe what keeps a sandbox after its task closes.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

@@ -18,6 +18,7 @@ import type { AppPaths } from "../paths";
 import type { TrackingStore } from "../releaseTracking";
 import type { TaskService } from "../tasks/taskService";
 import type { RepoRegistry } from "../workspace/repoRegistry";
+import { DRAFT_RUNS_FILE, DraftRuns } from "./draftRuns";
 import { FIRST_READS_FILE, FirstReads } from "./firstReads";
 import {
   type Forge,
@@ -190,6 +191,7 @@ export function startHomeForges(options: {
   const watchFacts = new GitHubWatchFacts();
   const waitingAnswers = new GitHubWaitingAnswers();
   const firstReads = new FirstReads(join(paths.forgesDir, FIRST_READS_FILE));
+  const draftRuns = new DraftRuns(join(paths.forgesDir, DRAFT_RUNS_FILE));
   let onForgeHealth: (change: ForgeHealthChange) => void = () => {};
   let onForgeRenewed: (key: string) => void = () => {};
   let integrationsChanged: () => void = () => {};
@@ -276,6 +278,7 @@ export function startHomeForges(options: {
         watchFacts,
         waitingAnswers,
         firstReads,
+        draftRuns,
         ...through(location, forgeHost),
         apiBaseUrl,
       }),

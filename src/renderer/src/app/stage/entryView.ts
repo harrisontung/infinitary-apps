@@ -91,7 +91,7 @@ export type ViewFacts = {
 
 /**
  * An entry's place on the stage, the same arithmetic for the shown entry
- * and the successor the stage prepares: the thread ladder when its thread
+ * and the entry the stage prepares: the thread ladder when its thread
  * is open, else the card's own width (the captain's Q5 A: the host's size
  * from the body's facts and the author's hint, the saved minimum, then his drag).
  */
@@ -271,10 +271,28 @@ export function unpreparable(
 }
 
 /**
+ * The one entry the stage would prepare now: the put-aside card of the task
+ * the pointer or the keyboard rests on (`pointed`), since a press there comes
+ * sooner than a close, else the entry a close would bring up. The card on the
+ * stage already is no card to prepare. `waits` holds the successor back while
+ * this selection's own moves play; a card pointed at does not wait, as the
+ * press may come any moment.
+ */
+export function entryToPrepare(
+  pointed: StackEntry | undefined,
+  successor: StackEntry | undefined,
+  shownId: string | undefined,
+): { entry: StackEntry | undefined; waits: boolean } {
+  return pointed && pointed.id !== shownId
+    ? { entry: pointed, waits: false }
+    : { entry: successor, waits: true };
+}
+
+/**
  * A card's body cut from the host's fact strip, and the strip, when the card
  * takes its task's facts (`takesTaskFacts`): the stage draws the strip in a
- * frame of its own above the buttons, in view however long the body is, and
- * the body frame draws the rest (`splitSettleFacts`).
+ * frame of its own with the buttons in the card's foot, and the body frame
+ * draws the rest (`splitSettleFacts`).
  */
 export function factStripOf(card: Pick<Card, "body" | "actions" | "reviewTaskId" | "risk">) {
   return takesTaskFacts(card) ? splitSettleFacts(card.body) : undefined;

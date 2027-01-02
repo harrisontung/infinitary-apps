@@ -126,6 +126,7 @@ describe("telling the person that the keyring is not answering", () => {
     const pushed: string[] = [];
     const { secrets } = startSecrets({
       host: { custody },
+      appDownload: "",
       userData,
       worktreesDir: join(userData, "worktrees"),
       beforeUse: async () => {},

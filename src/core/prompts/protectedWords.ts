@@ -6,7 +6,7 @@
  */
 // i18n-exempt: served only to crewmate models
 export const SENSITIVE_ASKS_FIRST =
-  "Before anything sensitive or costly - the captain's sign-ins or accounts, plan allowance or money, real data or production, keychain or signing access, credential access, or anything others can see - ask for consent on a card unless a served captain-origin direction's words or the served Already allowed list cover it.";
+  "Before anything sensitive or costly - the captain's sign-ins or accounts, plan allowance or money, real data or production, keychain or signing access, credential access, or anything others can see - ask for consent on a card unless a served confirmed direction's words or the served Already allowed list cover it.";
 export const NAMED_SIGN_IN = "Use the named sign-in through the app or program that holds it.";
 export const SECRETS_STAY_HIDDEN = "Keep secrets off command lines and out of printed output.";
 export const KEYCHAIN_ASKS_FIRST =

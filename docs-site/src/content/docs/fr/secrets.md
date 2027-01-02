@@ -319,6 +319,7 @@ Pour le premier appareil, utilisez un ordinateur qui contrôle votre second et p
 Si Secrets reste verrouillé au démarrage de votre second sous Linux, une carte apparaît dans chaque fenêtre.
 Tant que vous ne les déverrouillez pas, l’équipage ne peut pas utiliser les secrets enregistrés, les connexions des Intégrations ni les clés Google et MCP.
 Avec GNOME Keyring, saisissez le mot de passe du trousseau sur la carte, même depuis un autre ordinateur.
+Sur un téléphone ou une tablette, appuyez sur **Déverrouiller** dans l'avis sous la zone de message et saisissez-y le mot de passe.
 Avec KWallet ou KeePassXC, déverrouillez le stockage sur l’ordinateur Linux lui-même.
 La carte disparaît de toutes les fenêtres dès que Secrets s’ouvre.
 
@@ -342,6 +343,8 @@ Une carte qui vous demande d'ajouter un secret affiche la même étape à la pla
 
 Si votre second vit sur un ordinateur Linux sans écran, l'invite du stockage des secrets n'a nulle part où s'afficher.
 Si ce stockage est GNOME Keyring, ouvrez **Réglages**, puis **Secrets** sur l'ordinateur depuis lequel vous contrôlez votre second : **Configurer le trousseau** demande deux fois un nouveau mot de passe de trousseau, et **Déverrouiller** demande le mot de passe du trousseau.
+Sur un téléphone ou une tablette, ouvrez **Réglages**, puis **Approbations des secrets** : le même mot de passe y est demandé, ou la ligne à exécuter sur cet ordinateur s'affiche s'il n'a pas de stockage des secrets.
+Avant que le mot de passe ne quitte votre téléphone ou votre tablette, l'appareil confirme que c'est bien vous.
 Le mot de passe va une seule fois à l'ordinateur sans écran et n'est conservé nulle part.
 Avec un autre stockage des secrets, Secrets indique que seul l'écran de cet ordinateur l'ouvre.
 Si cet ordinateur a un TPM qui fonctionne et pas encore de trousseau, Infinitary utilise le TPM, et il n'y a aucun trousseau à configurer.

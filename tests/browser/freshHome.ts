@@ -157,8 +157,12 @@ function homeAnswers({ plain, asked }: FreshHomeAnswers): Answers {
         },
       ],
       joinsByAddress: true,
+      setsUp: true,
       keeps: false,
     },
+    // Nothing is being set up on another computer (src/main/setUpRun.ts); a window drawing none says so.
+    "inf:devices:set-up-run": null,
+    "inf:devices:set-up-do": ({ do: asks }) => ({ ok: asks === "watch" }),
     // A Mac opens its Sharing settings (src/main/ipc/index.ts).
     "inf:devices:open-sharing": { ok: true },
     "inf:voice:recognizer": { where: "window" },

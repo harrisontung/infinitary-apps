@@ -304,7 +304,7 @@ internal fun AutomationPage(page: PhoneAutomationPage, settings: PhoneSettings, 
     val changing by settings.changing.collectAsState()
     val problem by settings.problem.collectAsState()
     var confirming by remember { mutableStateOf(false) }
-    val canPauseAll = page.pauseAll.enabled && changes && PhoneSettings.PAUSE_ALL !in changing
+    val canPauseAll = page.pauseAll.enabled && changes
     fun act(id: String, action: PhoneRuleAction) {
         if (!changes || id in changing) return
         val commit = action.commit
@@ -320,7 +320,7 @@ internal fun AutomationPage(page: PhoneAutomationPage, settings: PhoneSettings, 
         page.empty?.let { NoteLine(it, palette.muted, tag = "automation-empty") }
         if (page.rules.isNotEmpty()) {
             Rows(page.rules) { rule ->
-                RuleRow(rule, enabled = changes, open = { open(rule.id) }) { action -> act(rule.id, action) }
+                RuleRow(rule, enabled = changes, working = rule.id in changing, open = { open(rule.id) }) { action -> act(rule.id, action) }
             }
             Row {
                 PhoneButton(page.pauseAll.label, enabled = page.pauseAll.enabled && changes, tag = "automation-pause-all") { if (canPauseAll) confirming = true }
@@ -353,14 +353,14 @@ internal fun AutomationPage(page: PhoneAutomationPage, settings: PhoneSettings, 
  * in a left-to-right language) from a rule rests on its action and the start key goes back.
  */
 @Composable
-private fun RuleRow(rule: PhoneAutomationPage.Rule, enabled: Boolean, open: () -> Unit, act: (PhoneRuleAction) -> Unit) {
+private fun RuleRow(rule: PhoneAutomationPage.Rule, enabled: Boolean, working: Boolean, open: () -> Unit, act: (PhoneRuleAction) -> Unit) {
     val palette = LocalPalette.current
     val ruleFocus = remember { FocusRequester() }
     val actionFocus = remember { FocusRequester() }
     val action = rule.action
     val button: @Composable (Boolean) -> Unit = { live ->
         if (action != null) PhoneButton(
-            action.label, primary = action.id == "review" || action.id == "apply", enabled = enabled && live,
+            action.label, primary = action.id == "review" || action.id == "apply", enabled = enabled && live, working = working,
             tag = if (live) "automation-${action.id}-${rule.id}" else null,
         ) { if (live) act(action) }
     }
@@ -432,7 +432,7 @@ internal fun RulePage(page: PhoneRulePage, settings: PhoneSettings, changes: Boo
         Facts(page.facts, "rule")
         page.action?.let { action ->
             Row {
-                PhoneButton(action.label, primary = action.id != "pause", enabled = changes, tag = "rule-${action.id}") {
+                PhoneButton(action.label, primary = action.id != "pause", enabled = changes, working = page.id in changing, tag = "rule-${action.id}") {
                     if (!changes || page.id in changing) return@PhoneButton
                     val commit = action.commit
                     when {
@@ -690,13 +690,9 @@ internal fun ProjectsPage(page: PhoneProjectsPage, open: (String) -> Unit) {
 internal fun ProjectPage(project: PhoneProjectsPage.Project, settings: PhoneSettings, changes: Boolean) {
     val palette = LocalPalette.current
     val scope = rememberCoroutineScope()
-    val changing by settings.changing.collectAsState()
     val problem by settings.problem.collectAsState()
-    // Its controls stay on while a change is on its way, as a switch's do, so a keyboard's focus stays where it was;
-    // `configure` ignores a press until the computer answers.
-    val canChange = changes && project.id !in changing
     fun configure(vararg patch: Pair<String, kotlinx.serialization.json.JsonElement>) {
-        if (canChange) scope.launch { settings.configure(project.id, PhoneJson.obj(*patch)) }
+        if (changes) scope.launch { settings.configure(project.id, PhoneJson.obj(*patch)) }
     }
     Column(verticalArrangement = Arrangement.spacedBy(PhoneTheme.space5)) {
         Column(verticalArrangement = Arrangement.spacedBy(PhoneTheme.space2)) {
@@ -760,21 +756,21 @@ internal fun ProjectPage(project: PhoneProjectsPage.Project, settings: PhoneSett
             if (fixed != null) Text(fixed, style = PhoneFonts.callout, color = palette.muted)
             else Pills(project.rigor.choices, project.rigor.value, enabled = changes, tag = "project-rigor") { configure("rigor" to JsonPrimitive(it)) }
         }
-        project.cost?.let { cost -> CostLimit(project.id, cost, changes, canChange, ::configure) }
+        project.cost?.let { cost -> CostLimit(project.id, cost, changes, ::configure) }
         ProblemLine(problem)
     }
 }
 
 @Composable
-private fun CostLimit(id: String, cost: PhoneProjectsPage.Cost, changes: Boolean, canChange: Boolean, configure: (Array<out Pair<String, kotlinx.serialization.json.JsonElement>>) -> Unit) {
+private fun CostLimit(id: String, cost: PhoneProjectsPage.Cost, changes: Boolean, configure: (Array<out Pair<String, kotlinx.serialization.json.JsonElement>>) -> Unit) {
     val palette = LocalPalette.current
     var amount by rememberSaveable(id) { mutableStateOf(amountWords(cost.usd)) }
     var editing by remember { mutableStateOf(false) }
     LaunchedEffect(cost.usd) { if (!editing) amount = amountWords(cost.usd) }
     val entered = amount.replace(',', '.').toDoubleOrNull()?.takeIf { it.isFinite() && it > 0 }
     fun save() {
-        // While another change of the project is on its way the typed amount stays, to save once that change settles.
-        if (!canChange) return
+        // Out of reach the typed amount stays, to save once the computer is back.
+        if (!changes) return
         if (entered == null || entered == cost.usd) { amount = amountWords(cost.usd); return }
         configure(arrayOf("costLimit" to PhoneJson.obj("usd" to JsonPrimitive(entered))))
     }

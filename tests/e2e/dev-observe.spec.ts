@@ -11,7 +11,7 @@ import {
 } from "./mockProvider";
 import { promptInput } from "./prompt";
 import { putInLine, reportLine, taskKey } from "./rails";
-import { noteDone, shownEntry } from "./stack";
+import { expectNoCard, noteDone, shownEntry } from "./stack";
 
 /**
  * Dev Observe (docs/dev-observe.md): unpackaged e2e always has the gate on.
@@ -162,7 +162,9 @@ test("tells the main session and every crewmate apart, then opens the settled ta
     // The promise remains D2/P5 above: read the same task's kept session.
     // A message beside the merge note belongs to that note's task. Read
     // and close it first so this unrelated ask becomes its own question.
+    const note = await shownEntry(page).locator("[data-card-title]").innerText();
     await noteDone(page).click();
+    await expectNoCard(page, note);
     await expect(shownEntry(page)).toHaveCount(0);
     const question = `${REACT_PROMPT_MARKER}: ${TITLE}`;
     await input.fill(question);

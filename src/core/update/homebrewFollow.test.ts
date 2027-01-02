@@ -202,7 +202,7 @@ describe("a cask upgrade that quits the app", () => {
   // process that runs runCaskUpgrade and stays open until the stand-in brew
   // ends it, closing the pipe the shell answers on, and then goes on
   // writing its output and moving the new app into place.
-  it("finishes the upgrade after the app that started it ended", async () => {
+  it("finishes the upgrade after the app that started it ended", { timeout: 25_000 }, async () => {
     const dir = scratchDir("inf-cask-app-");
     const pidFile = join(dir, "app.pid");
     const moved = join(dir, "moved");

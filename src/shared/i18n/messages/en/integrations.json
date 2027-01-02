@@ -58,7 +58,7 @@
     "one": "{minutes} minute without work",
     "other": "{minutes} minutes without work"
   },
-  "integrationsCloudLeaseNote": "How long a cloud sandbox runs on after the crewmate last worked in it. It starts again when the work goes on, and is deleted when the task closes, or at E2B and Agent37 once it has been stopped for 14 days.",
+  "integrationsCloudLeaseNote": "How long a cloud sandbox runs on after the crewmate last worked in it. It starts again when the work goes on, and is deleted when the task closes, unless it holds something that cannot come home with the work, such as a Git repository of its own. E2B and Agent37 delete it once it has been stopped for 14 days.",
   "integrationsCloudLimit": "Monthly limit",
   "integrationsCloudLimitAmount": "Monthly limit in US dollars",
   "integrationsCloudLimitNote": "The most this account’s cloud sandboxes may cost in one calendar month, for all its projects together, by {provider}’s list prices. None starts or runs on past it.",
@@ -72,9 +72,12 @@
   "integrationsCloudPauseDetail": "No sandbox starts there until you resume it; running ones go on until they stop",
   "integrationsCloudRefused": "key refused",
   "integrationsCloudRemoveStuck": "{provider} stays: the work of {tasks} could not come home from there. Nothing was forgotten.",
+  "integrationsCloudRemoveStuckClosed": "{provider} stays: the sandbox of closed work ({tasks}) holds a Git repository or submodule that cannot come home with it: {names}. Have your first mate discard {tasks}, which deletes the sandbox with what is in it, then remove {provider} again.",
   "integrationsCloudRemoveStuckLimit": "{provider} stays: the work of {tasks} is in a stopped sandbox, and the monthly limit has no room to start it. Raise the limit, then remove {provider} again.",
   "integrationsCloudRemoveStuckNotServed": "{provider} stays: the work of {tasks} is in a stopped sandbox, and {provider} no longer serves its project. Change Use on, then remove {provider} again.",
   "integrationsCloudRemoveStuckPaused": "{provider} stays: the work of {tasks} is in a stopped sandbox, and none starts there while {provider} is paused. Resume {provider}, then remove it again.",
+  "integrationsCloudRemoveStuckRepositories": "{provider} stays: the sandbox of {tasks} holds a Git repository or submodule that cannot come home with the work: {names}. Have your crew save it elsewhere and delete it from the sandbox, then remove {provider} again.",
+  "integrationsCloudRemoveStuckUntil": "{why} {provider} deletes the sandbox 14 days after it stops.",
   "integrationsCloudRemoveUnanswered": "{provider} did not answer, so nothing was removed. Try again in a moment.",
   "integrationsCloudRemoveWords": "The work of {tasks} comes home from {provider} first. Then Infinitary deletes the sandboxes there and forgets the key.",
   "integrationsCloudRunning": {

@@ -28,6 +28,7 @@ import {
 import { signInChannels } from "./channels/signIns";
 import { talkChannels } from "./channels/talk";
 import { taskChannels } from "./channels/tasks";
+import { terminalChannels } from "./channels/terminals";
 import { upkeepChannels } from "./channels/upkeep";
 import { workChannels } from "./channels/work";
 import {
@@ -65,6 +66,7 @@ import { authNoticeSchema, authPromptSchema } from "./providers";
 import { quotaSnapshotViewSchema } from "./quota";
 import { releaseNotesViewSchema } from "./releaseTracking";
 import { computerResourcesSchema } from "./resources";
+import { setUpRunSchema } from "./setUpRun";
 import { sharingViewSchema } from "./sharing";
 import { SIGN_IN_PAGE_MAX } from "./signInAddress";
 import { deviceSignInEventSchema, deviceSignInsSchema } from "./signIns";
@@ -153,6 +155,7 @@ type InvokeContract = typeof healthcheckChannels &
   typeof callChannels &
   typeof knowledgeChannels &
   typeof taskChannels &
+  typeof terminalChannels &
   typeof settingsChannels &
   typeof secretsChannels &
   typeof shellChannels &
@@ -172,6 +175,7 @@ export const invokeContract: InvokeContract = {
   ...callChannels,
   ...knowledgeChannels,
   ...taskChannels,
+  ...terminalChannels,
   ...settingsChannels,
   ...secretsChannels,
   ...shellChannels,
@@ -245,7 +249,9 @@ export const PERSON_HERE_CHANNELS: ReadonlySet<CoreInvokeChannel> = new Set<Core
 /**
  * Core channels only the window's own program asks, never its page nor the
  * captain's command: Join by its address's link, which stays in the main
- * process (docs/view.md, "Joining by its address"), and a reset's undoing
+ * process (docs/view.md, "Joining by its address"), a first mate's setup on
+ * another computer, which the program holds as one run
+ * (docs/first-launch.md, "Setting it up from here"), and a reset's undoing
  * and a reset asked by a computer that controls this one, which each only
  * follow the system's own confirmation (docs/reset.md), and setting up an
  * approving device confirmed on such a computer (docs/secrets.md), a Copy
@@ -256,6 +262,8 @@ export const PERSON_HERE_CHANNELS: ReadonlySet<CoreInvokeChannel> = new Set<Core
  */
 export const PROGRAM_ONLY_CHANNELS: ReadonlySet<CoreInvokeChannel> = new Set<CoreInvokeChannel>([
   "inf:devices:link-at",
+  "inf:devices:home-at",
+  "inf:devices:home-at-cancel",
   "inf:app:reset-prepare",
   "inf:secrets:paired-copy",
   "inf:home-reset:start",
@@ -453,6 +461,8 @@ export const pushContract = {
   "inf:devices:this-mac": { payload: thisMacSchema, surface: "host" },
   // The first mates this computer keeps, whole, after every change and check.
   "inf:devices:first-mates": { payload: firstMatesViewSchema, surface: "host" },
+  // The setup of a first mate on another computer, whole after every step; null once it ended.
+  "inf:devices:set-up": { payload: setUpRunSchema.nullable(), surface: "host" },
   "inf:devices:local-tailscale": { payload: tailscaleStatusSchema, surface: "host" },
   // A key this window heard for one of the shell's commands, by the command's id.
   "inf:keyboard:command": { payload: shellCommandSchema, surface: "host" },
@@ -497,6 +507,9 @@ export const pushContract = {
   "inf:capture:ended": { payload: captureEndedSchema, surface: "host" },
   // The fence the window asked for, behind every push it was sent before it.
   "inf:window:fence": { payload: windowFenceSchema, surface: "host" },
+  // The app quits or shows another first mate: the window sends what it still holds and answers
+  // `inf:window:left`.
+  "inf:window:leaving": { payload: z.object({}), surface: "host" },
   // One picture of a watched task's page, to whoever watches it alone: a
   // window here, or a connection as a `live` frame, never numbered or kept
   // (docs/task-browser.md, "The view"; docs/connection.md, "Live pushes").

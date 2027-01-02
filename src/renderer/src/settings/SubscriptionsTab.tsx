@@ -28,6 +28,7 @@ import { codeRanOut, orderedAccounts, type SignInView } from "../accounts/signIn
 import { choicesForUseOn, useUseOnProjects } from "../accounts/UseOnPanel";
 import { useCommandKeys } from "../app/keyHints";
 import { usePrivateVersion, withStandIns } from "../app/PrivateText";
+import { sendForAnswer } from "../app/predictedCards";
 import { useShellStore } from "../app/store";
 import { Button, Switch } from "../design";
 import { type AccountActions, AccountGroup, LABEL_STYLE } from "./AccountGroup";
@@ -572,8 +573,9 @@ export function SubscriptionsTab() {
       setSignInEnded(null);
       cancelled.current = false;
       forgetSignInNotice(account.providerId);
-      void window.infinitary.accounts
-        .setUseSavedResets(account.id, true, { signIn: true })
+      void sendForAnswer(() =>
+        window.infinitary.accounts.setUseSavedResets(account.id, true, { signIn: true }),
+      )
         .catch((caught) => ended(account.providerId, account.id, caught))
         .finally(() => {
           setBusyAccount(null);

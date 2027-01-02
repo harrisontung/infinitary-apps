@@ -1,11 +1,18 @@
 import type { AfterMergeShown } from "@shared/afterMerge";
 import type { AllowsMark } from "@shared/captainAllowances";
 import type { CardFile } from "@shared/cardFiles";
-import type { CardEffect, CardMutation, CardPicture, LiveAttachment } from "@shared/cards";
+import type {
+  CardAction,
+  CardEffect,
+  CardMutation,
+  CardPicture,
+  LiveAttachment,
+} from "@shared/cards";
 import type { CheckChangeInput } from "@shared/checkRepair";
 import type { CrewResponse } from "@shared/crewResponses";
 import type { CrewSpeed, SpeedSelection } from "@shared/crewSpeed";
 import type { FmUsage } from "@shared/events";
+import type { SaidPart } from "@shared/i18n/said";
 import type { ImageGenerationChoice } from "@shared/imageGeneration";
 import type { SqlAnswer, SqlViewName } from "@shared/personal/contracts";
 import type { PlanPart } from "@shared/planParts";
@@ -30,6 +37,7 @@ import type {
   PlacedSecretUseAnswer,
   PlacedSecretUseInput,
 } from "@shared/workSecrets";
+import type { TasksRead } from "@shared/workTools";
 import { parseWithZodRefusal, zodRefusal } from "@shared/zodRefusal";
 import { type Static, type TObject, type TUnsafe, Type } from "typebox";
 import { z } from "zod";
@@ -93,8 +101,12 @@ import type { PersistentAsk, PersistentSelection } from "./session";
 export type EmittedAction = {
   id: string;
   label: string;
+  /** The fact behind a label the host worded; the host's own, never declared. */
+  labelSaid?: SaidPart;
   /** What follows the press, in the author's words (`CardAction.follows`). */
   follows?: string;
+  /** The fact behind a line the host worded; the host's own, never declared. */
+  followsSaid?: SaidPart;
   default?: boolean;
   effect?: CardEffect;
   danger?: boolean;
@@ -102,12 +114,16 @@ export type EmittedAction = {
   declines?: true;
   /** The care the captain's click sets on the task; the host's own, never declared. */
   care?: Rigor;
-  /** Critique on a ready plan card; the host's own, never declared. */
+  /** Critique on a plan card; the host's own, never declared. */
   critique?: true;
   /** Advise on a reviewer's own Review finding card; the host's own, never declared. */
   advise?: true;
   /** The approval of a plan that files builds; the host's own, never declared. */
   builds?: true;
+  /** Why the button is off (`CardAction.off`); the host's own, never declared. */
+  off?: CardAction["off"];
+  /** Why its settings menu is off (`CardAction.menuOff`); the host's own, never declared. */
+  menuOff?: CardAction["menuOff"];
   /** A put-off choice ("Not until…"): the host keeps the card and raises it again then. */
   until?: PutOffUntil;
 };
@@ -223,7 +239,7 @@ export type EmittedCardInput = {
   riskDeclaration?: RiskDeclaration;
   /** The risk assessment the host resolved; never the author's to write. */
   risk?: RiskAssessment;
-  /** Declared: this card still asks a question and is not the ready plan. */
+  /** Declared: this card asks a question. Parts it declares still make it a plan card. */
   asking?: boolean;
   /** Declared: this offer is design-only. Not inferred from its sentences. */
   designOnly?: boolean;
@@ -256,7 +272,15 @@ export type EmittedCardInput = {
  */
 export type DeclaredAction = Omit<
   EmittedAction,
-  "label" | "care" | "critique" | "advise" | "builds"
+  | "label"
+  | "labelSaid"
+  | "followsSaid"
+  | "care"
+  | "critique"
+  | "advise"
+  | "builds"
+  | "off"
+  | "menuOff"
 > & {
   label?: string;
 };
@@ -303,7 +327,7 @@ export class OutcomeUnknownError extends Error {
 export function labeledActions(actions: readonly DeclaredAction[]): EmittedAction[] {
   return actions.map(({ label, ...action }) => {
     if (label === undefined || !label.trim()) {
-      const why = `action "${action.id}" has no label. Give each action you declare a short label; only a merge card's actions take theirs from the app.`;
+      const why = `action "${action.id}" has no label. Give each action you declare a short label; only a merge card's and a plan card's take theirs from the app.`;
       throw new CardRefusedError(`Card refused: ${why}`, "shape", why);
     }
     return { ...action, label };
@@ -573,6 +597,12 @@ export type CrewmateToolDelegate = {
    * choices and thread with message ids. Reads only.
    */
   onReadCard?: (cardId: string, signal?: AbortSignal) => Awaitable<string>;
+  /**
+   * A `tasks` read answered in the words it shows, so whole rows never cross
+   * to a computer that runs work (`read-tasks.md`). Undefined from a home
+   * that cannot, and the read is shortened here from `onQueryTasks`.
+   */
+  onReadTasks?: (read: TasksRead, signal?: AbortSignal) => Awaitable<string | undefined>;
   /**
    * The read-only tasks query (cards/tasks/agents P0, WI-4): every crewmate
    * can search the backlog before filing, the way every engineer can read

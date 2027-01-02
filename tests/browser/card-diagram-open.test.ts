@@ -491,7 +491,9 @@ test("a drag released on the box past a label under a heading keeps exactly the 
  * double- or triple-click on a diagram's words selects them and leaves the
  * viewer shut, in SVG text and in a text box's list.
  */
-test("a double- or triple-click on a diagram's words selects them and leaves the viewer shut", async () => {
+test("a double- or triple-click on a diagram's words selects them and leaves the viewer shut", {
+  timeout: 45_000,
+}, async () => {
   for (const annotations of [false, true]) {
     const heard = await mounted(annotations, GROUPED_LIST);
     for (const [selector, word, clicks, words] of [

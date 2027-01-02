@@ -200,7 +200,8 @@
   overflow-wrap: anywhere;
   user-select: text;
 }
-.conversation-words[data-state="working"] {
+.conversation-words[data-state="working"],
+.conversation-words[data-state="sending"] {
   color: var(--fg-3);
 }
 .conversation-words[data-state="problem"] {

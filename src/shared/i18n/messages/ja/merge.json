@@ -83,6 +83,7 @@
   "mergeSetByFirstMate": "このタスクのために一等航海士が設定しました。",
   "mergeSetInProject": "このプロジェクトの設定で決まっています。",
   "mergeStartHoldChanged": "このタスクの開始後に指示 {id} が変更または廃止されたため、このマージはあなたに確認します。",
+  "mergeStartHoldElsewhere": "指示 {id} があなたの確認なしのマージを認めているのは、メインブランチ以外のブランチへのマージだけです。この指示によるマージは、すべてあなたに確認します。",
   "mergeStartHoldRisk": "この変更のリスク評価が指示 {id} のリスク条件を満たさないため、このマージはあなたに確認します。",
   "mergeStartHoldUnpermitted": "指示 {id} は、あなたの確認なしに変更をマージしてよいとは述べていないため、このマージはあなたに確認します。",
   "mergeStartHoldUnread": "判断モデルが指示 {id} のマージについての内容を明確に読み取れていないため、このマージはあなたに確認します。",
@@ -90,9 +91,10 @@
   "mergeStartSetItem": "このタスクの開始時に、指示 {id} の項目 {item} に基づいて一等航海士が設定しました。",
   "mergeWaitsForReview": "このマージは、レビューへのあなたの回答を待っています：",
   "mergeWordsAsks": "指示により、マージはあなたが判断します。",
-  "mergeWordsBansAll": "指示は、アプリによるすべてのマージを禁じています。",
+  "mergeWordsBansAll": "指示は、アプリによるメインブランチへのすべてのマージを禁じています。",
   "mergeWordsBansSome": "指示は、アプリによる一部のマージを禁じています。",
   "mergeWordsNothing": "指示は、だれがマージするかを述べていません。",
   "mergeWordsPermits": "指示は、一部の変更をあなたに確認せずにマージすることを認めています。",
-  "mergeWordsPermitsBansSome": "指示は、一部の変更をあなたに確認せずにマージすることを認め、ほかの変更は禁じています。"
+  "mergeWordsPermitsBansSome": "指示は、一部の変更をあなたに確認せずにマージすることを認め、ほかの変更は禁じています。",
+  "mergeWordsPermitsElsewhere": "指示は、メインブランチ以外のブランチへのマージに限り、あなたに確認せずに変更をマージすることを認めています。"
 }

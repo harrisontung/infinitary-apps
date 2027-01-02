@@ -1,0 +1,20 @@
+{
+  "entries": [
+    {
+      "id": "phone-allow-menu",
+      "kind": "feature",
+      "area": "cards",
+      "title": "Choose how far an Allow reaches from your phone",
+      "body": "On iPhone, iPad and Android, approval cards for secrets, integrations, GitHub and GitLab changes and spending limits now have the one Allow button your computer shows. Tap its small arrow, or hold the button, to choose how long the yes lasts, from the shortest to the longest. The button and the line above it name your choice, and nothing is allowed until you press or swipe. A choice made on one device shows on the others. A yes your phone cannot give is dim and says to choose it on a computer.",
+      "picture": {
+        "dark": "phone-allow-menu-dark.webp",
+        "light": "phone-allow-menu-light.webp",
+        "alt": "The Allow only this time button on an Android phone with its menu open above it, listing Only this time, For this task and Always here, each with what it covers"
+      },
+      "docsSite": ["cards-and-decisions"],
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ]
+}

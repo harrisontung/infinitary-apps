@@ -63,6 +63,13 @@
   },
   "taskChecksIncomplete": "odczyt niepełny",
   "taskChecksMergedOutside": "scalono poza aplikacją",
+  "taskChecksNamedStartOnReady": {
+    "plural": "count",
+    "one": "{names} uruchomi się po oznaczeniu jako gotowe",
+    "few": "{names} uruchomią się po oznaczeniu jako gotowe",
+    "many": "{names} uruchomią się po oznaczeniu jako gotowe",
+    "other": "{names} uruchomią się po oznaczeniu jako gotowe"
+  },
   "taskChecksNeedsDecision": "wymaga decyzji",
   "taskChecksNeedsDecisionCount": {
     "plural": "count",
@@ -122,6 +129,14 @@
     "few": "{count} pominięte",
     "many": "{count} pominiętych",
     "other": "{count} pominiętej"
+  },
+  "taskChecksStartOnReady": "uruchomi się po oznaczeniu jako gotowe",
+  "taskChecksStartOnReadyCount": {
+    "plural": "count",
+    "one": "{count} uruchomi się po oznaczeniu jako gotowe",
+    "few": "{count} uruchomią się po oznaczeniu jako gotowe",
+    "many": "{count} uruchomi się po oznaczeniu jako gotowe",
+    "other": "{count} uruchomi się po oznaczeniu jako gotowe"
   },
   "taskChecksTimedOut": "przekroczyła limit czasu",
   "taskChecksTimedOutCount": {
@@ -218,6 +233,7 @@
   "taskNoteStepPutOff": "Ten krok został przełożony przyciskiem „Nie teraz”. {back}.",
   "taskNoteStepPutOffNothing": "Ten krok został przełożony przyciskiem „Nie teraz”. Nic nie przywróci jego karty; „Pokaż kartę” w tym zadaniu pokaże ją ponownie.",
   "taskOverrideDirectionGone": "Twoja wytyczna d:{direction} już nie obowiązuje, więc w tym zadaniu przestaje pomijać blokady: {holds}.",
+  "taskOverrideDirectionPaused": "Twoja wytyczna d:{direction} jest na pauzie lub nie jest potwierdzona twoim kliknięciem, więc w tym zadaniu przestaje pomijać blokady: {holds}.",
   "taskOverrideDirectionRevised": "Twoja wytyczna d:{direction} ma nową rewizję, więc w tym zadaniu przestaje pomijać blokady: {holds}.",
   "taskOverrideDirectionTask": "Twoja wytyczna d:{direction} do końca tego zadania pomija blokady: {holds} – dopóki nie zostanie zmieniona lub wycofana: „{words}”",
   "taskOverrideDirectionVersion": "Twoja wytyczna d:{direction} dla tej wersji pomija blokady: {holds} – dopóki nie zostanie zmieniona lub wycofana: „{words}”",

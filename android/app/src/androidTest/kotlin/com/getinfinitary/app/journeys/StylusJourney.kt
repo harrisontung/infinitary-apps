@@ -13,7 +13,7 @@ import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performScrollTo
 import androidx.core.view.WindowInsetsCompat
@@ -43,6 +43,7 @@ import org.junit.runner.RunWith
  */
 @RunWith(AndroidJUnit4::class)
 class StylusJourney {
+    // v2's rule: the older one can run the app's effects off the UI thread (docs/testing/android-compose-rule.md).
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
 
     private val instrumentation: Instrumentation = InstrumentationRegistry.getInstrumentation()

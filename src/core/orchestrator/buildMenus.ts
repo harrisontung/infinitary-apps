@@ -1,5 +1,6 @@
 import type { BuildMenu, BuildModel } from "@shared/buildMenu";
 import { hasBuildMenu } from "@shared/buildMenu";
+import type { BuildWaits } from "@shared/buildWaits";
 import * as m from "@shared/i18n/messages.generated";
 import { offeringKey, SLOTS } from "@shared/modelSlots";
 import type { SwitchMiss } from "@shared/modelSwitch";
@@ -33,12 +34,9 @@ export class BuildMenus {
     picked: string | null,
     home: string,
   ): Promise<BuildMenu> {
-    const card = this.core.cards.shown(cardId);
-    const action = card?.actions.find((each) => each.id === actionId);
-    const plan = card?.taskId ? this.core.options.tasks.get(card.taskId) : undefined;
-    const parts = plan?.delivery?.requiredActionOffer?.chain?.parts ?? [];
-    if (!action || !hasBuildMenu(action) || !plan || TaskService.isClosed(plan) || !parts.length)
-      return { ok: false, reason: "no-menu" };
+    const offer = this.offer(cardId, actionId);
+    if (!offer) return { ok: false, reason: "no-menu" };
+    const { plan, parts } = offer;
     const repos = this.reposOf(plan, parts);
     const computers = this.computers(repos);
     const places = picked && computers.includes(picked) ? [picked] : this.places(repos, computers);
@@ -46,8 +44,7 @@ export class BuildMenus {
       ok: true,
       computers: computers.map((id) => ({
         id,
-        name:
-          id === RUNS_ON_THIS_MAC ? home : id === CLOUD ? m.recordRunsOnCloud() : this.nameOf(id),
+        name: this.nameOf(id, home),
       })),
       models: await this.models(plan, places),
       merging: parts.some(
@@ -56,10 +53,59 @@ export class BuildMenus {
     };
   }
 
-  /** As the filed task's Runs on names it: another user on the home computer by that user. */
-  private nameOf(id: string): string {
+  /**
+   * How many heavy runs wait where the builds may run and where the plan ran
+   * (`buildWaitsSchema`), from what the home already holds: no computer is
+   * waited for. Each line is asked again behind the answer, for the next read.
+   */
+  waits(cardId: string, actionId: string, home: string): BuildWaits {
+    const offer = this.offer(cardId, actionId);
+    if (!offer) return { ok: false, reason: "no-menu" };
+    const { plan } = offer;
+    const { options, placement } = this.core;
+    const repos = this.reposOf(plan, offer.parts);
+    const ran = !plan.startedAt
+      ? undefined
+      : plan.runsIn === CLOUD
+        ? CLOUD
+        : (plan.deviceId ?? RUNS_ON_THIS_MAC);
+    const builds = [
+      ...new Set(repos.map((repoId) => placement.startPlace({ repoId }) ?? RUNS_ON_THIS_MAC)),
+    ].filter((place) => place !== AUTOMATIC_COMPUTER);
+    const places = [...new Set([...this.computers(repos), ...builds, ...(ran ? [ran] : [])])];
+    const computers = places.map((id) => {
+      // A cloud sandbox has no line: nothing waits there (docs/heavy-runs.md).
+      const waiting = id === CLOUD ? 0 : options.lineWait?.(id);
+      return {
+        id,
+        name: this.nameOf(id, home, "who"),
+        ...(waiting === undefined ? {} : { waiting }),
+      };
+    });
+    for (const id of places) if (id !== CLOUD) options.askLine?.(id);
+    return { ok: true, computers, ...(ran ? { plan: ran } : {}), builds };
+  }
+
+  /** The open plan whose approval this action is, with the parts it files. */
+  private offer(
+    cardId: string,
+    actionId: string,
+  ): { plan: TaskRecord; parts: readonly PlanPart[] } | undefined {
+    const card = this.core.cards.shown(cardId);
+    const action = card?.actions.find((each) => each.id === actionId);
+    const plan = card?.taskId ? this.core.options.tasks.get(card.taskId) : undefined;
+    const parts = plan?.delivery?.requiredActionOffer?.chain?.parts ?? [];
+    return action && hasBuildMenu(action) && plan && !TaskService.isClosed(plan) && parts.length
+      ? { plan, parts }
+      : undefined;
+  }
+
+  /** As the filed task's Runs on names it, or with `who` as a sentence does: another user on the home computer by that user. */
+  private nameOf(id: string, home: string, form: "label" | "who" = "label"): string {
+    if (id === RUNS_ON_THIS_MAC) return home;
+    if (id === CLOUD) return m.recordRunsOnCloud();
     const place = this.core.options.machines?.placeOf(id);
-    return place ? wordedPlace(place).label : id;
+    return place ? wordedPlace(place)[form] : id;
   }
 
   private reposOf(plan: TaskRecord, parts: readonly PlanPart[]): (string | null)[] {
@@ -109,7 +155,7 @@ export class BuildMenus {
           );
         // The home runs a cloud task's crewmate, so its models are the home's that may enter one.
         const here = await this.core.placement.placedModels(null, plan.id);
-        return here?.filter(({ ref }) => providerEnters(servedProviderOf(ref.provider)));
+        return here?.filter(({ ref }) => providerEnters(servedProviderOf(ref.provider), CLOUD));
       }),
     );
     const models = new Map<string, BuildModel>();

@@ -151,6 +151,8 @@ export class AccountHolds {
   private readonly began = new Map<string, { class: HeldClass; since: number }>();
   /** Once-names of the holds `accountHeld` heard about since the app started. */
   private readonly announced = new Set<string>();
+  /** The name each hold key's reading goes by inside one projection (`shared`). */
+  private readonly holdFacts = new Map<string, symbol>();
 
   constructor(private readonly host: AccountHoldsHost) {}
 
@@ -192,8 +194,27 @@ export class AccountHolds {
     );
   }
 
+  /**
+   * One reading of an account's hold for every task on it: a pass over the
+   * live rows asks for each started task, twice a row, and hundreds of them
+   * share a few accounts. Only a synchronous projection keeps it
+   * (`TaskService.projectedFact`); any other reader reads it at that moment.
+   */
+  private shared(key: string, read: () => LaneCutOff | undefined): LaneCutOff | undefined {
+    let fact = this.holdFacts.get(key);
+    if (!fact) {
+      fact = Symbol("account hold");
+      this.holdFacts.set(key, fact);
+    }
+    return this.host.tasks.projectedFact(this, fact, read);
+  }
+
   /** What holds every model of the account, a pause before a refusal before a spent reading. */
   private accountHold(accountId: string): LaneCutOff | undefined {
+    return this.shared(accountId, () => this.readAccountHold(accountId));
+  }
+
+  private readAccountHold(accountId: string): LaneCutOff | undefined {
     const serveability = this.host.serveability;
     const stop = serveability?.stop?.(accountId);
     const cutOff = serveability?.cutOff(accountId);
@@ -210,8 +231,12 @@ export class AccountHolds {
 
   /** What holds one model of an account that serves its others: its own refusal, or its limit's reading. */
   private modelHold(accountId: string, model: string): LaneCutOff | undefined {
-    const serveability = this.host.serveability;
     const key = modelHoldKey(accountId, model);
+    return this.shared(key, () => this.readModelHold(key, accountId, model));
+  }
+
+  private readModelHold(key: string, accountId: string, model: string): LaneCutOff | undefined {
+    const serveability = this.host.serveability;
     const held = serveability?.modelHeld?.(accountId, model);
     if (held) {
       return {

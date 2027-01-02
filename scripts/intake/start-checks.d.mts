@@ -43,6 +43,8 @@ export const AT_ONCE: number;
 export const AT_ONCE_WHOLE: number;
 export const A_DAY: number;
 export const RERUNS: number;
+/** How many versions may stand before a conflicting one that is near its turn, and so handed over, less one. */
+export const NEAR: number;
 /** Why a version's waiting runs may not start, or null when they may. */
 export function startVerdict(facts: StartFacts): string | null;
 /** Why one ended run may not run its failed and cancelled jobs again, or null when it may. */

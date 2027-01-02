@@ -72,6 +72,7 @@ import {
   type FirstmateCardFolders,
   verifyCardImages,
 } from "./cardImages";
+import { leavesFollowsToApp, refuseMissingFollows } from "./cardLint";
 import {
   BROWSER_BUTTON_DESCRIPTION,
   BROWSER_HANDOFF_DESCRIPTION,
@@ -174,7 +175,7 @@ export function emittedAction(action: {
 }
 
 /**
- * The first mate's own card shown with a thread line (INF-5202): its id and
+ * The first mate's own card shown with words after its receipt, such as a thread line's (INF-5202): its id and
  * the words saying what that line did to the captain's question.
  */
 export type ShownWithLine = { shown: string; line: string };
@@ -516,7 +517,7 @@ export const ALLOWS_PARAM =
  */
 export function standingParam(): string {
   // i18n-exempt: a tool description served to a crewmate
-  return `Only on a card asking to send one write kept by ${appTool("github_write")} on your project, with at most one other action: the host adds another button, Yes, and make it standing, beside its send. Offer it when the task record, the rule's notes or your Already allowed list show the captain approved this same kind of write before. covers is the standing direction in the captain's voice, naming the kind of write and where, such as: Post replies to reporters on this project's issues. That click sends this write and asks the first mate to keep covers as a project direction heard from this card, so later writes it covers go with no card, naming it as ${appTool("github_write")} allowance.`;
+  return `Only on a card asking to send one write kept by ${appTool("github_write")} on your project, with at most one other action: the host adds another button, Yes, and make it standing, beside its send. Offer it when the task record, the rule's notes or your Already allowed list show the captain approved this same kind of write before. covers is the standing direction in the captain's voice, naming the kind of write and where, such as: Post replies to reporters on this project's issues. That click sends this write and asks the first mate to keep covers as a project direction confirmed by this card, so later writes it covers go with no card, naming it as ${appTool("github_write")} allowance.`;
 }
 
 function cardReadsRefusal(what: string): CardRefusedError {
@@ -792,26 +793,6 @@ function refuseActionFields(
 }
 
 /**
- * Refuses a card with a button that does not say what follows its press. The
- * app words the line of an action whose effect or put-off it carries out
- * (`appFollowsOf`), so only an action that returns to its author owes one.
- * It asks here and not at the home, so a computer that runs work on an older
- * version still gets its cards up.
- */
-function refuseMissingFollows(actions: NonNullable<EmitCardParams["actions"]>): void {
-  const silent = actions.filter(
-    (action) => !action.effect && !action.until && !action.follows?.trim(),
-  );
-  if (silent.length === 0) return;
-  const named = silent
-    .map((action) => `"${action.label?.trim() || action.id}" (${action.id})`)
-    .join(", ");
-  // i18n-exempt: a refusal served only to the model that emits the card
-  const why = `${silent.length === 1 ? "button" : "buttons"} ${named} ${silent.length === 1 ? "has" : "have"} no follows. Give each one its own line of at most 20 words: what the press starts, what stays as it is, what waits and what brings it back.`;
-  throw new CardRefusedError(`Card refused: ${why}`, "shape", why);
-}
-
-/**
  * One emit_card call, whichever role and runtime made it: the size bound,
  * the stable id, the pictures, then the host, which reads the card as
  * declared. Thrown errors are the loud refusals the tool reports.
@@ -937,7 +918,13 @@ async function emitCard(
   if (options.firstmate && params.body_file !== undefined) {
     throw new Error("Card refused: the first mate's cards use inline body, not body_file.");
   }
-  refuseMissingFollows(params.actions ?? []);
+  // The app words a plan card's buttons; the home asks again where a card only reads like one.
+  const now = stepsNowOf(params.required_actions);
+  const steps = (params.required_actions ?? []).filter((step) => !now.includes(step.id));
+  const designOnly = params.design_only === true;
+  const declared = { parts: params.parts ?? [], steps, designOnly };
+  if (options.firstmate || !leavesFollowsToApp(declared, params.actions ?? []))
+    refuseMissingFollows(params.actions ?? []);
   const sourceBody =
     params.body_file !== undefined
       ? await readCardBodyFile(params.body_file, options.cardBodiesDir)

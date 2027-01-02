@@ -63,7 +63,10 @@ class BigHomeJourney : TalkJourney() {
         assertEquals(25, seeded.getInt("cards"))
         assertEquals(11, seeded.getInt("aside"))
         requireThat(seeded.getInt("asideCharacters") >= 448_000, "The put-aside bodies are short: $seeded")
-        join()
+        // Through the home's weak path, which slows nothing until the tabs are timed; a welcome that named the home's own
+        // address would send the next launch around it.
+        home("routing-legacy")
+        join(home("big-home-link").getString("link"))
         readTheMainThread()
 
         val opened = mutableListOf<Pair<String, Long>>()
@@ -151,12 +154,58 @@ class BigHomeJourney : TalkJourney() {
         val idleLimit = maxOf(IDLE_FLOOR, 3 * (idleHolds.getOrNull(7) ?: 0L))
         home("big-home-reading", body = "idle: longest holds ${idleHolds.take(8)} ms")
         home("big-home-quiet")
+        val used = timeTabsAsUsed()
 
         // Asserted together, after every reading, so one run names each screen past its limit.
         val past = opened.filter { it.second > 1_000 }.map { "${it.first} held the main thread for ${it.second} ms" } +
             resting.filter { it.second > 35 }.map { "${it.first} used ${it.second}% of one core under the updates" } +
-            listOf(idleWorst).filter { it > idleLimit }.map { "the idle phone held the main thread for $it ms" }
-        requireThat(past.isEmpty(), "Past the limit of 1,000 ms, 35% or $idleLimit ms idle: ${past.joinToString("; ")}\nAll readings: $opened $resting")
+            listOf(idleWorst).filter { it > idleLimit }.map { "the idle phone held the main thread for $it ms" } +
+            used.filter { it.second > TAB_LIMIT }.map { "${it.first} held the main thread for ${it.second} ms" }
+        requireThat(past.isEmpty(), "Past the limit of 1,000 ms, 35%, $idleLimit ms idle or $TAB_LIMIT ms on a tab: ${past.joinToString("; ")}\nAll readings: $opened $resting $used")
+    }
+
+    /**
+     * The iPhone's `timeTabsAsUsed`, INF-25370, the person's "every time i enter the panels tab on my ios app, in a few
+     * seconds the whole app would freeze for a split second": the app opened straight to a tab, rested on, left and come
+     * back to, on a board with a week of closed tasks, over a link a person could have, while tasks change. Each visit's
+     * longest hold is read from [TAB_DRAWN_MS] after the tab is pressed, so drawing the tab is left out.
+     */
+    private fun timeTabsAsUsed(): List<Pair<String, Long>> {
+        val board = homeFor("big-home-tabs", "{}", SEED_MS)
+        requireThat(board.getInt("bytes") >= 10_000_000, "The board is short: $board")
+        // A whole board, packed as it crosses, is on its way for four seconds, so a task changes meanwhile.
+        val packed = board.getInt("packed")
+        home("relay-shape", body = "{\"bytesPerSec\":${packed / 4},\"delayMs\":20}")
+        home("big-home-tab-updates")
+        fun carried(): Long = home("relay-readings", method = "GET").getJSONArray("dials").let { dials ->
+            (0 until dials.length()).sumOf { dials.getJSONObject(it).getLong("down") }
+        }
+        val before = carried()
+        val used = mutableListOf<Pair<String, Long>>()
+        for (screen in listOf("panels", "tasks", "activity")) {
+            relaunch()
+            // Panels joins the strip once the computer's panels are read and moves the other tabs over, so a press sent
+            // before then can land on the tab beside its own.
+            requireThat(waitFor(By.res(tabRes("panels")), OUT_OF_REACH_MS) != null, "Panels never joined the tabs after a relaunch")
+            for (visit in listOf("opened straight to $screen", "back on $screen")) {
+                // A wide screen keeps Home beside the sidebar's lists, so another list is what leaves this one.
+                if (visit.startsWith("back")) tab(if (!isWide()) "home" else if (screen == "tasks") "activity" else "tasks")
+                tab(screen)
+                val drawn = SystemClock.uptimeMillis() + TAB_DRAWN_MS
+                val rested = homeFor("big-home-window", "{\"seconds\":30}", 90_000)
+                requireThat(rested.getInt("updates") >= 5, "Tasks changed while $screen was read: $rested")
+                val held = synchronized(holds) { holds.filter { it.first >= drawn }.map { it.second } }.sortedDescending()
+                home("big-home-reading", body = "$visit: longest holds ${held.take(8)} ms")
+                used += visit to (held.firstOrNull() ?: 0L)
+            }
+            if (screen == "panels") {
+                requireSoon("A panel draws the whole board", PAGE_MS) { pageParts().any { it.words.contains("${board.getInt("tasks")} tasks", ignoreCase = true) } }
+                val came = carried() - before
+                requireThat(came >= packed, "The whole board did not come over the slowed link: $came bytes of $packed")
+            }
+        }
+        home("big-home-quiet")
+        return used
     }
 
     /** Asks the test home for what takes longer than a control's usual budget. */
@@ -198,5 +247,11 @@ class BigHomeJourney : TalkJourney() {
         /** The iPhone's rule (`idleFloor`): the freeze passes this and three times the run's own eighth longest hold. */
         const val IDLE_FLOOR = 250L
         const val MOST_SWIPES = 60
+        /**
+         * Flat, never a multiple of the stretch's own holds: repeated freezes would raise it. Read on the check's own
+         * machines: 261 to 317 ms a freeze before the fix, 54 ms at most on any tab after it.
+         */
+        const val TAB_LIMIT = 150L
+        const val TAB_DRAWN_MS = 2_500L
     }
 }

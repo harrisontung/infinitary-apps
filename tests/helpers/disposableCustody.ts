@@ -79,6 +79,9 @@ export function standInKeyring(custody: DisposableCustody, password: string): St
     async offered() {
       return keyring.gnome && custody.lacks !== "no-store";
     },
+    async locked() {
+      return custody.state === "locked";
+    },
     async open(typed, create): Promise<KeyringPasswordAnswer> {
       keyring.sent.push(typed);
       if (!(await keyring.offered())) return "unavailable";

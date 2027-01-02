@@ -759,6 +759,12 @@ extension View {
 /// animated `scrollTo` set the offset from its own start each frame instead, which fought the pan and flickered.
 @MainActor final class PhoneWordsHold {
     fileprivate weak var scroller: UIScrollView?
+    /// Whether UIKit's scroller already has the height SwiftUI gave for it (`PhoneQuestionHold.fits`).
+    func shows(_ height: Double, margin: CGFloat) -> Bool {
+        guard let scroller else { return true }
+        let insets = scroller.adjustedContentInset
+        return PhoneQuestionHold.fits(height, scroller: scroller.bounds.height, insets: insets.top + insets.bottom, margin: margin)
+    }
     private var link: CADisplayLink?
     private var lastTop: CGFloat?
     private var until: CFTimeInterval = 0

@@ -106,6 +106,13 @@ struct PhoneConversationSheet: View {
                 case .everything: everything
                 case .cards: cards
                 }
+                // Home's own notice is under this sheet, so why a tile's card did not come is said here.
+                if let notice = session.changeNotice {
+                    Text(notice.words).font(PhoneFont.callout).foregroundStyle(PhoneTheme.warning)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, PhoneTheme.space5).padding(.vertical, PhoneTheme.space3)
+                        .accessibilityIdentifier("conversation-change-notice")
+                }
             }
             .phoneTitle(PhoneMessages.shellConversationHeading())
             .toolbar { ToolbarItem(placement: .confirmationAction) {
@@ -203,7 +210,8 @@ struct PhoneConversationSheet: View {
                     section(PhoneMessages.shellConversationWaitingOnYou(), id: "waiting") {
                         ForEach(waiting) { card in
                             PhoneConversationTile(id: card.id, title: card.title,
-                                                  presentation: PhoneConversation.presentation(card), taskKey: nil, open: openCard)
+                                                  presentation: PhoneConversation.presentation(card), taskKey: nil,
+                                                  working: session.bringing.contains(card.id), open: openCard)
                             Text(PhoneConversationTime.when(card.value["createdAt"].numeric ?? 0))
                                 .font(PhoneFont.caption).foregroundStyle(PhoneTheme.muted)
                         }
@@ -213,7 +221,8 @@ struct PhoneConversationSheet: View {
                     section(PhoneMessages.shellConversationAnswered(), id: "answered") {
                         ForEach(answered, id: \.card.id) { answered in
                             PhoneConversationTile(id: answered.card.id, title: answered.card.title,
-                                                  presentation: answered.card.presentation, taskKey: answered.card.taskKey, open: openCard)
+                                                  presentation: answered.card.presentation, taskKey: answered.card.taskKey,
+                                                  working: session.bringing.contains(answered.card.id), open: openCard)
                             Text("\(answered.round.kind == .choice ? PhoneMessages.shellConversationYouChose(label: answered.round.you) : PhoneMessages.shellConversationYouReplied(words: answered.round.cue))\(PhoneWords.factGap)\(PhoneConversationTime.when(answered.at))")
                                 .font(PhoneFont.caption).foregroundStyle(PhoneTheme.muted).lineLimit(2)
                         }
@@ -292,7 +301,8 @@ private struct PhoneConversationRoundView: View {
     @ViewBuilder
     private func recorded(_ round: PhoneConversationRound) -> some View {
         if let card = round.card {
-            PhoneConversationTile(id: card.id, title: card.title, presentation: card.presentation, taskKey: card.taskKey, open: openCard)
+            PhoneConversationTile(id: card.id, title: card.title, presentation: card.presentation, taskKey: card.taskKey,
+                                  working: session.bringing.contains(card.id), open: openCard)
         }
         // A message that sent only pictures or files shows its rows alone, as on the Mac; the strip keeps its cue.
         let rowsOnly = round.kind != .choice && round.shown.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -408,6 +418,8 @@ struct PhoneConversationTile: View {
     let title: String
     let presentation: String
     let taskKey: String?
+    /// The computer is bringing this card forward.
+    let working: Bool
     let open: (String) -> Void
 
     var body: some View {
@@ -416,6 +428,7 @@ struct PhoneConversationTile: View {
                 chip
                 Text(title).font(PhoneFont.callout).foregroundStyle(PhoneTheme.text).lineLimit(2)
                     .frame(maxWidth: .infinity, alignment: .leading)
+                if working { ProgressView().controlSize(.mini).accessibilityLabel(PhoneMessages.phoneComposerWorking()) }
                 if let taskKey { Text(taskKey).font(PhoneFont.mono).foregroundStyle(PhoneTheme.muted) }
             }
             .padding(.horizontal, PhoneTheme.space3).padding(.vertical, PhoneTheme.space2).frame(minHeight: 44)

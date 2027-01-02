@@ -173,10 +173,15 @@ test("Critique on a ready plan card sends it away, starts a critique, closes not
       await choicesAsRead(page, [
         PLAN_CRITIQUE_APPROVE,
         m.cardPlanCritique(),
-        "Abandon",
-        "Save and defer",
+        m.cardPlanAbandon(),
+        m.cardPlanSaveAndDefer(),
       ]),
-    ).toEqual(["Save and defer", "Abandon", m.cardPlanCritique(), PLAN_CRITIQUE_APPROVE]);
+    ).toEqual([
+      m.cardPlanSaveAndDefer(),
+      m.cardPlanAbandon(),
+      m.cardPlanCritique(),
+      PLAN_CRITIQUE_APPROVE,
+    ]);
     if (SHOTS) await regionShot(card, `${SHOTS}/after-plan-card-ready.png`);
 
     // ⌘2 presses Critique, with the words in the card's reply field; the card leaves the stack at once.
@@ -316,6 +321,15 @@ test("A plan card away for its running critique leaves Waiting on you, opens ear
     await expect(card).toBeVisible();
     await expectRunning(page);
     await expectOpensCard(page);
+    // Critique keeps its place while one runs, marked off with its reason, and a press on it starts no second one.
+    const offered = shownEntry(page).getByRole("button", {
+      name: m.cardPlanCritique(),
+      exact: true,
+    });
+    await expect(offered).toHaveAttribute("aria-disabled", "true");
+    await expect(offered).toHaveAccessibleDescription(m.cardCritiqueOffRunning());
+    await offered.click({ force: true });
+    await expect(card).toBeVisible();
     if (SHOTS) await regionShot(shownEntry(page), `${SHOTS}/after-plan-card-opened-early.png`);
 
     // A reply under it reaches the planner, which answers and revises the card; that turn's
@@ -395,7 +409,7 @@ test("A plan card whose critique did not run comes back at once with Critique an
   }
 });
 
-test("A plan card whose critique raised nothing says so, with no Critique to press", async () => {
+test("A plan card whose critique raised nothing says so and offers Critique again", async () => {
   const { launched } = await planCardUp();
   try {
     const { page, app } = launched;
@@ -409,8 +423,8 @@ test("A plan card whose critique raised nothing says so, with no Critique to pre
     await expect(block).toHaveAttribute("data-state", "ok");
     await expectOpensCard(page);
     await expect(
-      shownEntry(page).getByRole("button", { name: m.cardPlanCritique(), exact: true }),
-    ).toHaveCount(0);
+      shownEntry(page).getByRole("button", { name: m.cardPlanCritiqueAgain(), exact: true }),
+    ).toBeVisible();
     if (SHOTS) await regionShot(shownEntry(page), `${SHOTS}/after-plan-card-clear.png`);
   } finally {
     await launched.close();

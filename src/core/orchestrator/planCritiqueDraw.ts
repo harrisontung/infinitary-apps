@@ -1,10 +1,5 @@
-import * as m from "@shared/i18n/messages.generated";
 import { type Said, type SaidPart, said, saidPart } from "@shared/i18n/said";
-import {
-  PLAN_CRITIQUE_ACTION,
-  type PlanCritiqueFinding,
-  planCritiqueCounts,
-} from "@shared/planCritique";
+import { type PlanCritiqueFinding, planCritiqueCounts } from "@shared/planCritique";
 import { CRITIQUE_BLOCK, CRITIQUE_LINE } from "@shared/quietRevision";
 import type { PlanCritiqueRun } from "../storage/taskRecordTypes";
 import {
@@ -16,25 +11,7 @@ import {
   quotedWords,
   shownReason,
 } from "./outcomeBlock";
-import { secondReadOffer, unfinishedFact } from "./secondReads";
-
-/**
- * The Critique action a ready plan card offers, by the plan's critique as
- * it stands: none while a critique runs or once one is done at this very
- * version; Critique again once a finished critique read an earlier one.
- */
-export function critiqueActionFor(
-  run: PlanCritiqueRun | undefined,
-  version: string,
-): { id: string; label: string; critique: true } | undefined {
-  const offer = secondReadOffer(run, version);
-  if (!offer) return undefined;
-  return {
-    id: PLAN_CRITIQUE_ACTION,
-    label: offer === "again" ? m.cardPlanCritiqueAgain() : m.cardPlanCritique(),
-    critique: true,
-  };
-}
+import { unfinishedFact } from "./secondReads";
 
 /** The model a sentence is about, or the critic where the record names none. */
 const by = (run: PlanCritiqueRun): { model: string | SaidPart } => ({
@@ -136,23 +113,15 @@ function critiqueBlock(run: PlanCritiqueRun | undefined, version: string, offere
 }
 
 /**
- * A plan card with its Critique button and, above everything the planner
- * wrote, its Critique block, as the record has them; what the host drew
- * before goes first. `ready` says the card is a ready plan: any other
- * version of a critiqued card keeps the block and offers no Critique.
+ * A plan card with, above everything the planner wrote, its Critique block as
+ * the record has it; the block drawn before goes first. Its buttons are
+ * `planCards.ts`'s: a card that offers no Critique any more keeps the block,
+ * which then asks for no press.
  */
 export function drawnWithCritique<
-  C extends { body: string; actions: { id: string; label?: string; critique?: true }[] },
->(card: C, run: PlanCritiqueRun | undefined, version: string, ready: boolean): C {
-  const own = card.actions.filter((action) => !action.critique);
-  // A planner's own choice named like the Critique keeps its place, and the card offers none.
-  const taken = own.some((action) => action.id === PLAN_CRITIQUE_ACTION);
-  const critique = ready && !taken ? critiqueActionFor(run, version) : undefined;
+  C extends { body: string; actions: { id?: string; label?: string; critique?: true }[] },
+>(card: C, run: PlanCritiqueRun | undefined, version: string): C {
   const authored = card.body.replace(CRITIQUE_BLOCK, "").replace(CRITIQUE_LINE, "");
-  return {
-    ...card,
-    body: `${critiqueBlock(run, version, critique !== undefined)}${authored}`,
-    // Last, so the footer draws it left of the default and ⌘2 presses it.
-    actions: critique ? [...own, critique] : own,
-  };
+  const offered = card.actions.some((action) => action.critique);
+  return { ...card, body: `${critiqueBlock(run, version, offered)}${authored}` };
 }

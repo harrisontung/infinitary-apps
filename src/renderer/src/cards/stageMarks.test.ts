@@ -8,7 +8,7 @@ const card = (id: string, extra: { held?: boolean } = {}) => ({
 });
 
 describe("a selection's outcome (FI3-871)", () => {
-  const prepared = { successor: { id: "b", unprepared: null }, warm: "b" };
+  const prepared = { next: { id: "b", unprepared: null }, warm: "b" };
 
   it("is a hit when the prepared page of the selected card drew its current document", () => {
     expect(stageOutcome(card("b"), prepared, "current", true)).toBe("hit");
@@ -29,12 +29,12 @@ describe("a selection's outcome (FI3-871)", () => {
     expect(stageOutcome(card("b", { held: true }), prepared, "current", true)).toBe("held-view");
   });
 
-  it("names why the successor it brought up was not prepared", () => {
+  it("names why the entry it was to prepare was not prepared", () => {
     for (const unprepared of ["thread-pending", "in-place", "slot-busy"] as const) {
-      const facts = { successor: { id: "b", unprepared }, warm: null };
+      const facts = { next: { id: "b", unprepared }, warm: null };
       expect(stageOutcome(card("b"), facts, "none", true)).toBe(unprepared);
     }
-    const hidden = { successor: { id: "b", unprepared: "window-hidden" as const }, warm: null };
+    const hidden = { next: { id: "b", unprepared: "window-hidden" as const }, warm: null };
     expect(stageOutcome(card("c"), hidden, "none", false)).toBe("window-hidden");
   });
 });

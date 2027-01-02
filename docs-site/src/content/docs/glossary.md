@@ -41,6 +41,7 @@ See [Tasks and crewmates](/tasks-and-crewmates/#where-a-task-stands).
 ### Batch
 
 For a project whose changes go as **batched pull requests**, one pull request that combines your approved changes, one commit for each, and merges once its checks pass.
+On GitHub, it also carries the open pull requests your crew reviewed and you approved, their own commits unchanged.
 A change waiting for its batch shows "batch" in Tasks.
 See [Projects](/projects/#how-changes-reach-your-project).
 

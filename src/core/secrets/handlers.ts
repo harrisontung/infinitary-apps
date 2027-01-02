@@ -50,6 +50,7 @@ export function secretsHandlers(
       return decision;
     },
     "inf:secrets:keep": (input) => services.secrets.keep(input),
+    "inf:secrets:keyring": (input) => services.secrets.openKeyring(input),
     "inf:secrets:bring": (input) => services.secretBrings.bringInto(input),
   };
 }

@@ -1,6 +1,24 @@
 {
   "projectsAddressDiffers": "وجد التطبيق في مجلد هذا المشروع عنوانًا مختلفًا عن العنوان الذي حفظه.",
   "projectsAddressKept": "حتى تطبّق التغيير، يحتفظ المشروع بعنوانه المحفوظ.",
+  "projectsAddressKeyCopies": "قبل الإصدار {version}، كان Infinitary يحفظ مثل هذا العنوان مع مفتاحه، وكان بإمكان نماذجك قراءته. لم يعد Infinitary يحفظ المفتاح، لكن قد تبقى نسخ أقدم منه في المحادثات السابقة والنسخ الاحتياطية.",
+  "projectsAddressKeyFolder": "يسجّل Git في المجلد الدخول بالمفتاح نفسه، لذا حدّث العنوان هناك أيضًا.",
+  "projectsAddressKeyFolderMany": "إذا كان مجلد لا يزال يحتوي على مفتاحه، فإن Git يسجّل الدخول به، لذا حدّث العنوان هناك أيضًا.",
+  "projectsAddressKeyInFolder": "يحتوي العنوان في مجلد {project} لديك على كلمة مرور أو رمز وصول.",
+  "projectsAddressKeyMany": "كانت عناوين هذه المشاريع تحتوي على كلمة مرور أو رمز وصول.",
+  "projectsAddressKeyReplace": "استبدل المفتاح على {place}، فتصبح تلك النسخ غير ضارة.",
+  "projectsAddressKeyReplaceEach": "استبدل كل مفتاح على الموقع الذي يستضيف مشروعه، فتصبح تلك النسخ غير ضارة.",
+  "projectsAddressKeyTitle": "استبدل المفتاح في عنوان {project}",
+  "projectsAddressKeyTitleMany": {
+    "plural": "count",
+    "zero": "استبدل المفاتيح في عناوين المشاريع",
+    "one": "استبدل المفتاح في عنوان مشروع واحد",
+    "two": "استبدل المفتاحين في عنواني مشروعين",
+    "few": "استبدل المفاتيح في عناوين {count} مشاريع",
+    "many": "استبدل المفاتيح في عناوين {count} مشروعًا",
+    "other": "استبدل المفاتيح في عناوين {count} مشروع"
+  },
+  "projectsAddressKeyWasSaved": "كان العنوان المحفوظ لمشروع {project} يحتوي على كلمة مرور أو رمز وصول.",
   "projectsContributionBuildLocally": {
     "plural": "count",
     "zero": "لا مهام في {project} تُنفَّذ الآن محليًا، دون طلب سحب.",

@@ -71,6 +71,7 @@ import type { ObserveService } from "./observe/observeService";
 import type { AskBoard } from "./orchestrator/askBoard";
 import type { CardDrafts } from "./orchestrator/cardDrafts";
 import type { CrewSupervisor } from "./orchestrator/crewSupervisor";
+import type { DirectionCards } from "./orchestrator/directionCards";
 import type { FirstmateAgent } from "./orchestrator/firstmateAgent";
 import type { Flagship } from "./orchestrator/flagship";
 import type { LocalOrchestratorService } from "./orchestrator/localOrchestrator";
@@ -127,6 +128,8 @@ import type { TaskProtocol } from "./tasks/taskProtocol";
 import type { TaskService } from "./tasks/taskService";
 import type { TaskTimeline } from "./tasks/taskTimeline";
 import type { HomeAdminSteps } from "./terminalStep/homeAdminSteps";
+import type { TerminalSteps } from "./terminalStep/terminalSteps";
+import type { TerminalRoutes } from "./terminals/terminalRoutes";
 import type { HomeUpdateChecker } from "./update/homeUpdateChecker";
 import type { UnsentWords } from "./update/unsentWords";
 import type { HomeVideos } from "./video/homeVideos";
@@ -221,6 +224,9 @@ export type CoreServices = {
   stopStartReads: () => Promise<void>;
   /** Ends every question to a container app as the quit begins, so none starts while the rest lets go; `stopGitRoute` waits for those still finishing. */
   stopContainerAsks: () => void;
+  /** A step run in a terminal inside its card, and every terminal a window reads (docs/terminals.md). */
+  terminalSteps: Pick<TerminalSteps, "here">;
+  terminals: Pick<TerminalRoutes, "read" | "type" | "resize" | "dispose">;
   /** Closes the git endpoint and deletes its keys, once the crew's git has stopped (docs/forge.md, "Crew git through the app"). Settles once no question to a container app runs. */
   stopGitRoute: () => Promise<void>;
   corrections?: ReturnType<typeof startCorrections>;
@@ -323,6 +329,8 @@ export type CoreServices = {
   projectChanges: ProjectChanges;
   /** The cards whose press changes a setting (primitives/app-actions.md). */
   settingPress: SettingPressCards;
+  /** The cards that ask the person to confirm or change a standing direction (docs/knowledge.md). */
+  directionCards: DirectionCards;
   /** The one look, per project, for files of the team queue the app once shipped. */
   teamQueueLeft: TeamQueueLeft;
   /** The captain's own batches of approved changes, one line and one open batch per project. */
@@ -428,7 +436,7 @@ export type CoreServices = {
   /** How the container apps of the home (null) or a computer that runs work are now (docs/worker-environments.md). */
   containerApps: (
     deviceId: string | null,
-    guests?: { guests: true },
+    more?: import("@shared/runsIn").GuestsToo,
   ) => Promise<RuntimeFact[] | null>;
   /** The freeze recorder (docs/freeze-recorder.md); null outside an alpha build. Stopped at dispose. */
   freezeRecorder: FreezeRecorder | null;

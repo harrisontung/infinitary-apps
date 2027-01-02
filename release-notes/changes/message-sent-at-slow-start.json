@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "message-sent-at-slow-start",
+      "kind": "fix",
+      "area": "message-box",
+      "title": "A message sent while Infinitary opens goes even when the start is slow",
+      "body": "Press Enter as the app opens and your message waits for the first mate, however long it takes to start. Before, a start of more than about 10 seconds left the words in the box until you pressed Enter again, and dropped any files with them.",
+      "noPicture": "No screen changes: the message in the box now goes on its own once the start ends.",
+      "noDocsSite": "No page describes sending a message while the app is still starting.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

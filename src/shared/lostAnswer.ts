@@ -8,6 +8,19 @@
  */
 export const LOST_ANSWER = "LostAnswerError";
 
+/** The name of the error a request gets when the first mate's computer is out of reach, so it was never put. */
+export const OUT_OF_REACH = "HomeOutOfReachError";
+
+/** Whether `error`, as `ipc.invoke(channel)` rejected with it, is one of main's errors of this name. */
+function isNamed(error: unknown, channel: string, name: string): boolean {
+  if (!(error instanceof Error)) return false;
+  return (
+    error.name === name ||
+    // i18n-exempt: Electron's own words, matched and never shown
+    error.message.startsWith(`Error invoking remote method '${channel}': ${name}: `)
+  );
+}
+
 /**
  * Whether `error`, as `ipc.invoke(channel)` rejected with it, is a lost answer.
  * Electron hands the page a new error whose message holds the name of the one
@@ -15,10 +28,10 @@ export const LOST_ANSWER = "LostAnswerError";
  * of that message is matched, so a refusal that quotes the name is still a refusal.
  */
 export function isLostAnswer(error: unknown, channel: string): boolean {
-  if (!(error instanceof Error)) return false;
-  return (
-    error.name === LOST_ANSWER ||
-    // i18n-exempt: Electron's own words, matched and never shown
-    error.message.startsWith(`Error invoking remote method '${channel}': ${LOST_ANSWER}: `)
-  );
+  return isNamed(error, channel, LOST_ANSWER);
+}
+
+/** Whether a request got no answer because the first mate's computer was out of reach, or went before it answered. */
+export function wentUnanswered(error: unknown, channel: string): boolean {
+  return isNamed(error, channel, OUT_OF_REACH) || isLostAnswer(error, channel);
 }

@@ -11,6 +11,9 @@ and a card on screen draws again only when it changes.
   works out each new card's title,
   labels and endings there (`PhoneCardWorded`),
   and keeps a card equal to the one the session holds.
+- The rule covers what answers a page's ask as well as what arrives:
+  what a read brought a panel's or a card's page is written as text on a worker thread (`postRead`) and only posted on the UI thread,
+  and `scripts/page-answers.ts`, in `pnpm check`, refuses a write of it there.
 - A card's page is skipped only while everything it takes is the same object,
   since Compose compares the kit's classes by identity:
   the session shows an equal card as the object it already showed,

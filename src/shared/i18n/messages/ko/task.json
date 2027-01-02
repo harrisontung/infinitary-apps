@@ -48,6 +48,10 @@
   },
   "taskChecksIncomplete": "읽기 불완전",
   "taskChecksMergedOutside": "앱 밖에서 병합됨",
+  "taskChecksNamedStartOnReady": {
+    "plural": "count",
+    "other": "{names}: 준비 완료로 표시하면 시작"
+  },
   "taskChecksNeedsDecision": "결정 필요",
   "taskChecksNeedsDecisionCount": {
     "plural": "count",
@@ -86,6 +90,11 @@
   "taskChecksSkippedCount": {
     "plural": "count",
     "other": "건너뜀 {count}개"
+  },
+  "taskChecksStartOnReady": "준비 완료로 표시하면 시작",
+  "taskChecksStartOnReadyCount": {
+    "plural": "count",
+    "other": "준비 완료로 표시하면 시작 {count}개"
   },
   "taskChecksTimedOut": "시간 초과",
   "taskChecksTimedOutCount": {
@@ -167,6 +176,7 @@
   "taskNoteStepPutOff": "‘나중에’로 이 단계를 미뤘어요. {back}.",
   "taskNoteStepPutOffNothing": "‘나중에’로 이 단계를 미뤘어요. 카드를 다시 띄울 설정이 없어요. 이 작업의 ‘카드 보기’로 다시 띄울 수 있어요.",
   "taskOverrideDirectionGone": "지침 d:{direction}의 효력이 끝나, 이 작업에서 다음 보류가 다시 적용돼요: {holds}.",
+  "taskOverrideDirectionPaused": "지침 d:{direction}이(가) 일시 정지되었거나 선장님의 클릭으로 확인되지 않아, 이 작업에서 다음 보류가 다시 적용돼요: {holds}.",
   "taskOverrideDirectionRevised": "지침 d:{direction}에 새 수정본이 생겨, 이 작업에서 다음 보류가 다시 적용돼요: {holds}.",
   "taskOverrideDirectionTask": "지침 d:{direction} 덕분에 이 작업은 남은 기간 동안 다음 보류를 넘어가요: {holds}. 지침이 수정되거나 폐기될 때까지 유효해요: “{words}”",
   "taskOverrideDirectionVersion": "지침 d:{direction} 덕분에 이 버전은 다음 보류를 넘어가요: {holds}. 지침이 수정되거나 폐기될 때까지 유효해요: “{words}”",

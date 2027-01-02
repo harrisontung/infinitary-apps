@@ -202,13 +202,36 @@ The rule then starts one "Discord feedback send" task, one at a time, whose goal
 
 That task reads the reader's report by key as a stranger's words, and reads the channel or thread itself.
 It runs the second look's judgement on a `Known:` issue, looks in the crew's own work, and then offers, files, links or comments as the send task does, under the same limits, label and mark.
-It sends every message itself with the integration's `send_message`, which asks the maintainer in a channel they have not allowed.
-It writes on GitHub under the Discord feedback direction, and without that direction writes nothing there and reports.
+It sends every message itself, under the Discord integration's own consent, and writes to GitHub only under the Discord feedback direction.
+Without that direction it writes nothing on GitHub and reports.
 
-Outside a forum post, it passes `--chat` to the check, and the issue links to the report's own message.
-When the report is older than the channel's newest 100 messages, it saves the messages around it as `thread-2`.
-Details that are missing are asked for once, and a reply to that question reaches the bot in any channel.
-News from the issue goes back as a reply to the report.
+**Where a reply goes.**
+Keep reports already answered in a channel there, including their later answers and issue news.
+For a new top-level report, read its own message by link with `read_message` and look for its attached thread.
+If it has none, use `start_thread` with the parent `channel`, the report's `message` ID, the name `Infinitary feedback`, and the answer as `content` in that one call.
+If the message already has a thread, use `send_message` in that thread, with no `reply_to` for an answer to the parent message itself.
+For a tag or reply posted inside a thread, use `send_message` there, replying to that message; never start a thread from inside one.
+If Discord definitively refuses to create the thread and a fresh read confirms there is none, fall back to `send_message` in the parent channel with `reply_to` set to the report.
+A send awaiting consent is not a refusal.
+
+If a start's outcome is unknown, or Discord creates the thread but reports a problem posting its first message, reread the report and the thread before doing anything else.
+A bot answer in the thread is the answer already sent; send nothing more for the parent message.
+If the thread exists and the reads show no answer, run the check for `answer` there, not `start` again.
+If the reads cannot settle what happened, stop and report instead of sending another answer.
+Before an opening answer, read around the report in its channel too: an older channel reply to it keeps the report there, even if someone has since started a thread.
+
+Once the report has its own thread, treat its parent message as its opening post, under the thread's own ID.
+Read that message by its parent-channel link as well as the conversation in the thread.
+Use only the report's writer's replies there for yes, missing details, GitHub credit or takedown; a tag alone is not consent to file.
+For follow-ups, recover the parent report from the thread's starter and check these facts against Discord, not a guess from the reader's draft.
+If there is no separate starter for this report, use the actual report and its conversation where they stand.
+An issue links to the dedicated thread, or, for a report in a shared channel or thread, to the report's own message.
+When a message is older than the newest 100, save the messages around it as `thread-2`; also read around the thread's beginning before deciding whether it already has an opening answer.
+The bot still hears only tags and replies to its messages outside the three forums, including in these threads.
+
+Outside the three forums, including in the report's own thread, tell the writer to use Discord's Reply on the bot's message.
+For example: "Reply to this with yes and I'll file it", "Reply to this with those details", or "Reply to this with your GitHub name for credit, a correction, or a request to take it down."
+A question from GitHub ends "Reply to this and I'll carry it over."
 
 ## The second look
 
@@ -286,15 +309,19 @@ For each write it:
    | `issues-N` | GitHub `/repos/{owner}/{repo}/issues?labels=from-discord&state=all&per_page=50`, fields `number`, `body`, `created_at`, `user.login`, `labels.name`, and each page its `nextPath` names |
    | `comments-N` | for a comment, or what goes back from one: the issue's comments, fields `id`, `body`, `user.login`, every page |
    | `thread-1` | Discord `read_messages` on the thread, limit 100, read again just before each write |
+   | `starter-1` | for a tagged report with its own thread: Discord `read_message` on the report in the parent channel, with its attached thread; keep the actual thread messages in `thread-1` |
    | `post-N` | Discord `read_message` for each issue filed in the last 24 hours whose mark names a message in another thread |
    | `sent-N` | Discord `search_messages` for the bot's own messages since yesterday's date, for a message |
 
 2. Writes the request itself as one JSON file, so what the check reads is what is sent.
 3. Runs `node scripts/intake/feedback-check.mjs --write WRITE --saved FOLDER --draft FILE --thread ID --message ID --matter N --read-at TIME`, with the reader's `Read at:`.
+   Outside the three forums, add `--chat --bot BOT_ID`, using the bot ID from the direction.
+   For `start`, `--thread` is the parent channel and `--message` is the report there.
+   Once the thread exists, `--thread` is the thread's ID, even when `--message` names the report in the parent channel.
    For an issue or a comment, `--message` is the reader's `Report:`, the mark names that message, and `--yes` names its `Message:`, the writer's yes or answer.
 4. Sends that file only when the check prints that the write may go:
    `infinitary-forge-axi write --body "$(cat FILE)"` naming the Discord feedback direction as its `--allowance`,
-   or the Discord integration's `send_message`.
+   or the Discord integration's `start_thread` for `start` and `send_message` for other Discord writes.
 5. Saves GitHub's answer to a new issue as `filed-N` in the same folder, since GitHub's own listing can lag.
 
 It files or comments first, and posts the link in the thread after.
@@ -326,7 +353,8 @@ Without a reading it needs, or with a listing whose last page is missing, it hol
 | --- | --- |
 | `issue` | a new issue; `--beside N` for each issue of the same thread that is another matter, and `--credit NAME` for a GitHub name its author gave |
 | `comment` | a comment on issue `--issue N` |
-| `answer` | a message that replies to the one it answers |
+| `start` | the first answer, sent as content when starting a thread from a tagged report |
+| `answer` | a reply to the message it answers, or the first message to a parent report in its attached thread with no `reply_to` |
 | `notice` | a reminder, or the words for a failed read: a message that replies to nothing |
 | `claim` | the new body of an issue, or with `--comment ID` of the crew's comment, whose mark adds `--told KEY` |
 | `relay` | the message that `--told KEY` was claimed for |
@@ -334,7 +362,9 @@ Without a reading it needs, or with a listing whose last page is missing, it hol
 
 It holds:
 
-- an issue or a comment unless its writer's `--yes` message is in the thread after a reply of the bot's to them, and, in a chat channel, replies to it;
+- an issue or a comment unless its writer's `--yes` follows the bot asking them in the conversation;
+  outside the forums it must reply to the bot's question,
+  including a question sent as the opening answer;
 - a draft with a key or an email address; only a message in the thread may name help@getinfinitary.com;
 - an issue without the opening line, the form's required headings, the thread's link, its mark or its exact labels, or with a mention its author did not ask for;
 - a fourth issue from one person, or an eleventh in all, in any 24 hours, and a forty-first message; an issue whose Discord message cannot be read counts as this person's;
@@ -346,8 +376,9 @@ A post past a limit keeps its reaction, the maintainer gets a card, and the firs
 Every bot's reply in these forums counts as this bot's, so another bot that replies there makes the check hold an answer rather than send two.
 The first mate has no shell, so the messages it sends itself pass its prompt's own list of the same rules and not this script.
 
-`--chat` says the thread is a chat channel that many people share.
-There a second issue of one channel is no second issue of one post, and news (`relay`) replies to the report however much was said since.
+`--chat` says the conversation is outside the three forums: the check counts newer messages from the writer alone and requires a reply to the bot for consent.
+With `starter-1` it treats the report's thread as one post for filing; otherwise a second issue in the same conversation is not a second issue for one report.
+News (`relay`) may go back however much was said since: in the report's own thread it has no `reply_to` for the parent message, and in a shared conversation it replies to the report.
 
 `tests/discord-feedback.bounded.test.ts` runs the check over every order of up to five posts, filings, answers and planted marks.
 
@@ -360,6 +391,8 @@ Each issue and comment the crew files from Discord ends with a hidden mark (`scr
 ```
 
 `matter` counts the matters of one message from 1.
+For a report whose first answer is in its own thread, `thread` is the thread's ID and `message` is the report's ID in the parent channel when the issue or comment retells it.
+Marks for older reports answered in a shared channel keep that channel's ID.
 `told` appears once something went back to the thread: `question:COMMENT` and `outcome:COMMENT` by the comment's ID, and `release:TAG`.
 Anyone can type a mark on GitHub, so one is trusted only on an issue labeled `from-discord` that the crew's account filed, or on that account's own comment.
 Never take the label off such an issue: the check finds a thread's earlier issue by it.
@@ -375,7 +408,7 @@ It takes only marks the crew's account wrote, and drafts for each thread what it
 - **release**: the first stable release that holds the change is published; an alpha is not one, and `node scripts/intake/release-holds.mjs` tells the send task which release holds a merge.
 
 Its report's first line is `Back: N`, and each entry names the issue, the crew's comment that holds the mark when there is one, the thread, the key and the message.
-The send task first claims the key in the mark, reads the thread and the issue again, and then sends the message.
+The send task first claims the key in the mark, reads the conversation and the issue again, and sends to the mark's `thread`, using its `message` as the report for tagged news.
 A claim whose message is not in the thread, after a stop between the two, is reported to the first mate and never sent a second time by itself.
 
 ## The reminder

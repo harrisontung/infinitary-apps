@@ -24,6 +24,12 @@ export class SettleLocks {
     return this.leases.get(taskId)?.label;
   }
 
+  /** Whether a settle is at work on the task, rather than waiting for its turn to end. */
+  atWork(taskId: string): boolean {
+    const lease = this.leases.get(taskId);
+    return lease !== undefined && lease.phase !== "waiting";
+  }
+
   /** Take the task's one settle; the caller has read that nothing holds it. */
   claim(taskId: string, label: string): SettleLease {
     if (this.leases.has(taskId)) throw new Error(`Task ${taskId} is already being settled.`);

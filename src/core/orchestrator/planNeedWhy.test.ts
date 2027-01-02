@@ -47,7 +47,7 @@ describe("a plan part's merged need", () => {
       parts: [GUARD, { ...SIGN_IN, needs: [{ on: "google-request" }, { on: "guard" }] }],
       required_actions: [GOOGLE_REQUEST],
     });
-    h.supervisor.cardActions.act(h.plan.id, "build");
+    h.supervisor.cardActions.act(h.plan.id, "approve");
     await tick();
     const before = h.tasks.list().length;
     const refused = h.supervisor.startPlan(h.taskId, {
@@ -74,7 +74,7 @@ describe("a plan part's merged need", () => {
         chain: { ...offer.chain, parts: [GUARD, SIGN_IN_ON_GUARD_MERGE] },
       },
     });
-    h.supervisor.cardActions.act(h.plan.id, "build");
+    h.supervisor.cardActions.act(h.plan.id, "approve");
     await tick();
     const started = h.supervisor.startPlan(h.taskId);
     if ("refused" in started) throw new Error(started.refused);

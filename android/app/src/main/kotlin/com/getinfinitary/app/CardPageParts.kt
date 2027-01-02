@@ -227,3 +227,37 @@ internal fun TellsChromeScroll(
         chrome.holdWords(scroll, density, card) { by -> !reached.value && follows(by) }
     }
 }
+
+/**
+ * A body that stopped answering, in its place, as the iPhone draws it: the line saying so, the line saying its choices use
+ * the last saved answers when the body gave any, and Retry, which builds the body again from the card's draft.
+ */
+@Composable
+internal fun CardStopped(saved: Boolean, enabled: Boolean, onRetry: () -> Unit) {
+    val palette = LocalPalette.current
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = PhoneTheme.space4, vertical = PhoneTheme.space2).testTag("card-stopped"),
+        verticalArrangement = Arrangement.spacedBy(PhoneTheme.space2),
+    ) {
+        Text(PhoneMessages.`phoneCardWebStopped`(), style = PhoneFonts.callout, color = palette.secondary)
+        if (saved) Text(PhoneMessages.`phoneCardsRetryNote`(), style = PhoneFonts.caption, color = palette.secondary)
+        PhoneButton(PhoneMessages.`phoneCommonRetry`(), enabled = enabled, tag = "retry-card", onClick = onRetry)
+    }
+}
+
+/** The picks the card started with from an ended card that asked the same, and the one press that clears them, as on the iPhone. */
+@Composable
+internal fun BroughtOver(picks: Int, enabled: Boolean, onClear: () -> Unit) {
+    val palette = LocalPalette.current
+    val words = PhoneMessages.`cardBroughtOver`(`count` = picks)
+    Row(
+        Modifier.fillMaxWidth().padding(start = PhoneTheme.space4, end = PhoneTheme.space3),
+        horizontalArrangement = Arrangement.spacedBy(PhoneTheme.space2), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(words, style = PhoneFonts.caption, color = palette.secondary, modifier = Modifier.weight(1f).testTag("card-brought-over"))
+        PhoneButton(
+            PhoneMessages.`cardBroughtOverClear`(), enabled = enabled, tag = "card-brought-over-clear",
+            spoken = PhoneMessages.`commandCardsClearBroughtOver`(), onClick = onClear,
+        )
+    }
+}

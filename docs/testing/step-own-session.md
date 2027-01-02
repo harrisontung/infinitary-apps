@@ -16,6 +16,7 @@ A hung-up step fails at once with exit 129 and a killed one with 137, each with 
 - Every other such step names `setsid --wait bash --noprofile --norc -eo pipefail {0}` as its `shell`, which keeps the pipefail of `shell: bash`.
 - The browser tests put `setsid --wait` before the shell that gives them [one more try](stale-generated-files.md), so a hang-up ends that shell too and gets no second try.
 - `.github/actions/batch-confirm`, which Macs run too, puts `setsid --wait` before its Linux command, since macOS has no `setsid`.
+- The person's own Chrome check in `installed-browser-policy.yml`, which Windows runs too, puts `setsid --wait` before its Linux screen for the same reason.
 - A step whose tests run in a container (`share-page.yml`) needs none of this: its programs have process groups of their own.
 
 A cancel and a time limit end such a step as they end any other: GitHub's runner signals the step's own process, then kills that process alone, never its group.

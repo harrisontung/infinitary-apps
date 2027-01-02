@@ -29,12 +29,17 @@ import {
   setup,
   tick,
 } from "../../../tests/helpers/crewHarness";
+import { freshDatabase } from "../../../tests/helpers/database";
 import { deferred } from "../../../tests/helpers/deferred";
 import { wakesThroughInbox } from "../../../tests/helpers/idleLadderHarness";
 import { freeSpentMemory } from "../../../tests/helpers/spentMemory";
 import { crewAccountStop } from "../quota/accountStops";
 import { parseClaudeUsage } from "../quota/providers/claude";
-import type { AccountHeldNews, AccountServeability } from "./idleAccountHolds";
+import { InboxStore } from "../storage/inboxStore";
+import type { TaskRecord } from "../storage/taskRecords";
+import { seedTask } from "../tasks/seedTask";
+import { TaskService } from "../tasks/taskService";
+import { type AccountHeldNews, AccountHolds, type AccountServeability } from "./idleAccountHolds";
 
 fakeCrewTimersEachTest();
 
@@ -246,6 +251,68 @@ describe("a crewmate's turn on an account that is spent or paused", () => {
     },
     30_000,
   );
+});
+
+/**
+ * The rule, in plain words: in one pass over the tasks, every task on an
+ * account is held exactly when the account takes no turn on that task's model
+ * as the account stands at that pass, and the account is asked once for all of
+ * them, and once more for each model its tasks run on.
+ *
+ * Bounded: every order of up to three of the events above, one after another
+ * on one home, for two tasks on each of two models.
+ */
+describe("a pass over the tasks on one account", () => {
+  it("holds each task as the account stands, and asks the account once for all of them", () => {
+    vi.setSystemTime(READ_AT);
+    const db = freshDatabase();
+    const tasks = new TaskService({ db, strict: true });
+    const account = new Account();
+    const asked: string[] = [];
+    const serveability = account.serveability();
+    const holds = new AccountHolds({
+      now: () => Date.now(),
+      tasks,
+      inbox: new InboxStore(db),
+      disposed: () => false,
+      recordSort: () => {},
+      notifyOp: () => {},
+      deliverLane: () => {},
+      serveability: {
+        ...serveability,
+        stop: (id, model) => {
+          asked.push(model ?? "every model");
+          return serveability.stop?.(id, model);
+        },
+      },
+    });
+    const rows: { record: TaskRecord; model: string }[] = [FABLE, OPUS, FABLE, OPUS].map(
+      (model, index) => ({
+        model,
+        record: seedTask(tasks, {
+          id: `task-${index}`,
+          title: `Task ${index}`,
+          status: "running",
+          accountId: ACCOUNT,
+          model: { provider: "anthropic-claude", id: model },
+        }),
+      }),
+    );
+    for (const order of ORDERS) {
+      for (const event of order) {
+        account.apply(event);
+        asked.length = 0;
+        // Twice a row, as a posture's witnesses and its hold line read it.
+        const pass = tasks.readProjection(() =>
+          rows.map(({ record }) => [holds.cutOffHolds(record), holds.heldBy(record) !== undefined]),
+        );
+        const expected = rows.map(({ model }) => [account.stops(model), account.stops(model)]);
+        expect({ order, event, pass }).toEqual({ order, event, pass: expected });
+        expect(asked, `${order.join(", ")} at ${event}`).toEqual([...new Set(asked)]);
+      }
+    }
+    db.close();
+  });
 });
 
 describe("what waits on the account", () => {

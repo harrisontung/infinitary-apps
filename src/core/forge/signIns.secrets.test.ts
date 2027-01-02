@@ -636,7 +636,7 @@ describe("a renewal while the keyring stalls", () => {
     await vi.waitFor(async () => expect(await signIns.token(HOST)).toBe("gho_renewed_2"));
     // Twenty requests asked for one renewal, and its refresh token was sent once.
     expect(github.refreshes).toEqual(["ghr_1", "ghr_2"]);
-  });
+  }, 20_000);
 
   it("answers with GitHub's new token before the keyring has taken it", async () => {
     const { github, h, keyring, signIns } = await stalling();

@@ -35,3 +35,12 @@ A card ended before this change has no rows and no `quiet`,
 and reads as it did.
 A build without the step refuses the record,
 as for any step it does not know.
+
+`card_drafts` takes one more kind of row with no migration, `waiting:<device>`:
+how many pictures and files wait for the card on each page of that device,
+and when the device was last heard,
+its id empty for the first mate's own computer (`docs/card-authoring.md`,
+"Files that wait elsewhere").
+It goes with the card's other rows,
+and holds no file name or byte.
+A build that does not know it reads the card's draft as it did.

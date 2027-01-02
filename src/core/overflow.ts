@@ -28,7 +28,7 @@ const FALLBACK_DIR_NAME = "infinitary-overflow";
 let overflowDir: string | undefined;
 
 /**
- * Wires the app-scoped spill directory (services.ts, at boot). Callers
+ * Wires the app-scoped spill directory (homeStart.ts, at boot). Callers
  * before boot - tests, scripts - fall back to the OS temp dir, so
  * capWithOverflow never throws for lack of configuration.
  */

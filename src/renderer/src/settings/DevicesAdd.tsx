@@ -10,6 +10,7 @@ import {
   remoteLoginWords,
 } from "@shared/remoteLogin";
 import { useEffect, useRef, useState } from "react";
+import { useShellStore } from "../app/store";
 import { Button, Input, Switch } from "../design";
 import { focusWithRing } from "../design/focus";
 import { NearbyList, PortField, sshMustBeOn } from "../devices/NearbyList";
@@ -129,6 +130,39 @@ function AddAbilities({ addAbilities, onAddAbilities }: DevicesTabViewProps) {
 }
 
 /**
+ * Which of the two it is: a computer added here runs work for the shown
+ * first mate, and one with a first mate of its own is set up from Add
+ * another first mate, which takes the address typed here.
+ */
+function SetUpInstead({ addressDraft, portDraft, onCancelAddress }: DevicesTabViewProps) {
+  const offered = useShellStore(
+    (s) => s.firstMates?.setsUp === true && !s.firstMates.organizationAllows,
+  );
+  if (!offered) return null;
+  return (
+    <div className="fm-devices-other-ways" data-device-set-up-instead="">
+      <div className="fm-devices-other-way">
+        <span className="fm-devices-aside-say">{m.settingsDevicesSetUpInstead()}</span>
+        <Button
+          variant="ghost"
+          size="sm"
+          type="button"
+          onClick={() => {
+            onCancelAddress();
+            const address = addressAtPort(addressDraft, portDraft) ?? addressDraft.trim();
+            useShellStore.setState({
+              firstMateAdd: { way: "set-up", ...(address ? { address } : {}) },
+            });
+          }}
+        >
+          {m.devicesFirstMatesSetUp()}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+/**
  * + A computer's address form (design skill `components/devices/DevicesTab`,
  * captain's pick on INF-4926): the one thing the captain supplies, the
  * address they use with SSH. Computers nearby stand under it; picking one
@@ -145,6 +179,7 @@ export function AddressQuestion(props: DevicesTabViewProps) {
       <div className="fm-devices-aside" data-device-address-question="">
         <AddAbilities {...props} />
         <OtherWays {...props} alone />
+        <SetUpInstead {...props} />
         <div className="fm-devices-aside-actions">
           <Button variant="ghost" size="sm" type="button" onClick={props.onCancelAddress}>
             {m.settingsDevicesCancel()}
@@ -306,6 +341,7 @@ function AddressForm(props: DevicesTabViewProps) {
         />
       )}
       {!packageUpdate && <OtherWays {...props} alone={false} />}
+      {!packageUpdate && <SetUpInstead {...props} />}
     </form>
   );
 }

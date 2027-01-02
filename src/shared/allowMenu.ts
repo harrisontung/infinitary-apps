@@ -16,9 +16,9 @@ export const ALLOW_MENU = "allow-menu";
 
 /**
  * Marks a run of a card's body that says how far a yes reaches, beside the
- * lines of an `inf-asks-buttons` list. A window that draws the menu hides
- * both, since its rows and its line above the footer say the same; an older
- * window and the phone apps, which draw the separate buttons, still show them.
+ * lines of an `inf-asks-buttons` list. A window or phone that draws the menu
+ * hides both, since its rows and its line above the footer say the same; an
+ * older one, which draws the separate buttons, still shows them.
  */
 export const ALLOW_LINE = "data-inf-allow-line";
 
@@ -31,7 +31,7 @@ export const ALLOW_LINE = "data-inf-allow-line";
 export const ALLOW_LIST_SPACE =
   ".secret-request details + dl.inf-asks-buttons[aria-label] + p { margin-top:var(--space-4); }";
 
-/** The rule a window that draws the menu adds to the body. */
+/** The rule a window or phone that draws the menu adds to the body. */
 export const ALLOW_LINES_HIDDEN = `dl.inf-asks-buttons[class], [${ALLOW_LINE}] { display:none !important; } ${ALLOW_LIST_SPACE}`;
 
 /** Every kind of yes, narrowest first, which is the menu's order. */

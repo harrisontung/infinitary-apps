@@ -9,7 +9,9 @@ import type { CollectAnswers } from "../../cards/PrototypeBody";
 import { RevisionNavigation } from "../../cards/RevisionNavigation";
 import type { StageRole } from "../../cards/SurfaceReveal";
 import { WorkingBeforeThread } from "../../cards/WorkingBeforeThread";
+import { PHONE_PLATE } from "../../design/cards/phoneCard";
 import { CARD_MAX_HEIGHT, cardFloor } from "../../design/cards/ResponseCard";
+import { usePhoneLayout } from "../../phone/phoneLayout";
 import { useCardKind } from "../../plugins/host";
 import { ConversationCard } from "../ConversationCard";
 import { scrollShownCard } from "../cardStage";
@@ -71,12 +73,14 @@ function CardSurface({
   thread: number;
   children: React.ReactNode;
 }) {
+  const phone = usePhoneLayout();
   return (
     <div
       data-card-surface=""
+      data-card-plate={phone ? "" : undefined}
       data-card-pair={beside ? "" : undefined}
       style={{
-        ...PAIR_SURFACE,
+        ...(phone ? { boxSizing: "border-box", ...PHONE_PLATE } : PAIR_SURFACE),
         display: "grid",
         gridTemplateColumns: beside ? `minmax(0, 1fr) ${thread}px` : "minmax(0, 1fr)",
         gridTemplateRows: "minmax(0, 1fr) auto",
@@ -101,7 +105,7 @@ function draftFromPastCard(text: string): void {
 /**
  * One stack entry's surface - a live card with its thread, a task record,
  * or a past card - for whichever role it has on the stage. Only the shown
- * entry is `active`: a prepared successor draws its body alone, and a
+ * entry is `active`: a prepared entry draws its body alone, and a
  * leaving drawing keeps its look, but neither can act.
  */
 export function EntrySurface({

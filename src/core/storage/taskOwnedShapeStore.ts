@@ -170,6 +170,30 @@ export class TaskOwnedShapeStore {
       .all(since, limit) as string[];
   }
 
+  /**
+   * The project's folder repair that closed last among these statuses, by id,
+   * composing no record. A merge or an app start asks it on the main thread,
+   * so it seeks the `task_workspace_facts_folder_repair` index, which holds
+   * folder repairs alone, and never walks other work.
+   */
+  lastClosedFolderRepair(
+    repoId: string,
+    statuses: readonly ("done" | "dropped")[],
+  ): string | undefined {
+    if (!this.exists()) return undefined;
+    // max() picks the row the id comes from, where ORDER BY would sort.
+    const last = prepared(
+      this.db,
+      // i18n-exempt: SQL, never shown to a person
+      `SELECT t.id, max(t.closed_at) AS closed_at
+       FROM task_workspace_facts AS f ${indexedBy(this.db, "task_workspace_facts_folder_repair")}
+       CROSS JOIN tasks AS t ON t.id = f.task_id
+       WHERE json_type(f.value_json, '$.in_place.cause') = 'text' AND t.repo_id = ?
+         AND t.status IN (SELECT value FROM json_each(?))`,
+    ).get(repoId, JSON.stringify(statuses)) as { id: string | null };
+    return last.id ?? undefined;
+  }
+
   private set(
     table: (typeof SHAPE_RECORD_TABLES)[number],
     taskId: string,

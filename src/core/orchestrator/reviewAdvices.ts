@@ -14,12 +14,12 @@ import { TaskService } from "../tasks/taskService";
 import type { CardService } from "./cardService";
 import type { CrewCore } from "./crewCore";
 import type { TaskRuntime } from "./crewRuntime";
-import { planCardVersion } from "./planCritiques";
 import { askedQuestions, drawnWithAdvice, recommendedPicksOf } from "./reviewAdviceDraw";
 import { reviewedTaskOf } from "./reviewCard";
 import type { PickTarget } from "./reviewModelMenu";
 import {
   closeSecondRead,
+  digestOf,
   endAway,
   endNotRun,
   pressSecondRead,
@@ -39,13 +39,30 @@ const ADVICE_VERDICT_WORDS: Record<ReviewAdviceVerdict["verdict"], SaidPart> = {
 };
 
 /** What a reviewer declares of its card, before the host adds anything. */
-type PlanCardInput = Parameters<typeof planCardVersion>[0];
-type FindingCardInput = Omit<PlanCardInput, "actions"> & {
-  actions?: readonly (NonNullable<PlanCardInput["actions"]>[number] & {
+type FindingCardInput = {
+  title: string;
+  body: string;
+  planParts?: readonly unknown[];
+  requiredActions?: readonly unknown[];
+  actions?: readonly {
+    id: string;
+    label?: string;
+    default?: boolean;
     effect?: unknown;
     care?: unknown;
-  })[];
+  }[];
 };
+
+/** The version of a finding card: what its reviewer wrote on it, its choices included. */
+function findingVersion(card: FindingCardInput): string {
+  const choices = (card.actions ?? []).map((choice) => [
+    choice.id,
+    choice.label,
+    choice.default === true,
+  ]);
+  const { title, body, planParts = [], requiredActions = [] } = card;
+  return digestOf([title, body, planParts, requiredActions, choices]);
+}
 
 /**
  * The builder an independent reviewer's card asks about, when that card is
@@ -61,6 +78,8 @@ function advisedBuilder(
   const review = tasks.get(reviewId);
   if (review?.shape?.kind !== "review" || review.shape.kind_source !== "host:review")
     return undefined;
+  // A review that declares parts puts up a plan, which offers Critique (`isPlanCard`).
+  if (declared.planParts?.length) return undefined;
   const actions = declared.actions ?? [];
   if (actions.filter((action) => action.default).length !== 1) return undefined;
   if (actions.some((action) => action.effect || action.care)) return undefined;
@@ -143,7 +162,7 @@ export function withReviewAdvice<
   if (!about || card.actions.some((action) => action.id === REVIEW_ADVICE_ACTION)) return card;
   const kept = cardId ? reviewAdviceOf(tasks.get(about), cardId) : undefined;
   if (!builder && kept?.run?.state !== "done") return card;
-  const version = planCardVersion(declared);
+  const version = findingVersion(declared);
   return drawnWithAdvice(card, { cardId: cardId ?? "", version, run: kept?.run }, false);
 }
 
@@ -169,7 +188,7 @@ export function keepFindingShown(
   const known = reviewAdviceOf(builder, cardId);
   if (!builderId && !known) return;
   const others = entries.filter((entry) => entry.cardId !== cardId && cards.get(entry.cardId));
-  const version = planCardVersion(declared);
+  const version = findingVersion(declared);
   const run = known?.run;
   const shown = builderId
     ? [{ ...known, cardId, version }]

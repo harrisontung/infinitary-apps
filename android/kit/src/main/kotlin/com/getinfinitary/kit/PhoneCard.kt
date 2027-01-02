@@ -50,6 +50,9 @@ class PhoneCard private constructor(val value: JsonObject, internal val worded: 
             return worded.text(label, said = done["said"]["label"])
         }
 
+    /** Whether that button closes the card's task too, which the computer alone knows: another card may still hold it open. */
+    val noteCloses: Boolean get() = value["noteDone"]["closesTask"].flag
+
     /**
      * The computer's line on a card its author or its task's close ended, in the app's language from the fact saved
      * beside it, as the Mac's `endedLineWords` and the iPhone's `endedLine`; the English as saved on a card ended before that fact.

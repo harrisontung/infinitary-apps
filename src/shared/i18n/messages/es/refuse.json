@@ -27,6 +27,7 @@
   "refuseNoCardIsShownOrPutAside": "No se muestra ni está apartada ninguna tarjeta",
   "refuseNoCardThreadIsReadAboveIts": "Ningún hilo de tarjeta está leído por encima de su último mensaje",
   "refuseNoCardsAreOpen": "No hay tarjetas abiertas",
+  "refuseNoChoiceToUndo": "No hay ninguna elección a la espera de enviarse",
   "refuseNoMessageToRevert": "No hay mensaje que revertir: tiene más de un minuto o ya se revirtió",
   "refuseNoOtherCardIsNew": "No hay otra tarjeta nueva",
   "refuseNoPageToPointAt": "No se muestra ninguna página que señalar",

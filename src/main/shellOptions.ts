@@ -1,6 +1,8 @@
 import type { HomeConnection } from "@core/connection/connection";
 import type { AddressSignIn } from "@core/devices/addressSignIn";
+import type { HomeSetUp } from "@core/devices/homeSetUp";
 import type { JoinedHome } from "@core/devices/joinedHome";
+import type { DeviceSetupEvent } from "@core/devices/setupSteps";
 import type { Launcher } from "@core/helper/serviceLifecycle";
 import type { InBackground } from "@core/helper/words";
 import type { WorkForUpdate } from "@core/helper/workForUpdate";
@@ -63,6 +65,10 @@ export type BesideMode = {
 export type ShellOptions = {
   policy?: import("@core/policy/managedPolicy").ManagedPolicyOwner;
   joined: JoinedHome;
+  /** This computer's main data folder, where a first mate that moved away may have left its record (`RecordLeft`). */
+  dataDir?: string;
+  /** How often and how long a moved record is set aside again, unless a test stands in shorter waits. */
+  recordTries?: { everyMs: number; limitMs: number };
   chooseBrowserFiles?: import("@core/host").HostTaskBrowser["chooseFiles"];
   /** The desktop host also serves the local speech model when this computer runs no core. */
   speech?: {
@@ -101,9 +107,11 @@ export type ShellOptions = {
    * A first mate started by a command with no window ends its run once it
    * moved to another computer (docs/devices.md, "Moving the first mate"):
    * `moved` for good, with nothing here to start it again, or `restart`
-   * for a move that failed after it stopped. Absent, the app starts again.
+   * for a move that failed after it stopped. `held` is the file that kept
+   * the moved record in place, for the run's last words. Absent, the app
+   * starts again.
    */
-  endRun?: (how: "moved" | "restart") => void;
+  endRun?: (how: "moved" | "restart", held: string | null) => void;
   /**
    * A first mate started by a command with no window: it never opens a grant
    * waiting in the work folder, which only a window opens, following along
@@ -140,6 +148,12 @@ export type ShellOptions = {
   broadcast: (channel: PushChannel, payload: unknown) => void;
   /** Join by its address with no first mate here (`shellSignIn`); absent, such a computer joins by link alone. */
   signIn?: () => AddressSignIn;
+  /**
+   * Setting a first mate up on another computer with no first mate here
+   * (`shellHomeSetUp`), made once with where its steps are said; absent,
+   * such a computer sets none up.
+   */
+  setUp?: (emit: (event: DeviceSetupEvent) => void) => Pick<HomeSetUp, "homeAt" | "cancelHomeAt">;
   /** This Mac's Notification Center: a view posts the other Mac's cards here. */
   notifications: HostNotifications;
   /** This Mac's own name, which it joins another by. */
@@ -149,6 +163,13 @@ export type ShellOptions = {
    * tells the computer it controls (docs/devices.md, "Each copy's version").
    */
   appVersion?: string;
+  /**
+   * Has each window send a choice on a card that still waits for Undo
+   * (primitives/predicted-changes.md, "The wait before a send"), and answers
+   * once it is sent: before the window shows another first mate, and before
+   * this one stops, since neither takes the choice afterwards.
+   */
+  windowsLeave?: () => Promise<void>;
   /** What every window shows changed whole: each starts over. */
   restartWindows: () => void;
   /**

@@ -2,6 +2,16 @@ import { once } from "node:events";
 import { createServer as createPlainServer, connect as plainConnect, type Socket } from "node:net";
 
 /**
+ * The link's own dial on to the home. Neither socket holds a small write back
+ * for the last one's acknowledgement: no carrier does, and on Linux it kept a
+ * ping 40 ms behind its piece, which read as a round trip three times the link's.
+ */
+function throughAtOnce(device: Socket, host: string | undefined, port: string | undefined): Socket {
+  device.setNoDelay(true);
+  return plainConnect({ host, port: Number(port), noDelay: true });
+}
+
+/**
  * Carries what `from` writes on to `to` at `rate()` bytes a second, reading it
  * as fast as it comes. `drained` runs once `from` closed and all it wrote went on.
  */
@@ -44,7 +54,7 @@ export async function slowLink(home: string, bytesPerSec: number, up?: number) {
   const ends = new Set<() => void>();
   let rate = bytesPerSec;
   const server = createPlainServer((device: Socket) => {
-    const upstream = plainConnect({ host, port: Number(port) });
+    const upstream = throughAtOnce(device, host, port);
     const stopDown = carry(
       upstream,
       device,
@@ -147,7 +157,7 @@ export async function distantLink(
     };
   };
   const server = createPlainServer((device: Socket) => {
-    const upstream = plainConnect({ host, port: Number(port) });
+    const upstream = throughAtOnce(device, host, port);
     const stops = [
       carry("to the home", device, upstream),
       carry("from the home", upstream, device),

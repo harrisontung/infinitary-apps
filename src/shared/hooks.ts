@@ -126,22 +126,30 @@ export const foundHookSchema = z.object({
   notRun: hookNotRunSchema.optional(),
   /** The field Infinitary cannot run as written; `notRun` is then `type`, which a view that does not know this field shows. */
   notRunField: hookFieldSchema.optional(),
+  /**
+   * The first program of a hook that can be turned on which may run files
+   * from the crewmate's working copy, as the hook writes it, where
+   * Infinitary cannot tell which files and keeps no copy of them.
+   */
+  mayRun: z.string().max(HOOK_COMMAND_MAX).optional(),
   /** What it holds now, which Turn on names, so the home refuses one that changed since it was shown. */
   fingerprint: z.string().min(1).max(128),
 });
 export type FoundHook = z.infer<typeof foundHookSchema>;
 
 /** A hook the person turned on: the copy that runs, as they saw it. */
-export const approvedHookSchema = foundHookSchema.omit({ notRun: true, notRunField: true }).extend({
-  event: hookEventSchema,
-  approvedAt: z.number(),
-  /**
-   * The field its source held when Infinitary did not read it yet, so the
-   * person was shown, and turned on, the command alone. It never runs: it
-   * stops every call it covers until they turn the hook on again, or off.
-   */
-  fieldMissed: hookFieldSchema.optional(),
-});
+export const approvedHookSchema = foundHookSchema
+  .omit({ notRun: true, notRunField: true, mayRun: true })
+  .extend({
+    event: hookEventSchema,
+    approvedAt: z.number(),
+    /**
+     * The field its source held when Infinitary did not read it yet, so the
+     * person was shown, and turned on, the command alone. It never runs: it
+     * stops every call it covers until they turn the hook on again, or off.
+     */
+    fieldMissed: hookFieldSchema.optional(),
+  });
 export type ApprovedHook = z.infer<typeof approvedHookSchema>;
 
 /** A hook written in Settings. */

@@ -3,6 +3,7 @@
 // hands the painter (./crewmate.ts) each frame.
 
 import type { Slot } from "@shared/modelSlots";
+import type { Hop, MoveDrawing } from "./crewMoveWires";
 import type { WebLinkFrame, WebPulse } from "./crewWeb";
 import type { DustMote } from "./largeFleet";
 import type { OrbitPath } from "./orbitPaths";
@@ -117,6 +118,19 @@ export type CrewmateFrame = {
   computerId?: string;
   /** Last-known remote appearance is not evidence of current activity. */
   activityUnknown?: boolean;
+  /** Its move to another group waits: a few of its wires hop that way (./crewMoveWires.ts). */
+  hop?: Hop;
+  /** Its work crosses to another group: `OrbitFrame.moves` draws it, half at each seat. */
+  crossing?: true;
+};
+
+/** A crewmate whose work crosses between two groups, at the seat it holds in each. */
+export type MoveFrame = {
+  id: string;
+  tier?: Slot;
+  src: CrewmateFrame;
+  dst: CrewmateFrame;
+  draw: Omit<MoveDrawing, "src" | "dst">;
 };
 
 export type PacketFrame = {
@@ -192,6 +206,8 @@ export type OrbitFrame = {
   galaxy?: { blend: number; dust: DustMote[] };
   /** The massive fleet's crew web: how far it has come, its links and their pulses; absent outside it. */
   web?: { blend: number; links: WebLinkFrame[]; pulses: WebPulse[] };
+  /** The crew whose work crosses between two groups now; absent when none does. */
+  moves?: MoveFrame[];
 };
 
 /** One stretch of the hairline between two fixed stars (./fixedStars.ts). */

@@ -137,7 +137,20 @@ export function workRunProcesses(): { readonly pid: number; readonly parent: str
     .map(({ pid, parent }) => ({ pid, parent }));
 }
 
-/** The run's task in this person's Task Scheduler, as Task Scheduler reads it; null for none. */
+/**
+ * `$tasks`, Task Scheduler's top folder, where the app's tasks and the
+ * checks' own are. It reads or deletes one task by its name alone:
+ * Get-ScheduledTask and Unregister-ScheduledTask read every task to find
+ * one, and answer not found for a task that is there when a program deletes
+ * another meanwhile.
+ */
+export const TASK_FOLDER = `
+    $ErrorActionPreference = 'Stop'
+    $service = New-Object -ComObject Schedule.Service
+    $service.Connect()
+    $tasks = $service.GetFolder('\\')`;
+
+/** The run's task in this person's Task Scheduler, as Task Scheduler reads it. */
 export type RunTask = {
   readonly state: string;
   /** What the task's last run ended with, as Task Scheduler records it. */
@@ -148,22 +161,34 @@ export type RunTask = {
   readonly logonType: string;
   /** Each sign-in trigger, on or off, one word each: Windows PowerShell 5.1 mangles a list in JSON. */
   readonly signInTriggers: string;
+  /** How often a trigger starts it again, one word for each that does. */
+  readonly repeats: string;
 };
 
+/** The task of that name; null only when Task Scheduler answers that it has none, so a read that fails throws. */
 export function runTask(name: string): RunTask | null {
   return ps<RunTask | null>(
-    `
-    $task = Get-ScheduledTask -TaskPath '\\' -TaskName $env:RUN_TASK -ErrorAction SilentlyContinue
-    if (-not $task) { $null } else {
+    `${TASK_FOLDER}
+    try {
+      $task = $tasks.GetTask($env:RUN_TASK)
+      $set = $task.Definition
+      $action = $set.Actions.Item(1)
       [pscustomobject]@{
-        state = [string]$task.State
-        lastResult = [string]($task | Get-ScheduledTaskInfo).LastTaskResult
-        execute = [string]$task.Actions[0].Execute
-        arguments = [string]$task.Actions[0].Arguments
-        userId = [string]$task.Principal.UserId
-        logonType = [string]$task.Principal.LogonType
-        signInTriggers = @($task.Triggers | Where-Object { $_.CimClass.CimClassName -eq 'MSFT_TaskLogonTrigger' } | ForEach-Object { if ($_.Enabled) { 'on' } else { 'off' } }) -join ' '
+        state = ('Unknown', 'Disabled', 'Queued', 'Ready', 'Running')[[int]$task.State]
+        lastResult = [string]([long]$task.LastTaskResult -band 4294967295)
+        execute = [string]$action.Path
+        arguments = [string]$action.Arguments
+        userId = [string]$set.Principal.UserId
+        logonType = ('None', 'Password', 'S4U', 'Interactive', 'Group', 'ServiceAccount', 'InteractiveOrPassword')[[int]$set.Principal.LogonType]
+        # TASK_TRIGGER_LOGON
+        signInTriggers = @($set.Triggers | Where-Object { $_.Type -eq 9 } | ForEach-Object { if ($_.Enabled) { 'on' } else { 'off' } }) -join ' '
+        repeats = @($set.Triggers | ForEach-Object { $_.Repetition.Interval } | Where-Object { $_ }) -join ' '
       }
+    } catch {
+      $e = $_.Exception
+      while ($e -and $e.HResult -ne -2147024894) { $e = $e.InnerException }
+      if (-not $e) { throw }
+      $null
     }`,
     { RUN_TASK: name },
   );
@@ -683,7 +708,7 @@ export function childApps(
 }
 
 /** The native input reading distinguishes a disappearing window from a focus failure. */
-export type QuitKeyReading = {
+export type DesktopKeyReading = {
   readonly status:
     | "window-missing"
     | "window-lost"
@@ -696,16 +721,23 @@ export type QuitKeyReading = {
   readonly clicked: boolean;
 };
 
-/** Clicks the window's inert drag strip if needed, then sends one real desktop Ctrl+Q. */
-export function pressQuitKey(pid: number): QuitKeyReading {
-  return ps<QuitKeyReading>(
+/** The window commands a check presses, as Windows' SendKeys writes them. */
+const DESKTOP_KEYS = { "Ctrl+Q": "^q", F6: "{F6}" } as const;
+
+/**
+ * Clicks the window's inert drag strip if needed, then sends one real desktop
+ * key. Playwright's own keyboard skips the main process, which hears a window
+ * command first (docs/keyboard.md).
+ */
+export function pressDesktopKey(pid: number, key: keyof typeof DESKTOP_KEYS): DesktopKeyReading {
+  return ps<DesktopKeyReading>(
     `
     $ErrorActionPreference = 'Stop'
     Add-Type -AssemblyName System.Windows.Forms
     Add-Type -TypeDefinition @'
     using System;
     using System.Runtime.InteropServices;
-    public static class QuitInput {
+    public static class DesktopInput {
       [StructLayout(LayoutKind.Sequential)] public struct Point { public int x, y; }
       [StructLayout(LayoutKind.Sequential)] struct Rect { public int left, top, right, bottom; }
       [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
@@ -749,40 +781,40 @@ export function pressQuitKey(pid: number): QuitKeyReading {
     }
 '@
     function foreground {
-      $handle = [QuitInput]::GetForegroundWindow()
+      $handle = [DesktopInput]::GetForegroundWindow()
       $owner = [uint32]0
-      [void][QuitInput]::GetWindowThreadProcessId($handle, [ref]$owner)
+      [void][DesktopInput]::GetWindowThreadProcessId($handle, [ref]$owner)
       @{ hwnd = $handle.ToInt64(); pid = $owner }
     }
-    $targetPid = [uint32]$env:QUIT_PID
+    $targetPid = [uint32]$env:PRESS_PID
     $p = Get-Process -Id $targetPid -ErrorAction SilentlyContinue
     $window = if ($p) { $p.MainWindowHandle } else { [IntPtr]::Zero }
     $before = foreground
     $reading = @{ target = $window.ToInt64(); before = $before; after = $before; clicked = $false }
     if ($window -eq [IntPtr]::Zero) { $reading.status = 'window-missing' }
-    elseif (-not [QuitInput]::IsTarget($window, $targetPid)) { $reading.status = 'window-lost' }
+    elseif (-not [DesktopInput]::IsTarget($window, $targetPid)) { $reading.status = 'window-lost' }
     else {
       if ($before.hwnd -ne $window.ToInt64()) {
-        $reading.clicked = [QuitInput]::ClickCaption($window)
+        $reading.clicked = [DesktopInput]::ClickCaption($window)
         if ($reading.clicked) {
           # Wait for Windows to process the one click; never send another.
           $clock = [Diagnostics.Stopwatch]::StartNew()
-          while ([QuitInput]::GetForegroundWindow() -ne $window -and
-                 [QuitInput]::IsTarget($window, $targetPid) -and $clock.ElapsedMilliseconds -lt 3000) {
+          while ([DesktopInput]::GetForegroundWindow() -ne $window -and
+                 [DesktopInput]::IsTarget($window, $targetPid) -and $clock.ElapsedMilliseconds -lt 3000) {
             Start-Sleep -Milliseconds 25
           }
         }
       }
       $reading.after = foreground
-      if (-not [QuitInput]::IsTarget($window, $targetPid)) { $reading.status = 'window-lost' }
+      if (-not [DesktopInput]::IsTarget($window, $targetPid)) { $reading.status = 'window-lost' }
       elseif ($reading.after.hwnd -ne $window.ToInt64()) {
         $reading.status = if ($reading.clicked) { 'not-foreground' } else { 'caption-unreachable' }
       } else {
-        [System.Windows.Forms.SendKeys]::SendWait('^q')
+        [System.Windows.Forms.SendKeys]::SendWait($env:PRESS_KEYS)
         $reading.status = 'sent'
       }
     }
     $reading`,
-    { QUIT_PID: String(pid) },
+    { PRESS_PID: String(pid), PRESS_KEYS: DESKTOP_KEYS[key] },
   );
 }

@@ -83,6 +83,7 @@
   "mergeSetByFirstMate": "Von deinem ersten Offizier für diese Aufgabe festgelegt.",
   "mergeSetInProject": "In den Einstellungen dieses Projekts festgelegt.",
   "mergeStartHoldChanged": "Deine Anweisung {id} wurde nach dem Start dieser Aufgabe geändert oder zurückgezogen, daher fragt diese Zusammenführung dich.",
+  "mergeStartHoldElsewhere": "Deine Anweisung {id} lässt Änderungen ohne dich nur in einen anderen Branch als den Hauptbranch zusammenführen. Die App überlässt dir jede Zusammenführung unter dieser Anweisung.",
   "mergeStartHoldRisk": "Die Risikobewertungen dieser Änderung erfüllen die Risikoregel deiner Anweisung {id} nicht, daher fragt diese Zusammenführung dich.",
   "mergeStartHoldUnpermitted": "Deine Anweisung {id} sagt nicht, dass Änderungen ohne dich zusammengeführt werden dürfen, daher fragt diese Zusammenführung dich.",
   "mergeStartHoldUnread": "Das Entscheidungsmodell hat keine klare Lesart davon, was deine Anweisung {id} über Zusammenführungen sagt, daher fragt diese Zusammenführung dich.",
@@ -90,9 +91,10 @@
   "mergeStartSetItem": "Von deinem ersten Offizier beim Start dieser Aufgabe festgelegt, gemäß Punkt {item} deiner Anweisung {id}.",
   "mergeWaitsForReview": "Das Zusammenführen wartet auf deine Antworten zu diesen Review-Fragen:",
   "mergeWordsAsks": "Eine Anweisung überlässt dir Zusammenführungen.",
-  "mergeWordsBansAll": "Eine Anweisung verbietet der App jede Zusammenführung.",
+  "mergeWordsBansAll": "Eine Anweisung verbietet der App jede Zusammenführung in den Hauptbranch.",
   "mergeWordsBansSome": "Eine Anweisung verbietet der App manche Zusammenführungen.",
   "mergeWordsNothing": "Eine Anweisung sagt nicht, wer zusammenführt.",
   "mergeWordsPermits": "Eine Anweisung lässt manche Änderungen zusammenführen, ohne dich zu fragen.",
-  "mergeWordsPermitsBansSome": "Eine Anweisung lässt manche Änderungen zusammenführen, ohne dich zu fragen, und verbietet andere."
+  "mergeWordsPermitsBansSome": "Eine Anweisung lässt manche Änderungen zusammenführen, ohne dich zu fragen, und verbietet andere.",
+  "mergeWordsPermitsElsewhere": "Eine Anweisung lässt Änderungen nur in einen anderen Branch als den Hauptbranch zusammenführen, ohne dich zu fragen."
 }

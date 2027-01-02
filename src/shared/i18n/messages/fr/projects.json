@@ -1,6 +1,21 @@
 {
   "projectsAddressDiffers": "L’app a trouvé dans le dossier de ce projet une adresse différente de celle qu’elle a enregistrée.",
   "projectsAddressKept": "Tant que vous n’appliquez pas la modification, le projet garde son adresse enregistrée.",
+  "projectsAddressKeyCopies": "Avant la version {version}, Infinitary enregistrait une telle adresse avec sa clé, et vos modèles pouvaient la lire. Infinitary n’enregistre plus la clé, mais d’anciennes copies peuvent rester dans des conversations passées et des sauvegardes.",
+  "projectsAddressKeyFolder": "Dans le dossier, Git se connecte avec la même clé, donc mettez aussi l’adresse à jour à cet endroit.",
+  "projectsAddressKeyFolderMany": "Si un dossier contient encore sa clé, Git l’utilise pour se connecter, donc mettez aussi l’adresse à jour à cet endroit.",
+  "projectsAddressKeyInFolder": "L’adresse dans votre dossier {project} contient un mot de passe ou un jeton d’accès.",
+  "projectsAddressKeyMany": "Les adresses de ces projets contenaient un mot de passe ou un jeton d’accès.",
+  "projectsAddressKeyReplace": "Remplacez la clé sur {place}, et ces copies seront sans danger.",
+  "projectsAddressKeyReplaceEach": "Remplacez chaque clé sur le site qui héberge son projet, et ces copies seront sans danger.",
+  "projectsAddressKeyTitle": "Remplacez la clé dans l’adresse de {project}",
+  "projectsAddressKeyTitleMany": {
+    "plural": "count",
+    "one": "Remplacez la clé dans l’adresse de {count} projet",
+    "many": "Remplacez les clés dans les adresses de {count} projets",
+    "other": "Remplacez les clés dans les adresses de {count} projets"
+  },
+  "projectsAddressKeyWasSaved": "L’adresse enregistrée pour {project} contenait un mot de passe ou un jeton d’accès.",
   "projectsContributionBuildLocally": {
     "plural": "count",
     "one": "{count} tâche de {project} se fait désormais en local, sans demande de tirage.",

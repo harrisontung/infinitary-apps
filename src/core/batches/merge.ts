@@ -254,7 +254,7 @@ export class BatchMerges {
           open.members.some((member) => member.fork !== undefined),
         )
       : undefined;
-    // An outside pull request goes in only as a merge commit: once the project stops allowing
+    // A reviewed pull request goes in only as a merge commit: once the project stops allowing
     // one, the combine leaves it out and its kept approval merges it alone, while the rest go on.
     if (!way && ways && !ways.merge && open.members.some((member) => member.fork !== undefined))
       return this.host.recombine(repo, this.host.save(repo.id, record), "none");
@@ -665,7 +665,7 @@ export class BatchMerges {
         );
     }
     for (const member of open.members) {
-      // An outside pull request's commits went in as they were, so the host reads it merged.
+      // A reviewed pull request's commits went in as they were, so the host reads it merged.
       if (member.fork !== undefined) continue;
       if (member.number === undefined || !forge.closeWithNote) continue;
       // The change's own pull request carries commits the batch rewrote, so the host leaves it open.

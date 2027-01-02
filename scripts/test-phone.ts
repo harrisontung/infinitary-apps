@@ -15,7 +15,9 @@ import { capturePhoneWebStacks } from "../tests/helpers/phoneWebStacks.ts";
 import { libraryPhotoAdded, photosOpened } from "../tests/helpers/phonePhotos.ts";
 import { changePhoneTextSize, hardwareKeyboardArguments, observePhoneKeyboard, type PhoneChord, type PhoneDisplayReport, type PhoneTextSize, phoneApplicationPid, phoneDisplayDeadline, phoneTouchDeadline, withPhoneHardwareKeyboard } from "../tests/helpers/phoneKeyboard.ts";
 import { removeScratchDirs, scratchDir } from "../tests/helpers/scratchDirs.ts";
+import { allowSimulatorMicrophone } from "../tests/helpers/simulatorMicrophone.ts";
 import { ciModeRefusal } from "./checks-mode.ts";
+import { requireInstalledBrowsers } from "./installed-browser.ts";
 import { completeMigrationOrder } from "./migration-list.ts";
 import { openModuleRunner, REPO_ROOT } from "./moduleRunner.ts";
 import { takeHeavyRunPlace } from "./heavy-run-place.ts";
@@ -178,6 +180,8 @@ if (!left.length && !runsPackageTests) {
   console.log("Every pass of this gate passed in an earlier attempt of this run, at this version");
   process.exit(0);
 }
+// Before the build and the simulators, so a gate that names this part ends at once with why.
+if (left.some((job) => job.part === "browser")) requireInstalledBrowsers("The phone check's browser part (name the other parts with --part to run them here)");
 if (!left.length) console.log("Every pass of this gate passed in an earlier attempt of this run; only the Swift package tests run again");
 // INF-4326: a part on the Mac takes no lane; the plan's queues index the device jobs alone, as `runDeviceLanes` gets them.
 const recordedTimes = partTimes(readFileSync(join(REPO_ROOT, PHONE_PART_TIMES), "utf8"));
@@ -632,6 +636,8 @@ const pressesKeys = (part: string) => !!PHONE_PARTS.find((each) => each.name ===
 const everyPart = async () => {
   const xcode = await run("xcodebuild", ["-version"]);
   phoneXcode(xcode);
+  // INF-24930: before any part can make a sound, since macOS's question, once asked and unanswered, holds every later one.
+  allowSimulatorMicrophone();
   // INF-2125 piece 3: the simulators the first lanes use start, and wait for their wallpaper prewarm, while Xcode
   // builds, so their first parts begin as the build ends, or as a lane's prewarm finishes when that comes later; a
   // lane past --simulators' places starts its own when its places free.
@@ -809,7 +815,7 @@ const onePart = async () => {
   // shared runbook, start their computer with accounts, projects, recorded usage, automations and Community's list;
   // every other part's computer stays as it was.
   fixture = await startPhoneHome(root, recording, { settings: values.part![0]!.startsWith("settings-") || values.part![0] === "cards-new-version", call: ["call", "cards-capture"].includes(values.part![0]!),
-    browser: values.part![0] === "browser",
+    browser: values.part![0] === "browser", keyring: values.part![0] === "cards-keyring",
     launch: values.test?.includes(PHONE_STORE_TEST) });
   writeFileSync(join(evidence, "published-client.json"), JSON.stringify(await fixture.checkPublishedClient(), null, 2));
   const destination = ["-parallel-testing-enabled", "NO", "-destination", `platform=iOS Simulator,id=${owned}`,

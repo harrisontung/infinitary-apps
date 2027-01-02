@@ -172,7 +172,7 @@ struct PhoneCrewSummary: View {
                             ForEach(running) { part in
                                 HStack(alignment: .firstTextBaseline, spacing: 0) {
                                     keyButton(part.key, task: part)
-                                    if let place = part.place?.wordedWhere, !place.isEmpty {
+                                    if let place = part.whereWords, !place.isEmpty {
                                         Text(" " + place).font(PhoneFont.label).foregroundStyle(PhoneTheme.muted)
                                     }
                                 }
@@ -197,7 +197,7 @@ struct PhoneCrewSummary: View {
     }
 
     @ViewBuilder private func rows(_ facts: PhoneTaskFacts, now: Double) -> some View {
-        let project = PhoneWords.row([session.board?.projects.first { $0.id == task.projectId }?.name, task.place?.wordedWhere]
+        let project = PhoneWords.row([session.board?.projects.first { $0.id == task.projectId }?.name, task.whereWords, task.moveWords(home: session.mac.name)]
             .compactMap { $0 }.filter { !$0.isEmpty }).joined()
         let plan = facts.status.mark == "done" || facts.status.mark == "dropped" ? nil : facts.plan.flatMap { $0.items.isEmpty ? nil : $0 }
         VStack(alignment: .leading, spacing: Self.rowGap) {

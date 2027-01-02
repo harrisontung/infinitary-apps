@@ -83,6 +83,7 @@
   "mergeSetByFirstMate": "由你的大副为此任务设置。",
   "mergeSetInProject": "在此项目的设置中设定。",
   "mergeStartHoldChanged": "你的指示 {id} 在此任务开始后被修改或撤销，因此此次合并需要询问你。",
+  "mergeStartHoldElsewhere": "你的指示 {id} 只允许不经你就把更改合并到主分支以外的分支。依据这条指示的每次合并，应用都会留给你决定。",
   "mergeStartHoldRisk": "此变更的风险评级不满足你的指示 {id} 中的风险规则，因此此次合并需要询问你。",
   "mergeStartHoldUnpermitted": "你的指示 {id} 没有说更改可以不经你就合并，因此此次合并需要询问你。",
   "mergeStartHoldUnread": "决策模型对你的指示 {id} 关于合并的说法没有明确的解读，因此此次合并需要询问你。",
@@ -90,9 +91,10 @@
   "mergeStartSetItem": "由你的大副在此任务开始时依据你的指示 {id} 第 {item} 项设置。",
   "mergeWaitsForReview": "此合并会等你回答审查的问题：",
   "mergeWordsAsks": "指示将合并交由你决定。",
-  "mergeWordsBansAll": "指示禁止应用进行任何合并。",
+  "mergeWordsBansAll": "指示禁止应用把任何更改合并到主分支。",
   "mergeWordsBansSome": "指示禁止应用进行某些合并。",
   "mergeWordsNothing": "指示没有说明由谁合并。",
   "mergeWordsPermits": "指示允许部分更改不询问你就合并。",
-  "mergeWordsPermitsBansSome": "指示允许部分更改不询问你就合并，并禁止合并其他更改。"
+  "mergeWordsPermitsBansSome": "指示允许部分更改不询问你就合并，并禁止合并其他更改。",
+  "mergeWordsPermitsElsewhere": "指示只允许不询问你就把更改合并到主分支以外的分支。"
 }

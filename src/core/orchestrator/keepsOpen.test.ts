@@ -458,7 +458,7 @@ describe("a builder briefed from a task whose cards were answered one by one", (
     await settle();
     const question = h.cardStore.listOpen().find((card) => card.title === PRIVATE.title);
     if (inWords) await answerInWords(h, h.plan.id);
-    else h.supervisor.cardActions.act(h.plan.id, "build", "chrome", { answers: [] });
+    else h.supervisor.cardActions.act(h.plan.id, "approve", "chrome", { answers: [] });
     await settle();
     await endTurn(h.crewmate, h.taskId, "The question stays up.");
     if (inWords) await answerInWords(h, question?.id as string);
@@ -516,7 +516,7 @@ describe("a builder briefed from a task whose cards were answered one by one", (
       required_actions: [],
       continues: true,
     });
-    h.supervisor.cardActions.act(h.plan.id, "defer", "chrome", { answers: [] });
+    h.supervisor.cardActions.act(h.plan.id, "abandon", "chrome", { answers: [] });
     await settle();
     vi.setSystemTime(Date.now() + 1_000);
     await h.specs[0]?.onCard?.({ ...PLAN, title: "Build it as one change" });

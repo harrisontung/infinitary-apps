@@ -15,6 +15,7 @@ import {
 import * as m from "@shared/i18n/messages.generated";
 import type { RepoView } from "@shared/repos";
 import { type ReactNode, useEffect, useRef, useState } from "react";
+import { sendForAnswer } from "../app/predictedCards";
 import { useShellStore } from "../app/store";
 import { Button, Fold, Input } from "../design";
 import { openTask } from "../plugins/point/openTask";
@@ -51,13 +52,17 @@ export function BatchBranchField({ repo }: { repo: RepoView }) {
     setError(null);
     try {
       if (!rules && as !== inUse) {
-        const files = await window.infinitary.repos.batchNameFiles(repo.id, as);
+        const files = await sendForAnswer(() =>
+          window.infinitary.repos.batchNameFiles(repo.id, as),
+        );
         if (files.checksCount + files.othersCount > 0 && !files.known) return setAsked(files);
       }
-      await window.infinitary.repos.configure(repo.id, {
-        batchBranch: as === BATCH_BRANCH_PREFIX ? null : as,
-        ...(rules ? { batchBranchRules: rules } : {}),
-      });
+      await sendForAnswer(() =>
+        window.infinitary.repos.configure(repo.id, {
+          batchBranch: as === BATCH_BRANCH_PREFIX ? null : as,
+          ...(rules ? { batchBranchRules: rules } : {}),
+        }),
+      );
       setAsked(null);
       // The pressed button may be gone now, and with it the keyboard's place.
       input.current?.focus();

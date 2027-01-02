@@ -389,7 +389,8 @@ button[data-last-turn-bubble] {
   opacity: 0;
   transition-duration: var(--dur-fast);
 }
-[data-last-turn-bubble][data-state="working"] .words {
+[data-last-turn-bubble][data-state="working"] .words,
+[data-last-turn-bubble][data-state="sending"] .words {
   color: var(--fg-3);
 }
 [data-last-turn-bubble][data-state="problem"] .words {

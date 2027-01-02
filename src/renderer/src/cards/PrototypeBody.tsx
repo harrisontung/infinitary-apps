@@ -62,7 +62,7 @@ import {
   useAnnotationBridge,
 } from "./annotationBridge";
 import { CARD_BODY_WORDS } from "./cardBodyWords";
-import { closeCardFindFrom } from "./cardFind";
+import { closeCardFindFrom, wakePage } from "./cardFind";
 import { useDraftFill } from "./draftFill";
 import { DrawnAtWidth } from "./drawnAtWidth";
 import { ExpandPartContext } from "./expandPart";
@@ -671,7 +671,7 @@ function cardFrameSpec(
   };
   // A gesture that opens something over the window or in the browser, or
   // moves the captain's focus, counts only from a frame that holds focus,
-  // asked as a panel's gesture is: the page first, then where Chromium keeps
+  // asked as a panel's gesture is: of the page and of where Chromium keeps
   // focus, since the page goes on naming a panel's frame the shell focused
   // after the captain's click moved into this one (../plugins/frames/frameFocus).
   const fromCaptain = (then: () => void) => {
@@ -965,6 +965,7 @@ function useQuestions(
       // A frame's own script cannot take focus (FRAME_ALLOW): a key's step
       // gives the frame focus first, and its bridge moves it to the question.
       if (ask.keyboard) frameRef.current?.focus({ preventScroll: true });
+      if (frameRef.current) wakePage(frameRef.current);
       return landed(frameRef.current, await controller.question(ask));
     };
     questionRef.current = step;
@@ -1009,6 +1010,7 @@ function useBodyReveal(
         (!latest.current.admit || latest.current.admit());
       if (!frame || !admitted() || !(await frameDrawn(frame)) || !admitted()) return false;
       if (keyboard) frame.focus({ preventScroll: true });
+      wakePage(frame);
       const box = await controllerRef.current?.reveal(
         offer,
         latest.current.revisionStart?.(start) ?? start,
@@ -1034,8 +1036,8 @@ function useBodyReveal(
 }
 
 /**
- * A settle card's fact strip, with its buttons so it stays in view however
- * long the body is (`splitSettleFacts`): the vehicle a body without a script
+ * A settle card's fact strip, with its buttons in the card's foot
+ * (`splitSettleFacts`): the vehicle a body without a script
  * rides, without the body's inset or floor, so it is exactly as tall as the
  * strip. It declares no actions; its pull request link opens like a body's.
  *

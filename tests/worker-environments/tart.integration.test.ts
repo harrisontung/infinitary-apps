@@ -63,7 +63,11 @@ case $verb in
     shift
     exec "$@"
     ;;
-  stop) echo stopped 2>/dev/null >"$machines/$3/state" ;;
+  stop)
+    for one in "$@"; do :; done
+    [ "$(cat "$machines/$one/state" 2>/dev/null)" = running ] || { echo "VM is not running" >&2; exit 2; }
+    echo stopped >"$machines/$one/state"
+    ;;
   delete)
     [ -d "$machines/$1" ] || absent "$1"
     rm -r "$machines/$1"
@@ -172,6 +176,21 @@ describe.skipIf(process.platform === "win32")("the Tart driver", () => {
     // The computer restarts.
     for (const one of machines()) writeFileSync(join(root, "machines", one, "state"), "stopped\n");
     expect(await driver.get("one")).toMatchObject({ state: "stopped" });
+    expect(await driver.start("one", "mine")).toMatchObject({ state: "ready" });
+  });
+
+  // INF-24289: "Files stay when a container stops". Tart ends a guest as a power cut does.
+  it("writes out what a guest holds in memory before it stops the machine, and starts it again", async () => {
+    const asked = join(root, "asked");
+    writeFileSync(
+      join(root, "bin", "sync"),
+      `#!/bin/sh\ncat "$FAKE_TART"/machines/*/state >>"${asked}"\n`,
+      { mode: 0o755 },
+    );
+    await driver.create("one", spec("mine"));
+    expect(await driver.stop("one", "mine")).toMatchObject({ state: "stopped" });
+    expect(readFileSync(asked, "utf8")).toBe("running\nrunning\n");
+    expect(await driver.stop("one", "mine")).toMatchObject({ state: "stopped" });
     expect(await driver.start("one", "mine")).toMatchObject({ state: "ready" });
   });
 

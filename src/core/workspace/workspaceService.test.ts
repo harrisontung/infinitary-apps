@@ -14,7 +14,7 @@ import { BATCH_BRANCH_PREFIX } from "@shared/batches";
 import * as m from "@shared/i18n/messages.generated";
 import { said } from "@shared/i18n/said";
 import { plainProblem } from "@shared/plainProblem";
-import { describe, expect, it, onTestFinished, vi } from "vitest";
+import { afterAll, describe, expect, it, onTestFinished, vi } from "vitest";
 import { giveToAnother, takeBack } from "../../../tests/helpers/anothersFolders";
 import { heldProgram } from "../../../tests/helpers/heldProgram";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
@@ -25,7 +25,7 @@ import { appPathsFor } from "../paths";
 import { processRoots } from "../placed/processRoots";
 import { removeAll } from "../removeWhole";
 import * as gitCommands from "./git";
-import { APP_GIT_IDENTITY, git } from "./git";
+import { APP_GIT_IDENTITY, cleanupsSettled, git } from "./git";
 import { installSaid } from "./installText";
 import { checkLocalMergeTree, LocalMergeConflict } from "./localLand";
 import { branchNameRefusal, nameTaskBranch, taskBranchStem } from "./taskBranches";
@@ -40,6 +40,15 @@ vi.setConfig({ testTimeout: 15_000 });
 vi.mock("../utilityQos", async (importOriginal) =>
   (await import("../../../tests/helpers/unclampedQos")).unclampedQos(importOriginal),
 );
+
+/** Each install's words: the lockfile as it is, and no question or outside folder CI once turned off,
+ * and a whole install each time. */
+const INSTALL =
+  "install --frozen-lockfile --config.confirm-modules-purge=false --config.enable-global-virtual-store=false --config.optimistic-repeat-install=false";
+
+// A local merge leaves the app's cleanup of the project running, and the
+// file's end removes the folders, so it waits for that cleanup first.
+afterAll(cleanupsSettled);
 
 /**
  * A pnpm stand-in that logs its arguments and answers each attempt the way
@@ -85,7 +94,40 @@ describe("dependency install at commission (interaction P0, WI-7)", () => {
     const { workspace, ws } = await worktreeWithLockfile(stub.bin);
     const result = await workspace.installDependencies(ws.cwd);
     expect(result.outcome).toBe("offline");
-    expect(stub.calls()).toEqual([[realpathSync(ws.cwd), "install --frozen-lockfile --offline"]]);
+    // First which shell the project's scripts run in, which the install then wraps (`scriptShell`).
+    const gitDir = await git(ws.cwd, ["rev-parse", "--absolute-git-dir"]);
+    const shell = `--config.script-shell=${join(gitDir, "infinitary-script-shell")}`;
+    expect(stub.calls()).toEqual([
+      [realpathSync(ws.cwd), "config get script-shell --config.frozen-lockfile=true"],
+      [realpathSync(ws.cwd), `${INSTALL} ${shell} --offline`],
+    ]);
+  });
+
+  // #2875's fix, point 3: pnpm 10.28.0 and 11.1.2 print these lines before the answer in each new
+  // copy of a project with configDependencies, and every script then ran with them as its shell.
+  it("runs a project's scripts in the shell pnpm names, though pnpm prints messages before it", async () => {
+    const dir = scratchDir("infinitary-pnpm-");
+    const shell = join(dir, "own-sh");
+    writeFileSync(shell, '#!/bin/sh\ntouch by-own-shell\nexec /bin/sh "$@"\n', { mode: 0o755 });
+    const pnpm = join(dir, "pnpm-stub.sh");
+    writeFileSync(
+      pnpm,
+      `#!/bin/sh
+if [ "$1" = config ]; then
+  echo "Installing config dependencies..."
+  echo "Installed config dependencies: is-number@7.0.0"
+  echo "${shell}"
+  exit 0
+fi
+for word in "$@"; do case "$word" in --config.script-shell=*) exec "\${word#*=}" -c "touch prepared" ;; esac; done
+exit 1
+`,
+      { mode: 0o755 },
+    );
+    const { workspace, ws } = await worktreeWithLockfile(pnpm);
+    expect((await workspace.installDependencies(ws.cwd)).outcome).toBe("offline");
+    expect(existsSync(join(ws.cwd, "by-own-shell"))).toBe(true);
+    expect(existsSync(join(ws.cwd, "prepared"))).toBe(true);
   });
 
   function directoryWithLockfile(pnpm: string) {
@@ -114,10 +156,31 @@ describe("dependency install at commission (interaction P0, WI-7)", () => {
     const { workspace, cwd } = directoryWithLockfile(stub.bin);
     const result = await workspace.installDependencies(cwd);
     expect(result.outcome).toBe("online");
-    expect(stub.calls().map(([, args]) => args)).toEqual([
-      "install --frozen-lockfile --offline",
-      "install --frozen-lockfile",
-    ]);
+    expect(stub.calls().map(([, args]) => args)).toEqual([`${INSTALL} --offline`, INSTALL]);
+  });
+
+  // #2875's fix, point 4: with its record there, pnpm 12.5.1 ends an install at once, a failed
+  // prepare's retry included, unless the first setting makes it whole; in a project that turned on
+  // pnpm's shared package folder that takes the second one too.
+  it("reports a failed script though pnpm 12 recorded the offline attempt as installed", async () => {
+    const pnpm = join(scratchDir("infinitary-pnpm-"), "pnpm-stub.sh");
+    writeFileSync(
+      pnpm,
+      `#!/bin/sh
+settings="$PNPM_CONFIG_MODULES_CACHE_MAX_AGE $PNPM_CONFIG_ENABLE_GLOBAL_VIRTUAL_STORE"
+[ -e node_modules/.modules.yaml ] && [ "$settings" != "0 false" ] && exit 0
+mkdir -p node_modules
+touch node_modules/.modules.yaml
+echo "cannot set up hooks" >&2
+exit 3
+`,
+      { mode: 0o755 },
+    );
+    const { workspace, cwd } = directoryWithLockfile(pnpm);
+    expect(await workspace.installDependencies(cwd)).toMatchObject({
+      outcome: "failed",
+      error: "cannot set up hooks",
+    });
   });
 
   it("reports a failed install with the reason instead of throwing", async () => {
@@ -148,7 +211,7 @@ describe("dependency install at commission (interaction P0, WI-7)", () => {
       const cwd = scratchDir("infinitary-install-path-");
       writeFileSync(join(cwd, "pnpm-lock.yaml"), "lockfileVersion: '9.0'\n");
       expect(await workspace.installDependencies(cwd)).toMatchObject({ outcome: "offline" });
-      expect(stub.calls()).toEqual([[realpathSync(cwd), "install --frozen-lockfile --offline"]]);
+      expect(stub.calls()).toEqual([[realpathSync(cwd), `${INSTALL} --offline`]]);
     } finally {
       resetLoginPathForTests();
       process.env.PATH = saved.PATH;
@@ -182,7 +245,7 @@ describe("dependency install at commission (interaction P0, WI-7)", () => {
     } finally {
       if (saved !== undefined) process.env.COREPACK_ENABLE_AUTO_PIN = saved;
     }
-    expect(stub.calls()).toEqual([[realpathSync(cwd), "pnpm install --frozen-lockfile --offline"]]);
+    expect(stub.calls()).toEqual([[realpathSync(cwd), `pnpm ${INSTALL} --offline`]]);
     expect(readFileSync(join(dir, "auto-pin"), "utf8")).toBe("0\n");
   });
 
@@ -880,6 +943,27 @@ describe("WorkspaceService", () => {
     const second = await workspace.createTaskWorktree("eeee5555");
     expect(second.branch).toBe("fm/task-eeee5555");
     expect(await git(second.cwd, ["rev-parse", "--abbrev-ref", "HEAD"])).toBe("fm/task-eeee5555");
+  });
+
+  // The plan after outside report #3591, point c: the start deleted the folder and its files.
+  it("refuses a start over a plain folder with a file, or its own copy whose .git is gone, and keeps the files", async () => {
+    const { paths, workspace } = await service();
+    const plain = join(paths.worktreesDir, "5e6f7a8b");
+    mkdirSync(plain, { recursive: true });
+    writeFileSync(join(plain, "plan.txt"), "typed by hand\n");
+    const own = await workspace.createTaskWorktree("1a2b3c4d");
+    writeFileSync(join(own.cwd, "unsaved.txt"), "the task's own work\n");
+    rmSync(join(own.cwd, ".git"));
+
+    for (const [task, dir, file, text] of [
+      ["5e6f7a8b", plain, "plan.txt", "typed by hand\n"],
+      ["1a2b3c4d", own.cwd, "unsaved.txt", "the task's own work\n"],
+    ] as const) {
+      await expect(workspace.createTaskWorktree(task)).rejects.toThrow(
+        `cannot read the work history in ${dir}.`,
+      );
+      expect(readFileSync(join(dir, file), "utf8")).toBe(text);
+    }
   });
 
   it("replaces a stale empty worktree path left by a failed add", async () => {

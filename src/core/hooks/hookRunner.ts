@@ -8,6 +8,7 @@ import { digestFile } from "../programFile";
 import { asTaskProgram } from "../taskPrograms";
 import { endWindowsTree } from "../tasks/windowsTree";
 import { keptCopyPath, runLine, withProject } from "./hookCommand";
+import { shellForLine } from "./hookLine";
 import type { HookEnd } from "./hookWire";
 import { missingWindowsProgram, programOnSearchPath, searchPathOnly } from "./windowsProgram";
 
@@ -15,7 +16,8 @@ import { missingWindowsProgram, programOnSearchPath, searchPathOnly } from "./wi
  * Runs one approved hook (docs/hooks.md, "Where it runs"): its command
  * line, naming the kept copy of each script and each native program where it
  * is installed, which runs only at its approved bytes. It goes through the
- * system shell, in the crewmate's working copy, with Claude Code's input on
+ * system shell, which reads it from its environment on a Mac or Linux
+ * (`shellForLine`), in the crewmate's working copy, with Claude Code's input on
  * standard input and `CLAUDE_PROJECT_DIR` naming the working copy. A hook
  * with `args`, Claude Code's exec form, starts its one program with exactly
  * those arguments and no shell. It runs under its task's process root, so
@@ -141,14 +143,17 @@ export async function runHook(
       };
       if (windows && typeof run === "string") child = spawn(run, { ...options, shell: true });
       else {
-        // Elsewhere the system shell is `/bin/sh -c`, as Node's `shell: true` runs it.
-        const [file, args, label] =
+        // Elsewhere the system shell is `/bin/sh`, as Node's `shell: true` has it.
+        const { file, args, label, given } =
           typeof run === "string"
-            ? ["/bin/sh", ["-c", run], run]
-            : [run.file, run.args, [run.file, ...run.args].join(" ")];
+            ? { file: "/bin/sh", ...shellForLine(run), label: run }
+            : { ...run, label: [run.file, ...run.args].join(" "), given: {} };
         // Started first for Linux's out-of-memory killer (../taskPrograms.ts).
         const command = asTaskProgram(file, args, platform, { owner: context.owner, label });
-        child = spawn(command.file, command.args, options);
+        child = spawn(command.file, command.args, {
+          ...options,
+          env: { ...options.env, ...given },
+        });
       }
     } catch (caught) {
       done({

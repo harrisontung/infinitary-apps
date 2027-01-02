@@ -8,7 +8,7 @@ import { asksSecondRead } from "./reviewAdvice";
  * A card's buttons as one string to compare two versions by: each one's id, words, line, default and effect. The
  * host's own Critique and Advise come and go with their blocks, never the author's change, so they are left out.
  */
-export function actionsKey(actions: readonly CardAction[]): string {
+function actionsKey(actions: readonly CardAction[]): string {
   return JSON.stringify(
     actions
       .filter((action) => !asksSecondRead(action))
@@ -20,6 +20,24 @@ export function actionsKey(actions: readonly CardAction[]): string {
         action.effect,
       ]),
   );
+}
+
+/** Whether the app drew every one of these buttons, as on a plan card (`planCardActions`). */
+const appDrew = (actions: readonly CardAction[]): boolean =>
+  actions.some((action) => action.critique) && actions.every((action) => action.labelSaid);
+
+/**
+ * Whether a version offers other choices than the one before it. A plan card
+ * whose buttons the app now draws in place of its author's asks what it asked,
+ * so that redraw alone is no change; a card its author revised into a plan is.
+ */
+export function choicesChanged(before: AskedVersion, after: AskedVersion): boolean {
+  const redrawn =
+    appDrew(after.actions) &&
+    !appDrew(before.actions) &&
+    before.title === after.title &&
+    authoredBody(before.body) === authoredBody(after.body);
+  return !redrawn && actionsKey(before.actions) !== actionsKey(after.actions);
 }
 
 /**
@@ -77,7 +95,7 @@ export function askedChange(
   return {
     title: before.title !== after.title,
     question: !preview && asked[0] !== asked[1],
-    choices: actionsKey(before.actions) !== actionsKey(after.actions),
+    choices: choicesChanged(before, after),
     subject:
       (preview || (!asked[0] && !asked[1])) &&
       authoredBody(before.body) !== authoredBody(after.body),

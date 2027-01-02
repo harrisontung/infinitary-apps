@@ -63,6 +63,13 @@
   },
   "taskChecksIncomplete": "načteno neúplně",
   "taskChecksMergedOutside": "sloučeno mimo aplikaci",
+  "taskChecksNamedStartOnReady": {
+    "plural": "count",
+    "one": "{names} se spustí po označení jako připravený",
+    "few": "{names} se spustí po označení jako připravený",
+    "many": "{names} se spustí po označení jako připravený",
+    "other": "{names} se spustí po označení jako připravený"
+  },
   "taskChecksNeedsDecision": "vyžaduje rozhodnutí",
   "taskChecksNeedsDecisionCount": {
     "plural": "count",
@@ -122,6 +129,14 @@
     "few": "{count} přeskočeny",
     "many": "{count} přeskočeno",
     "other": "{count} přeskočeno"
+  },
+  "taskChecksStartOnReady": "spustí se po označení jako připravený",
+  "taskChecksStartOnReadyCount": {
+    "plural": "count",
+    "one": "{count} se spustí po označení jako připravený",
+    "few": "{count} se spustí po označení jako připravený",
+    "many": "{count} se spustí po označení jako připravený",
+    "other": "{count} se spustí po označení jako připravený"
   },
   "taskChecksTimedOut": "vypršel časový limit",
   "taskChecksTimedOutCount": {
@@ -218,6 +233,7 @@
   "taskNoteStepPutOff": "Tento krok byl odložen tlačítkem „Teď ne“. {back}.",
   "taskNoteStepPutOffNothing": "Tento krok byl odložen tlačítkem „Teď ne“. Nic není nastaveno, aby jeho kartu vrátilo; znovu ji zobrazí „Zobrazit kartu“ u tohoto úkolu.",
   "taskOverrideDirectionGone": "Vaše zásada d:{direction} už neplatí, takže tento úkol znovu zadržují: {holds}.",
+  "taskOverrideDirectionPaused": "Vaše zásada d:{direction} je pozastavená nebo nepotvrzená vaším kliknutím, takže tento úkol znovu zadržují: {holds}.",
   "taskOverrideDirectionRevised": "Vaše zásada d:{direction} má novou revizi, takže tento úkol znovu zadržují: {holds}.",
   "taskOverrideDirectionTask": "Díky vaší zásadě d:{direction} už tento úkol po zbytek jeho trvání nezadržují: {holds}. Platí to, dokud zásada nedostane novou revizi nebo nebude vyřazena: „{words}“",
   "taskOverrideDirectionVersion": "Díky vaší zásadě d:{direction} už tuto verzi nezadržují: {holds}. Platí to, dokud zásada nedostane novou revizi nebo nebude vyřazena: „{words}“",

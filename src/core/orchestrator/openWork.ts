@@ -20,6 +20,7 @@ import type { AskEnding, AskState, AskThread } from "./askEnding";
 import { servedCardParts, servedChoice } from "./cardReadParts";
 import type { ThreadOwed } from "./cardThreads";
 import type { ServedChoiceNotes } from "./choiceNotes";
+import type { ConsentCards } from "./consentStanding";
 import type { CrewSupervisor } from "./crewSupervisor";
 import { answersWithAuthorWordsMarked } from "./readerData";
 import { servedReplyStart } from "./readerReplies";
@@ -55,6 +56,8 @@ export type OpenWorkHost = {
   served: {
     servedLine: (card: Pick<Card, "id" | "author" | "taskId">, message: CardMessage) => string;
     servedCardWords: (card: Pick<Card, "id" | "author" | "taskId">, words: string) => string;
+    servedCardBody: (card: Pick<Card, "id" | "author" | "taskId" | "body">) => string;
+    consents: Pick<ConsentCards, "body">;
     servedReply: (card: Pick<Card, "id" | "author" | "taskId">, reply: CardMessage) => string;
     servedAsk: (ask: AskRecord) => string | undefined;
     choiceNotes: (card: Pick<Card, "id" | "author" | "taskId">) => ServedChoiceNotes[];
@@ -599,7 +602,7 @@ function readCard(host: OpenWorkHost, cardId: string): string {
       actions: open.actions.map((action) => servedChoice(action, words)),
       ...placeOf(host, open.id, true),
       state: "open",
-      ...servedCardParts(open.body, words),
+      ...servedCardParts(host.served.consents.body(open), words),
       ...threadLines(host, open, host.thread(cardId).messages),
       ...choiceNoteLines(host, open),
     });
@@ -614,7 +617,7 @@ function readCard(host: OpenWorkHost, cardId: string): string {
     from: past.author,
     ...(past.taskId ? { task_id: past.taskId } : {}),
     title: words(past.title),
-    ...servedCardParts(past.body, words),
+    ...servedCardParts(host.served.consents.body(past), words),
     ...(past.actions.length > 0
       ? { actions: past.actions.map((action) => servedChoice(action, words)) }
       : {}),
@@ -632,10 +635,10 @@ function readCard(host: OpenWorkHost, cardId: string): string {
   });
 }
 
-/** A card's body exactly as saved, a reader's between its marks. */
+/** A card's body as saved, a consent card's with where it stands now, a reader's between its marks. */
 function readCardMarkup(host: OpenWorkHost, cardId: string): string {
   const card = host.openCards().find((open) => open.id === cardId) ?? host.pastCard(cardId);
-  return card ? host.served.servedCardWords(card, card.body) : noCard(host, cardId);
+  return card ? host.served.servedCardBody(card) : noCard(host, cardId);
 }
 
 function noCard(host: OpenWorkHost, cardId: string): string {

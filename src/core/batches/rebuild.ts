@@ -278,6 +278,9 @@ export class BatchRebuilds {
           own: {
             taskId: change.taskId,
             members: change.onBatch.members,
+            landed: recordedVersions(record).some(
+              ({ head, landed }) => landed && head === change.onBatch?.head,
+            ),
             stands: (head) => practiceStands(record, [{ taskId: change.taskId, head }], []),
           },
           ...(record.regenerated !== undefined ? { regenerates: true } : {}),

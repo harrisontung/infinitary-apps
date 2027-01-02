@@ -5,7 +5,9 @@ import {
   type CardDraft,
   type CardDraftChanged,
   ENDED_CARD_DRAFTS,
+  onlyWaiting,
 } from "@shared/cardDrafts";
+import { FILES_WAITING } from "@shared/filesWaiting";
 import { REVIEW_MODEL_MENU } from "@shared/reviewModels";
 import { contractChange, listsChange } from "./contractChanges";
 
@@ -21,6 +23,7 @@ const LATER_PARTS = [
   { part: "broughtOver", change: contractChange(BROUGHT_OVER_PICKS) },
   { part: "allow", change: contractChange(ALLOW_MENU) },
   { part: "buildSettings", change: contractChange(BUILD_MENU) },
+  { part: "waiting", change: contractChange(FILES_WAITING) },
 ] as const satisfies readonly { part: keyof CardDraft; change: unknown }[];
 
 type LaterPart = (typeof LATER_PARTS)[number]["part"];
@@ -36,12 +39,16 @@ function without<T extends { [part in LaterPart]?: unknown }>(value: T, parts: L
   return kept;
 }
 
-/** One draft as a client reads it: without each part whose change its hello does not list. */
+/**
+ * One draft as a client reads it: without each part whose change its hello
+ * does not list, or null when it holds nothing else the client reads.
+ */
 export function draftFor(
   draft: CardDraft,
   changes: readonly string[] | null | undefined,
-): CardDraft {
-  return without(draft, unread(changes));
+): CardDraft | null {
+  const parts = unread(changes);
+  return parts.includes("waiting") && onlyWaiting(draft) ? null : without(draft, parts);
 }
 
 /** A drafts read's or a draft change's answer, as `draftFor` sends each draft in it. */
@@ -53,7 +60,7 @@ export function draftsFor(
   const parts = unread(changes);
   if (parts.length === 0) return value;
   if (channel === "inf:cards:drafts" && Array.isArray(value))
-    return value.map((draft: CardDraft) => without(draft, parts));
+    return value.flatMap((draft: CardDraft) => draftFor(draft, changes) ?? []);
   if (
     channel === "inf:cards:draft" &&
     value &&

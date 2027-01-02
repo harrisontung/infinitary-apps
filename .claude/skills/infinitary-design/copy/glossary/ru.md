@@ -19,6 +19,7 @@ The plural forms are "one", "few", "many" and "other": "one" for 1, 21, 31, "few
 | a panel by <name> | панель от <имя> | |
 | A phone (the item under Devices) | «Телефон» | Quoted mid-sentence. |
 | a stronger model | более сильная модель | |
+| Abandon (a plan card's button) | Отказаться | Closes the plan and files none of it; never the word for Cancel. |
 | About (the phone's Settings row) | О программе | Under This phone; holds the app's version and the privacy policy. |
 | account | аккаунт | The everyday word, as Google and most services say it. |
 | action (an integration action) | действие | |
@@ -39,6 +40,7 @@ The plural forms are "one", "few", "many" and "other": "one" for 1, 21, 31, "few
 | any device (who the web address's switch lets in to the page) | любое устройство | Devices outside the person's own Tailscale network too; never Funnel. |
 | Appearance | Оформление | As macOS Russian names it. |
 | approval mode (`allowedApprovalModes`) | режим одобрения | One of the Crew actions modes an organization's policy allows. |
+| Approve and build / Save and defer (a plan card's buttons) | Одобрить и выполнить / Сохранить и отложить | |
 | Approves secret uses (switch) | Одобряет использование секретов | The computer's Settings → Devices should show the same words. |
 | Ask first | Сначала спрашивать | a Crew actions mode |
 | Asks first | Сначала спрашивает | |
@@ -152,6 +154,7 @@ The plural forms are "one", "few", "many" and "other": "one" for 1, 21, 31, "few
 | Graphics chip | графический процессор | The part of a computer that draws and runs local models, apart from its processors; the word a task's Use line shows its share by. |
 | Group Policy (Windows) | групповая политика | Windows' own Russian word. |
 | guest (an anonymous viewer of a shared card) | гость | "Гость 3". |
+| guidance (a direction you have not confirmed) | ориентир | Approves nothing. |
 | guidance (words held for a crewmate) | сообщение |  |
 | hand-over folder | папка передачи |  |
 | harness (the program the crew runs in, which enforces its rules) | среда выполнения | "Infinitary — собственная среда выполнения". |

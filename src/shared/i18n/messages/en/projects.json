@@ -1,6 +1,20 @@
 {
   "projectsAddressDiffers": "The app found a different address in this project's folder than the one it saved.",
   "projectsAddressKept": "Until you apply the change, the project keeps its saved address.",
+  "projectsAddressKeyCopies": "Before version {version}, Infinitary saved such an address with its key, and your models could read it. Infinitary no longer saves the key, but older copies can remain in past conversations and backups.",
+  "projectsAddressKeyFolder": "Git in the folder signs in with the same key, so update the address there too.",
+  "projectsAddressKeyFolderMany": "Git in a folder that still holds its key signs in with it, so update the address there too.",
+  "projectsAddressKeyInFolder": "The address in your {project} folder holds a password or access token.",
+  "projectsAddressKeyMany": "The addresses of these projects held a password or access token.",
+  "projectsAddressKeyReplace": "Replace the key at {place}, and those copies are harmless.",
+  "projectsAddressKeyReplaceEach": "Replace each key at its code host, and those copies are harmless.",
+  "projectsAddressKeyTitle": "Replace the key in {project}'s address",
+  "projectsAddressKeyTitleMany": {
+    "plural": "count",
+    "one": "Replace the key in {count} project's address",
+    "other": "Replace the keys in {count} projects' addresses"
+  },
+  "projectsAddressKeyWasSaved": "The address saved for {project} held a password or access token.",
   "projectsContributionBuildLocally": {
     "plural": "count",
     "one": "{count} task in {project} now builds locally, without a pull request.",

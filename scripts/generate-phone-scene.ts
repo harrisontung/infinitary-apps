@@ -1,3 +1,4 @@
+import { pickFrom, seededRandom } from "../tests/helpers/seededRandom.ts";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { ForgeCheckState } from "../src/shared/checkSnapshot.ts";
@@ -30,7 +31,8 @@ type NowRow = { task: PanelFoundTask; depth: number; home?: string | null; rest?
 type NowFilter = { query: string; projectId: string | null; tag?: string | null };
 type NowRows = {
   NOW_GROUPS: readonly string[];
-  OPEN_BY_DEFAULT: ReadonlySet<string>;
+  ALWAYS_OPEN: ReadonlySet<string>;
+  STARTS_OPEN: ReadonlySet<string>;
   rowsOf(board: NowBoard, filter: NowFilter): Map<string, NowRow[]>;
   earlierRowsOf(tasks: NowBoard["tasks"], groups: Map<string, NowRow[]>, filter: NowFilter): NowRow[];
   wordOf(task: PanelTaskRow): string;
@@ -70,8 +72,11 @@ try {
   const { FleetLook } = await runner.import<typeof import("../src/renderer/src/character/crew/largeFleet.ts")>(join(character, "crew/largeFleet.ts"));
   const web = await runner.import<typeof import("../src/renderer/src/character/crew/crewWeb.ts")>(join(character, "crew/crewWeb.ts"));
   const { CLUSTER_LAYOUT, ComputerOrbits } = await runner.import<typeof import("../src/renderer/src/character/crew/computers.ts")>(join(character, "crew/computers.ts"));
+  const { CREW_MOVE, CrewMoves, wayOf } = await runner.import<typeof import("../src/renderer/src/character/crew/crewMoves.ts")>(join(character, "crew/crewMoves.ts"));
+  const { hopAt, hopOf, moveSeed, moveWires, unitToward } = await runner.import<typeof import("../src/renderer/src/character/crew/crewMoveWires.ts")>(join(character, "crew/crewMoveWires.ts"));
   const { OUT_OF_FOCUS_LIGHT, lightFrame, restedLight } = await runner.import<typeof import("../src/renderer/src/character/crew/focusLight.ts")>(join(character, "crew/focusLight.ts"));
-  const { groupOf, groupPlanOf } = await runner.import<typeof import("../src/renderer/src/character/crew/crewGroups.ts")>(join(character, "crew/crewGroups.ts"));
+  const { CLOUD_PROVIDERS } = await runner.import<typeof import("../src/shared/cloudSandboxes.ts")>(join(REPO_ROOT, "src/shared/cloudSandboxes.ts"));
+  const { cloudGroupOf, groupOf, groupPlanOf, providerGroup } = await runner.import<typeof import("../src/renderer/src/character/crew/crewGroups.ts")>(join(character, "crew/crewGroups.ts"));
   const { ORION, BIG_DIPPER } = await runner.import<typeof import("../src/renderer/src/character/constellations.ts")>(join(character, "constellations.ts"));
   const { SATURN } = await runner.import<typeof import("../src/renderer/src/character/saturn.ts")>(join(character, "saturn.ts"));
   const { GALAXY } = await runner.import<typeof import("../src/renderer/src/character/galaxy.ts")>(join(character, "galaxy.ts"));
@@ -97,7 +102,7 @@ try {
   const { reasoningWord } = await runner.import<typeof import("../src/shared/reasoning.ts")>(join(REPO_ROOT, "src/shared/reasoning.ts"));
   const { feedRelativeAge } = await runner.import<typeof import("../src/shared/relativeAge.ts")>(join(REPO_ROOT, "src/shared/relativeAge.ts"));
   const { clipPlanLine, foldPlan, planCounts } = await runner.import<typeof import("../src/shared/taskPlan.ts")>(join(REPO_ROOT, "src/shared/taskPlan.ts"));
-  const { earlierRowsOf, failedStartCount, newFilingCount, NOW_GROUPS, OPEN_BY_DEFAULT, rowsOf, rowTrailing, rowWaitLine, tagChipsOf, wordOf } = await runner.import<NowRows>(join(REPO_ROOT, "src/panels/now/rows.ts"));
+  const { earlierRowsOf, failedStartCount, newFilingCount, NOW_GROUPS, ALWAYS_OPEN, STARTS_OPEN, rowsOf, rowTrailing, rowWaitLine, tagChipsOf, wordOf } = await runner.import<NowRows>(join(REPO_ROOT, "src/panels/now/rows.ts"));
   const { failedCountWords, newCountWords } = await runner.import<typeof import("../src/panels/now/words.ts")>(join(REPO_ROOT, "src/panels/now/words.ts"));
   const { recordBarOf } = await runner.import<typeof import("../src/shared/recordBarRule.ts")>(join(REPO_ROOT, "src/shared/recordBarRule.ts"));
   const { partsSentenceSpeaks, partsStatusOf, recordAttentionOf, recordClosedLineOf } = await runner.import<typeof import("../src/shared/recordAttention.ts")>(join(REPO_ROOT, "src/shared/recordAttention.ts"));
@@ -160,6 +165,7 @@ try {
       focus: { outOfFocusLight: OUT_OF_FOCUS_LIGHT },
       largeFleet: LARGE_FLEET,
       massiveFleet: MASSIVE_FLEET,
+      move: CREW_MOVE,
       fixedStars: { ...FIXED_STARS, corners: CORNERS, rho: RHO, jitter: JITTER, stepDeg: STEP_DEG, narrowStepDeg: NARROW_STEP_DEG, roomPx: ROOM_PX, reachDeg: REACH_DEG },
     },
     "ios/Infinitary/InfinitaryTests/PhoneSceneTraces.generated.json": REPLY_EMOTES.flatMap((emote) =>
@@ -167,6 +173,7 @@ try {
     "ios/Infinitary/InfinitaryTests/PhoneCinchTraces.generated.json": cinchTraces(),
     "ios/Infinitary/InfinitaryTests/PhoneFocusLight.generated.json": focusLightTraces(),
     "ios/Infinitary/InfinitaryTests/PhoneCrewGroups.generated.json": crewGroupReadings(),
+    "ios/Infinitary/InfinitaryTests/PhoneCrewMoves.generated.json": crewMoveReadings(),
     "ios/Infinitary/InfinitaryTests/PhoneSupernovaTraces.generated.json": supernovaTraces(),
     "ios/Infinitary/InfinitaryTests/PhoneMeteorsTraces.generated.json": meteorsTraces(),
     "ios/Infinitary/InfinitaryTests/PhoneOrbitSeats.generated.json": orbitSeats(),
@@ -348,7 +355,9 @@ try {
    * Grouping the crew animation (docs/crew-orbits.md, "Grouping the crew"): the desktop's own groups for rosters across
    * the captain's answers - one project of the person's own with crew sits with the first mate, the built-in projects
    * always do, no grouping seats every crewmate in reach with the first mate, an away computer's crew stay in its frozen
-   * group - for the phone's port to replay.
+   * group - for the phone's port to replay. `boards` are whole boards the desktop's stage grouped, in each grouping and
+   * with every set of cloud sandbox providers in use, for the phone's roster to read from its own rows. `stages` is one
+   * program's boards in order, with the groups the desktop's stage draws its ring in after each.
    */
   function crewGroupReadings() {
     const projects = [
@@ -360,9 +369,14 @@ try {
     const ofTask: Record<string, string> = {
       "web-home": "website", "web-studio": "website", "shop-home": "shop", "shop-studio": "shop",
       "scratch-studio": "scratch", "workspace-home": "workspace", "web-away": "website", "shop-away": "shop",
+      "web-cloud:e2b": "website", "shop-cloud:e2b": "shop", "shop-cloud:boat": "shop", "scratch-cloud:agent37": "scratch",
     };
     type Crew = { id: string; computer: string; away: boolean };
-    const at = (id: string): Crew => ({ id, computer: id.endsWith("-home") ? "home" : id.endsWith("-studio") ? "studio" : "away-mac", away: id.endsWith("-away") });
+    const providerOf = (id: string) => CLOUD_PROVIDERS.find((provider) => id.endsWith(`-${providerGroup(provider)}`));
+    const at = (id: string): Crew => {
+      const provider = providerOf(id);
+      return { id, computer: provider ? providerGroup(provider) : id.endsWith("-home") ? "home" : id.endsWith("-studio") ? "studio" : "away-mac", away: id.endsWith("-away") };
+    };
     const rosters: Array<{ name: string; grouping: "computer" | "project" | "none"; focus: string | null; crew: string[]; unknown?: string }> = [
       { name: "by computer", grouping: "computer", focus: null, crew: ["web-home", "shop-studio"] },
       { name: "one project of the person's own", grouping: "project", focus: null, crew: ["web-home", "web-studio", "scratch-studio", "workspace-home"] },
@@ -373,8 +387,67 @@ try {
       { name: "a project the board does not name yet", grouping: "project", focus: null, crew: ["web-home", "shop-home", "shop-studio"], unknown: "shop-studio" },
       { name: "no grouping", grouping: "none", focus: "shop", crew: ["web-home", "web-studio", "shop-studio", "scratch-studio", "workspace-home"], unknown: "web-studio" },
       { name: "no grouping with an away computer's crew", grouping: "none", focus: null, crew: ["web-home", "shop-studio", "web-away", "shop-away"] },
+      { name: "by project, crew at three cloud sandbox providers", grouping: "project", focus: null, crew: ["web-home", "web-cloud:e2b", "shop-cloud:e2b", "shop-cloud:boat", "scratch-cloud:agent37"] },
+      { name: "a project the board does not name yet, in a cloud sandbox", grouping: "project", focus: null, crew: ["web-home", "shop-home", "shop-cloud:boat"], unknown: "shop-cloud:boat" },
+      { name: "no grouping with crew in cloud sandboxes", grouping: "none", focus: null, crew: ["web-home", "web-cloud:e2b", "shop-cloud:boat", "web-away"] },
     ];
-    return { projects, rosters: rosters.map((roster) => {
+    const boards = (["computer", "project", "none"] as const).flatMap((grouping) => Array.from({ length: 2 ** CLOUD_PROVIDERS.length }, (_, set) => {
+      const providers = CLOUD_PROVIDERS.filter((_, i) => set & (1 << i));
+      const crew: Array<{ id: string; project: string; device: string | null; provider: string | null }> = [
+        { id: "web-home", project: "website", device: null, provider: null },
+        { id: "shop-studio", project: "shop", device: "studio", provider: null },
+        { id: "web-later", project: "website", device: null, provider: "a-later-provider" },
+        ...providers.flatMap((provider) => [
+          { id: `web-${provider}`, project: "website", device: null, provider },
+          { id: `shop-${provider}`, project: "shop", device: null, provider },
+          { id: `unnamed-${provider}`, project: "gone", device: null, provider },
+        ]),
+      ];
+      const model = new ComputerOrbits(0);
+      model.configure([{ id: "studio", kind: "work", name: "Studio", pairedAt: 1, inReach: true }], "Mac");
+      for (const { id, device, provider } of crew) {
+        model.setPlacement(id, device, provider);
+        model.spawn(id, "working", 0, true, "high");
+      }
+      model.settleBootRoster(0);
+      model.setGrouping({ grouping, projects, projectOf: (id) => crew.find((cm) => cm.id === id)?.project, focus: null });
+      model.update(0, true);
+      return {
+        name: `${grouping}, ${providers.join(" and ") || "no provider"}`, grouping, crew,
+        groups: Object.fromEntries(crew.map(({ id }) => [id, model.groupOf(id)])),
+        others: model.clusters().filter(({ id }) => id !== "home").map(({ id, name, reachable }) => ({ id, name, reachable })),
+      };
+    }));
+    // A program's parts by the provider each runs at, beside the first mate's own crew and another crewmate at E2B.
+    const steps: Array<{ name: string; crew: Array<{ id: string; provider: string | null }> }> = [
+      { name: "a part at E2B beside another crewmate", crew: [{ id: "part-1", provider: "e2b" }, { id: "other", provider: "e2b" }] },
+      { name: "between stages, the other crewmate still there", crew: [{ id: "other", provider: "e2b" }] },
+      { name: "between stages, E2B's group gone", crew: [] },
+      { name: "between stages, another crewmate at E2B again", crew: [{ id: "other", provider: "e2b" }] },
+      { name: "parts at E2B and boat.dev", crew: [{ id: "part-1", provider: "e2b" }, { id: "part-2", provider: "boat" }, { id: "other", provider: "boat" }] },
+      { name: "between stages, one of its two groups gone", crew: [{ id: "other", provider: "boat" }] },
+      { name: "between stages, no provider's group left", crew: [] },
+      { name: "a part at E2B again", crew: [{ id: "part-1", provider: "e2b" }] },
+    ];
+    const staged = new ComputerOrbits(0);
+    staged.configure([], "Mac");
+    staged.setPlacement("crew", null, null);
+    staged.spawn("crew", "working", 0, true, "high");
+    const stages = steps.map(({ name, crew }, i) => {
+      const now = i * 5000;
+      for (const id of staged.present()) if (id !== "crew" && !crew.some((cm) => cm.id === id)) staged.leave(id, "home", now);
+      for (const { id, provider } of crew) {
+        staged.setPlacement(id, null, provider);
+        if (!staged.present().includes(id)) staged.spawn(id, "working", now, true, "high");
+      }
+      staged.setPrograms([{ id: "program", state: "live", parts: ["part-1", "part-2"].map((id) => ({ id, state: crew.some((cm) => cm.id === id) ? "live" as const : "done" as const })) }], now);
+      const { programs } = staged.update(now, true);
+      const groups = staged.clusters();
+      const rings = programs.filter((program) => program.alpha > 0).map((program) =>
+        groups.find((group) => group.id !== "home" && Math.hypot(program.x - group.x, program.y - group.y) < group.radius + 1)?.id ?? "home");
+      return { name, crew, rings: rings.sort() };
+    });
+    return { projects, boards, stages, rosters: rosters.map((roster) => {
       const projectOf = (id: string) => (id === roster.unknown ? "gone" : ofTask[id]);
       const input = { grouping: roster.grouping, projects, projectOf, focus: roster.focus };
       const crew = roster.crew.map(at);
@@ -604,6 +677,10 @@ try {
       // INF-3915: PR #1600's first reading, one skipped check before the checks that run registered.
       ["only a skipped check", { delivery: { ...pr, ci: "pending", ciStartedAt: now - 2 * min, checks: checks(["skipped"], { complete: true }) } }],
       ["only skipped checks, declared", { delivery: { ...pr, ci: "green", checks: checks(["skipped", "skipped"], { complete: true, absenceDeclared: true }) } }],
+      // #3747: what marking the draft ready starts is still to come, whatever passed on the draft.
+      ["a draft whose checks start once it is ready", { delivery: { ...pr, ci: "green", ciStartedAt: now - 9 * min, ciFinishedAt: now - 5 * min,
+        checks: { ...checks([], { complete: true }), items: [{ name: "check-1", state: "success", onReady: true }, { name: "lint", state: "skipped", onReady: true }, { name: "test", state: "skipped", onReady: true }] } } }],
+      ["a draft with only a check to come", { delivery: { ...pr, ci: "pending", checks: { ...checks([], { complete: true }), items: [{ name: "lint", state: "skipped", onReady: true }] } } }],
       ["a branch with no reading", { delivery: { mode: "local-only", changeLabel: "fm/task-1887", ci: "no-pr" } }],
       ["green with no reading", { delivery: { ...pr, ci: "green", ciStartedAt: now - 3 * 60 * min - 5 * min, ciFinishedAt: now - 30 * 1000 } }],
       ["a run started by hand", { delivery: { mode: "local-only", ci: "no-pr", runChecks: { runId: 7, name: "verify", state: "running", startedAt: now - 70 * min, at: now - min } } }],
@@ -922,7 +999,7 @@ try {
         .map(([section, rows]) => {
           const fresh = section === "queued" || section === "backlog" ? newFilingCount(rows) : 0;
           const failed = failedStartCount(rows.map((r) => r.task));
-          return { section, folds: !OPEN_BY_DEFAULT.has(section), count: rows.length,
+          return { section, folds: !ALWAYS_OPEN.has(section) && !STARTS_OPEN.has(section), count: rows.length,
             newWords: fresh > 0 ? newCountWords(fresh) : undefined,
             failedWords: section === "backlog" && failed > 0 ? failedCountWords(failed) : undefined,
             rows: rows.map(({ task, depth, home, rest }) => ({ key: task.key, depth, rest, word: wordOf(task), trailing: rowTrailing(task),
@@ -1403,6 +1480,146 @@ try {
       return { crew, pinned, stars, joins: (frame.starJoins ?? []).map((j) => [j.fromId, j.toId]) };
     });
     return { places, stages };
+  }
+  /**
+   * A task that moves between computers (docs/crew-orbits.md): the rule's own histories, its wires on each solid, and
+   * whole boards the desktop's stage drew step by step, for both phones' twin (PhoneCrewMoves) to replay.
+   */
+  function crewMoveReadings() {
+    const random = seededRandom(25124);
+    const round = (n: number) => Math.round(n * 1e4) / 1e4;
+    type Said = { from: string; to: string; state: "waiting" | "moving" };
+    const states = ["waiting", "moving"] as const;
+    const ids = ["crew-1", "crew-2", "crew-3", "crew-4", "crew-5"];
+    const histories = Array.from({ length: 8 }, () => {
+      const moves = new CrewMoves();
+      const groups = ["home", "studio", "cloud:e2b"];
+      const at = new Map<string, string>(ids.map((id) => [id, pickFrom(random, groups)]));
+      const said = new Map<string, Said | null>();
+      let now = 1000;
+      return Array.from({ length: 45 }, (_, n) => {
+        const id = pickFrom(random, ids);
+        const held = said.get(id);
+        const here = at.get(id) as string;
+        const roll = random();
+        const gone = roll < 0.05;
+        if (gone) { moves.forget(id); said.delete(id); }
+        else {
+          if (!held || roll < 0.15) {
+            const to = pickFrom(random, groups);
+            said.set(id, to === here ? null : { from: here, to, state: pickFrom(random, states) });
+          } else if (held.state === "waiting" && roll < 0.65) said.set(id, { ...held, state: "moving" });
+          else {
+            if (random() < 0.6) at.set(id, held.to);
+            said.set(id, null);
+          }
+          moves.record(id, at.get(id) as string, said.get(id) ?? null, now, n === 0);
+        }
+        const record = { id, at: gone ? null : at.get(id), said: gone ? null : (said.get(id) ?? null), now, opened: n === 0 };
+        const elapsed = pickFrom(random, [17, 91, 403, 1607]);
+        const still = random() < 0.08;
+        now += elapsed;
+        moves.step(now, still, elapsed);
+        return {
+          record, now, elapsed, still,
+          moves: ids.flatMap((each) => {
+            const move = moves.of(each);
+            return move ? [[each, move.from, move.to, move.phase, moves.otherSeat(each) ?? null, round(moves.way(move).shared), round(moves.way(move).thin)]] : [];
+          }),
+        };
+      });
+    });
+    const side = (x: number, y: number, alpha: number, work: number) => ({ x, y, size: 26, alpha, depth: 0.5, work, strength: 0.55 + 0.45 * work });
+    const home = { x: 0, y: 0, home: true };
+    const right = { x: 420, y: 0, home: false };
+    const left = { x: -380, y: 0, home: false };
+    type Phase = "waiting" | "crossing" | "landing" | "returning";
+    const samples: Array<{ phase: Phase; now: number; still?: boolean; shared?: number; from?: typeof home; to?: typeof home }> = [
+      { phase: "crossing", now: 2300 }, { phase: "crossing", now: 3100 }, { phase: "crossing", now: 7400, shared: 1 },
+      { phase: "crossing", now: 5200, shared: 0.4, from: left, to: right }, { phase: "crossing", now: 0, still: true },
+      { phase: "landing", now: 9300 }, { phase: "returning", now: 9700, shared: 1, from: right, to: home },
+    ];
+    const wires = (["low", "medium", "high"] as const).flatMap((tier) => samples.map(({ phase, now, still = false, shared = 0, from = home, to = right }) => {
+      const src = side(from.x + 90, from.y - 40, 1, 1);
+      const dst = side(to.x - 50, to.y + 60, 0.45, phase === "landing" ? 1 : 0);
+      const move = { id: "crew-1", from: "a", to: "b", phase, askedAt: 400, crossAt: still ? 0 : 2000, endAt: 9000, ending: null };
+      const hop = hopOf(move, unitToward(src, to), now, still);
+      const drawn = moveWires(TIER_SOLIDS[tier], { move, way: { shared, thin: shared }, spin: 0.7, src, dst, from, to, now, still, ...(hop ? { hop } : {}) });
+      return {
+        tier, phase, now, still, shared, from, to, src, dst, move: { askedAt: move.askedAt, crossAt: move.crossAt, endAt: move.endAt },
+        strokes: drawn.strokes.map((s) => [s.a.x, s.a.y, s.b.x, s.b.y, s.heat, s.glow, s.alpha, s.width].map(round)),
+        dots: drawn.dots.map((d) => [d.at.x, d.at.y, d.r, d.heat, d.alpha].map(round)),
+      };
+    }));
+    const hops = [0, 200, 700, 1500, 3100, 9400].flatMap((now) => [false, true].map((still) => {
+      const move = { id: "crew-2", from: "a", to: "b", phase: "waiting" as const, askedAt: 0, crossAt: 0, endAt: 0, ending: null };
+      const hop = hopOf(move, { x: 1, y: 0 }, now, still);
+      return { now, still, out: hop ? Array.from({ length: 12 }, (_, n) => round(hopAt(hop, n, 12))) : null };
+    }));
+    const boards = Array.from({ length: 14 }, () => moveBoard(random));
+    return { seeds: ids.map((id) => [id, moveSeed(id)]), way: wayOf("b", "a"), histories, wires, hops, boards };
+  }
+  /** One board's tasks as they move, and what the desktop's stage drew of each at every step. */
+  function moveBoard(random: () => number) {
+    const HOME = "this-mac";
+    const devices = ["d0", "d1", "d2"].map((id) => ({ id, kind: "work" as const, name: `Computer ${id}`, pairedAt: 1, inReach: id !== "d2" }));
+    const places = [HOME, "d0", "d1", "d2", "cloud:e2b", "cloud:agent37", "cloud:a-later-provider"];
+    const model = new ComputerOrbits(1000, random);
+    model.configure(devices, "Mac");
+    type Row = { id: string; at: string; move: { from: string; to: string; state: "waiting" | "moving" } | null };
+    const crew: Row[] = Array.from({ length: pickFrom(random, [2, 5, 9]) }, (_, i) => ({ id: `t${i}`, at: pickFrom(random, places), move: null }));
+    const group = (end: string) => (end === HOME ? "home" : end.startsWith("cloud:") ? cloudGroupOf(end.slice(6)) : end);
+    const seat = (row: Row, opened: boolean) => {
+      const cloud = row.at.startsWith("cloud:");
+      model.setPlacement(row.id, row.at === HOME || cloud ? null : row.at, cloud ? row.at.slice(6) : null);
+      model.setMove(row.id, row.move, opened);
+    };
+    const change = (row: Row) => {
+      if (!row.move) {
+        const to = pickFrom(random, places);
+        row.move = to === row.at ? null : { from: row.at, to, state: random() < 0.6 ? "waiting" : "moving" };
+      } else if (row.move.state === "waiting" && random() < 0.7) row.move = { ...row.move, state: "moving" };
+      else {
+        if (random() < 0.6) row.at = row.move.to;
+        row.move = null;
+      }
+    };
+    let now = 1000;
+    const steps = Array.from({ length: 36 }, (_, n) => {
+      if (n === 0) {
+        for (const row of crew) { if (random() < 0.5) change(row); seat(row, true); model.spawn(row.id, "working", now, true, "high"); }
+        model.settleBootRoster(now);
+      } else if (n % 12 === 11 && crew.length > 1) {
+        const [gone] = crew.splice(Math.floor(random() * crew.length), 1);
+        model.leave((gone as Row).id, "home", now);
+      } else {
+        const row = pickFrom(random, crew);
+        change(row);
+        seat(row, false);
+      }
+      const rows = crew.map(({ id, at, move }) => ({ id, at, move }));
+      const wait = pickFrom(random, [17, 91, 403, 1607]);
+      const frames = [0, wait].map((ms) => {
+        now += ms;
+        const frame = model.update(now);
+        const crossing = new Map((frame.moves ?? []).map((move) => [move.id, move.draw.move]));
+        const drawn = Object.fromEntries(crew.map(({ id }) => {
+          const seen = frame.crew.filter((c) => c.id === id && c.phase !== "leaving");
+          if (seen.length !== 1) throw new Error(`The desktop draws ${id} ${seen.length} times`);
+          const move = crossing.get(id);
+          return [id, move ? ["halves", model.groupOf(id), move.from, move.to] : [seen[0]?.hop ? "hops" : "whole", model.groupOf(id)]];
+        }));
+        // A phone closes an emptied group at once, so its names are the desktop's only while no move is ending.
+        const ending = crew.some(({ id, move }) => {
+          const said = move?.state === "moving" && group(move.from) && group(move.to) ? move : null;
+          const shown = crossing.get(id);
+          return said ? shown?.from !== group(said.from) || shown?.to !== group(said.to) : shown !== undefined;
+        });
+        return { now, drawn, names: ending ? null : model.labeled().filter(({ id }) => id !== "home").map(({ name }) => name) };
+      });
+      return { rows, frames };
+    });
+    return { devices: devices.map(({ id, name, inReach }) => ({ id, name, inReach })), steps };
   }
   /**
    * INF-10492's pick C, the large fleet's galaxy: the desktop's arm table, star dust, glyph sizes and switch,

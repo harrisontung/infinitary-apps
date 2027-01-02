@@ -1,0 +1,17 @@
+{
+  "entries": [
+    {
+      "id": "missing-version-read-where-it-lives",
+      "kind": "fix",
+      "area": "crewmates",
+      "title": "Reports and review starts no longer wait minutes for work on another computer",
+      "body": "When a task runs on another computer and your project folder was cloned with Git's blob filter, which leaves out file contents until they are needed, your first mate's computer now sees at once that it lacks the task's newest version and reads it from the computer that has it. Before, Git searched the whole project first, which could take more than 20 minutes and about 1 GB of memory each time, and the search went on after the request was given up.",
+      "noPicture": "No screen changes: the same reports, reviews and merges come sooner.",
+      "noDocsSite": "The guide describes running tasks on another computer, not how a version is looked up; what a person does stays the same.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

@@ -13,6 +13,7 @@ Vietnamese does not inflect nouns for plural, so every plural message gives only
 | a panel by <name> | bảng của <tên> | |
 | A phone (the item under Devices) | Một điện thoại | |
 | a stronger model | mô hình mạnh hơn | "Đã chuyển sang mô hình mạnh hơn". |
+| Abandon (a plan card's button) | Từ bỏ | Closes the plan and files none of it; never the word for Cancel. |
 | About (the phone's Settings row) | Giới thiệu | Under This phone; holds the app's version and the privacy policy. |
 | account | tài khoản | |
 | action (an integration's) | thao tác | "Các thao tác của {name}"; kept apart from "tác vụ" (task). |
@@ -142,6 +143,7 @@ Vietnamese does not inflect nouns for plural, so every plural message gives only
 | Graphics chip | chip đồ họa | The part of a computer that draws and runs local models, apart from its processors; the word a task's Use line shows its share by. |
 | Group Policy (Windows) | Chính sách Nhóm | |
 | guest (an anonymous viewer of a shared card) | khách | "Khách 3". |
+| guidance (a direction you have not confirmed) | hướng dẫn | Approves nothing. |
 | guidance (words held for a crewmate) | hướng dẫn |  |
 | hand-over folder | thư mục chuyển giao |  |
 | harness (the program the crew runs in, which enforces its rules) | môi trường chạy | "Infinitary là môi trường chạy của riêng nó". |

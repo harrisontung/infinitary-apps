@@ -348,9 +348,10 @@ const MARKS = [
  * captain message nobody has answered.
  */
 describe("a first mate's write with a body on a card it did not write", () => {
-  it("carries out related and answering, refuses what it cannot carry out and writes nothing, or says the mark did nothing", async () => {
-    let cases = 0;
-    for (const kind of OTHERS)
+  it.each(OTHERS)(
+    "carries out related and answering, refuses without writing, or reports no change on $name",
+    async (kind) => {
+      let cases = 0;
       for (const write of WRITES) {
         // A host for each write keeps the thread every case reads short.
         const f = await fixture();
@@ -423,8 +424,9 @@ describe("a first mate's write with a body on a card it did not write", () => {
               cases += 1;
             }
       }
-    expect(cases).toBe(5 * 300);
-  });
+      expect(cases).toBe(300);
+    },
+  );
 });
 
 /**

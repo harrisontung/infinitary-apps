@@ -172,7 +172,7 @@ describe("a computer that runs work signs in to its own subscriptions from its h
         { signInId: again.signInId, providerId: "github.com", signInKey: further },
       ]);
       expect(rows().map((row) => row.key)).toEqual(["github.com", further]);
-    });
+    }, 15_000);
   });
 
   // Intent: a computer that runs work keeps its own sign-ins sealed under

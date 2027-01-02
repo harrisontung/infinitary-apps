@@ -249,7 +249,8 @@ async function cancelOwnRun(
     // INF-10486 part run-peak-line: the wrapper's last line names the run's peak memory
     // beside its 1024 MiB declaration, after the ended line. This check feeds the line
     // readings with no process table, so the figure is Windows' own count (#3556).
-    const peakLine = /^peak memory [1-9]\d* MiB committed of 1024 MiB declared \([^\n]*\)$/;
+    const peakLine =
+      /^peak memory [1-9]\d* MiB committed of 1024 MiB declared \([^\n]*\); not in this figure: programs outside that group, such as a simulator the run booted or a virtual machine or container the system started for it; a later declaration of the same work must cover them too$/;
     await pollUntil(
       () => errors,
       (text) => {

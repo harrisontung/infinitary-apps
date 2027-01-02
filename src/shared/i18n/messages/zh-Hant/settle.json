@@ -22,6 +22,7 @@
   "settleApprovalDraftNoOne": "不會自動請任何人審查；請在回覆中指定審查人",
   "settleApprovalDraftNoOneWaits": "你的點擊會將它送交審查，但不會請任何人，有人核准後就合併；請在回覆中指定審查人",
   "settleApprovalDraftSignInMaySkip": "你的點擊會將它標記為就緒並立即合併；你的登入帳號可以不經審查直接合併",
+  "settleApprovalDraftSignInMaySkipChecks": "你的點擊會將它標記為就緒，檢查通過後合併；你的登入帳號可以不經審查直接合併",
   "settleApprovalDraftSwitchOff": "你的點擊會將它標記為就緒，然後合併，除非專案的代管平台仍要求核准",
   "settleApprovalDraftUnknown": "你的點擊會將它送交審查，核准後合併",
   "settleApprovalLabel": "核准",

@@ -17,7 +17,7 @@ import type {
   Failure,
   Platform,
 } from "../lib/protocol.ts";
-import { EnvironmentError } from "../lib/protocol.ts";
+import { EnvironmentError, PROTOCOL_VERSION } from "../lib/protocol.ts";
 
 export function expect(holds: unknown, otherwise: string): asserts holds {
   if (!holds) throw new Error(otherwise);
@@ -135,7 +135,7 @@ export class Bench {
     for (const owner of [this.owner, ...this.#others]) {
       const connection = this.connect();
       try {
-        await connection.request("initialize", { protocolVersion: "0.1" });
+        await connection.request("initialize", { protocolVersion: PROTOCOL_VERSION });
         const { environments } = await connection.request("environment/list", { owner });
         await Promise.all(
           environments.map(({ id }) => connection.request("environment/destroy", { id, owner })),
@@ -158,10 +158,13 @@ export async function failureOfCall(call: Promise<unknown>, what: string): Promi
   throw new Error(`${what} was not refused`);
 }
 
+/** A look can take many seconds on a busy computer, and tells what was so as it began: only one begun after the limit fails. */
 export async function until(holds: () => Promise<boolean>, seconds: number, what: string) {
   const deadline = performance.now() + seconds * 1000;
-  while (!(await holds())) {
-    expect(performance.now() < deadline, `${what} did not happen within ${seconds} s`);
+  for (;;) {
+    const began = performance.now();
+    if (await holds()) return;
+    expect(began < deadline, `${what} did not happen within ${seconds} s`);
     await new Promise((resolve) => setTimeout(resolve, 200));
   }
 }

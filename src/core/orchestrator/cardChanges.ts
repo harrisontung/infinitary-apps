@@ -2,7 +2,7 @@ import { isPlayableBody } from "@shared/cardBodyShape";
 import { cardParts, unmatchedParts } from "@shared/cardParts";
 import { cardMediaUrl, cardPictureUrl } from "@shared/cardPictures";
 import { CARD_CHANGE_MARKS_MAX, type Card, type CardChanges } from "@shared/cards";
-import { actionsKey } from "@shared/quietRevision";
+import { choicesChanged } from "@shared/quietRevision";
 import { appTool } from "../axi/appToolWords";
 
 export { cardParts } from "@shared/cardParts";
@@ -75,7 +75,7 @@ export function cardChanges(
     added.length === 0 &&
     removed === 0 &&
     seen.title === shown.title &&
-    actionsKey(seen.actions) === actionsKey(shown.actions)
+    !choicesChanged(seen, shown)
   ) {
     return undefined;
   }

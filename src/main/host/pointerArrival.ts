@@ -1,3 +1,4 @@
+import { namedScript } from "./namedScripts";
 import type { PageFrames, SessionSend } from "./taskBrowserFrames";
 
 /**
@@ -14,24 +15,8 @@ export const POINTER_BUTTONS: Record<string, number> = { left: 1, right: 2, midd
 
 type Point = { x: number; y: number };
 
-/** How far from its place a move may be heard: a page hears whole points, and a scaled frame's are rounded once more. */
-const SAME_PLACE_PX = 2;
-
 /** How long one move may take to be heard before the next is sent: about three frames. */
 const HEARD_MS = 50;
-
-/** How long a document listens for a move that went elsewhere. */
-const LISTENS_MS = 1_000;
-
-/** A promise a document keeps once a move reaches a point of its view. */
-function heardAt({ x, y }: Point): string {
-  // i18n-exempt: a script the page runs
-  return `new Promise((heard) => {
-    addEventListener("mousemove", ({ clientX, clientY }) => {
-      if (Math.max(Math.abs(clientX - ${x}), Math.abs(clientY - ${y})) <= ${SAME_PLACE_PX}) heard();
-    }, { capture: true, signal: AbortSignal.timeout(${LISTENS_MS}) });
-  })`;
-}
 
 /**
  * Moves the pointer to a point until the document the page shows there hears
@@ -61,7 +46,7 @@ export async function pointerArrives(
         const session = at.chain.at(-1)?.sessionId;
         const { result } = await send<{ result: { objectId?: string } }>(
           "Runtime.evaluate",
-          { expression: heardAt(at) },
+          { expression: namedScript("heardAt", at.x, at.y) },
           session,
         );
         // The input went out meanwhile, and no move may follow it.

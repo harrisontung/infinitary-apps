@@ -116,8 +116,9 @@ Quand **Vos panneaux** est désactivé, la liste apparaît sous l’interrupteur
 - **Étiquettes de l’équipage** choisit ce qu’affiche l’étiquette de chaque équipier dans l’animation de l’équipage : **Modèle**, **Clé de tâche**, **Titre court** (par défaut), quelques mots qui nomment sa tâche, ou **Désactivé**.
   Les étiquettes s’affichent tant qu’une orbite compte 12 équipiers ou moins, et pointer un équipier ouvre toujours son résumé.
 - **Grouper l’animation de l’équipage** place l’équipage dans l’animation **Par ordinateur**, le réglage par défaut, **Par projet**, les équipiers de chaque projet ensemble quel que soit l’ordinateur qui les exécute, ou **Sans groupes**, tous les équipiers autour de votre second.
+  **Par ordinateur** donne aussi à l’équipage dans les [sandbox cloud](/fr/projects/#cloud-sandboxes) un groupe par fournisseur, comme **E2B**.
   Il ne vaut que pour cet ordinateur, et vos autres ordinateurs et téléphones gardent leur propre choix.
-  Il apparaît dès que vous avez au moins deux projets ou un deuxième ordinateur qui exécute du travail, et la recherche de commandes et votre second peuvent aussi le changer.
+  Il apparaît dès que vous avez au moins deux projets, un deuxième ordinateur qui exécute du travail ou des équipiers dans une sandbox cloud, et la recherche de commandes et votre second peuvent aussi le changer.
 - **Voile de la fenêtre**, sur un Mac, règle la part de la couleur du thème qui recouvre l’arrière-plan flouté.
   40 % est la valeur par défaut, qui garde le texte lisible sur un bureau clair.
 - **Thème** est **Sombre**, **Clair** ou l’un de treize thèmes sous le nom que leur a donné leur auteur, comme **Dracula**, **Catppuccin Mocha** ou **Rosé Pine Dawn**.

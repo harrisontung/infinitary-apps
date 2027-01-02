@@ -1,7 +1,9 @@
 import { ANTIGRAVITY_PROVIDER_ID } from "@shared/antigravity";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, test, vi } from "vitest";
+import { deferred } from "../../../tests/helpers/deferred";
 import type { PushedWindow } from "../quota/pushedQuota";
 import {
+  type AntigravityAccount,
   AntigravityAllowance,
   type AntigravityAllowanceDeps,
   antigravityAccounts,
@@ -31,7 +33,7 @@ function allowance(
   const recorded: [string, PushedWindow][] = [];
   let release: (read: UsageRead) => void = () => {};
   const read = vi.fn(
-    () =>
+    (_account?: AntigravityAccount) =>
       new Promise<UsageRead>((resolve) => {
         release = resolve;
       }),
@@ -89,6 +91,137 @@ describe("the Antigravity allowance", () => {
 
     expect(await pressed).toBe(false);
     expect(world.recorded).toEqual([]);
+  });
+
+  // Intent: issue 855 - with no turn and no press, the active account is read
+  // on the quota schedule, at most once in five minutes, and a running turn's
+  // own timer is left to read.
+  test("reads the active account on the quota schedule, at most once in five minutes", async () => {
+    let now = 1_800_000_000_000;
+    const world = allowance(
+      [
+        { id: "acct_agy", providerId: ANTIGRAVITY_PROVIDER_ID, enabled: true },
+        { id: "acct_other", providerId: ANTIGRAVITY_PROVIDER_ID, enabled: true },
+      ],
+      { now: () => now, activeAccountId: () => "acct_agy" },
+    );
+
+    world.subject.onSchedule();
+    expect(world.read).toHaveBeenCalledTimes(1);
+    expect(world.read.mock.calls[0]?.[0]?.id).toBe("acct_agy");
+    world.answer({ status: "ok", windows: [WEEKLY] });
+    await vi.waitFor(() => expect(world.recorded).toHaveLength(1));
+
+    now += 60_000;
+    world.subject.onSchedule();
+    expect(world.read).toHaveBeenCalledTimes(1);
+
+    // A tick a few seconds early still reads: the interval and the clock drift apart.
+    now += 3 * 60_000 + 55_000;
+    world.subject.onSchedule();
+    expect(world.read).toHaveBeenCalledTimes(2);
+  });
+
+  test("counts a read that failed as a try, so a signed-in account that cannot be read is asked once in five minutes", async () => {
+    let now = 1_800_000_000_000;
+    const world = allowance(
+      [{ id: "acct_agy", providerId: ANTIGRAVITY_PROVIDER_ID, enabled: true }],
+      { now: () => now, activeAccountId: () => "acct_agy" },
+    );
+
+    vi.useFakeTimers();
+    try {
+      world.subject.onSchedule();
+      world.answer({ status: "unreadable", detail: "exit 1" });
+      // Lets the failed read finish, so the next ask meets the throttle and not the read in flight.
+      await vi.advanceTimersByTimeAsync(0);
+      now += 60_000;
+      world.subject.onSchedule();
+      expect(world.read).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  test("leaves the schedule alone while a turn runs, since the turn's own timer reads", async () => {
+    let now = 0;
+    const world = allowance(
+      [{ id: "acct_agy", providerId: ANTIGRAVITY_PROVIDER_ID, enabled: true }],
+      { now: () => now, every: () => () => {}, activeAccountId: () => "acct_agy" },
+    );
+    world.subject.onTurn(true);
+    world.answer({ status: "ok", windows: [WEEKLY] });
+    await vi.waitFor(() => expect(world.recorded).toHaveLength(1));
+
+    // Past the five minutes the schedule's own throttle waits for: only the turn holds it back.
+    now += 6 * 60_000;
+    world.subject.onSchedule();
+    expect(world.read).toHaveBeenCalledTimes(1);
+
+    world.subject.onTurn(false);
+    world.subject.onSchedule();
+    expect(world.read).toHaveBeenCalledTimes(2);
+  });
+
+  // Intent: the review of #1898 - a scheduled read that waited for the offer
+  // check is still idle and signed in when its program starts, and a turn that
+  // asked meanwhile is still answered.
+  function heldBack(extra: Partial<AntigravityAllowanceDeps> = {}) {
+    const account = {
+      id: "acct_agy",
+      providerId: ANTIGRAVITY_PROVIDER_ID,
+      enabled: true,
+    };
+    const offerCheck = deferred<void>();
+    const world = allowance([account], {
+      every: () => () => {},
+      activeAccountId: () => "acct_agy",
+      apartFromOfferChecks: async (read) => {
+        await offerCheck.promise;
+        return read();
+      },
+      ...extra,
+    });
+    return { ...world, account, checkEnds: () => offerCheck.resolve() };
+  }
+
+  test.each([
+    [
+      "is paused",
+      (world: ReturnType<typeof heldBack>) => {
+        world.account.enabled = false;
+      },
+    ],
+    ["signs out", (world: ReturnType<typeof heldBack>) => void world.signedOut.add("acct_agy")],
+    [
+      "starts a turn just after a reading",
+      (world: ReturnType<typeof heldBack>) => world.subject.onTurn(true),
+    ],
+  ])("drops a waiting scheduled read when the account %s", async (_name, change) => {
+    const world = heldBack({ now: () => 1_800_000_000_000 });
+    const pressed = world.subject.onPress();
+    world.answer({ status: "ok", windows: [WEEKLY] });
+    await pressed;
+
+    world.subject.onSchedule();
+    change(world);
+    world.checkEnds();
+    await new Promise((resolve) => setImmediate(resolve));
+
+    expect(world.read).toHaveBeenCalledTimes(1);
+  });
+
+  test("still reads for a turn that joins a waiting scheduled read", async () => {
+    const workingReads = vi.fn();
+    const world = heldBack({ onWorkingRead: workingReads });
+
+    world.subject.onSchedule();
+    world.subject.onTurn(true);
+    world.checkEnds();
+    await vi.waitFor(() => expect(world.read).toHaveBeenCalledTimes(1));
+    world.answer({ status: "ok", windows: [WEEKLY] });
+
+    await vi.waitFor(() => expect(workingReads).toHaveBeenCalledTimes(1));
   });
 
   it("reads every five minutes while a turn runs, and stops when the last turn ends", async () => {

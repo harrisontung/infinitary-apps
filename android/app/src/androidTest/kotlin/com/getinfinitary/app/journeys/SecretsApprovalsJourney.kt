@@ -41,25 +41,29 @@ class SecretsApprovalsJourney : SecretsJourney() {
         val turnOn = "To allow here, turn on Approves secret uses in Settings. You can also allow on Test Mac mini."
         val onComputer = "Do this on Test Mac mini."
 
-        // A phone not set up keeps every choice the computer's card carries. Only this time says where to set up and the
-        // computer's short allowance says to do it on the computer; neither sends anything, and Not now still refuses.
+        // A phone not set up keeps every choice the computer's card carries. Only this time says where to set up and sends
+        // nothing, the computer's short allowance is a dim row of the Allow button's menu that says to choose it on a
+        // computer (INF-18856's approved plan), and Not now still refuses.
         val unset = home("secrets-request")
         val unsetTitle = unset.getString("title")
         showDrawnCard(unsetTitle)
         val allowHere = passed("allow-once")
-        val allowOnComputer = passed("allow-short")
         reveal("approval-deny", "Not now")
-        assertEquals("Only this time", wordsOf(allowHere, "Only this time"))
-        assertEquals("Allow for 10 minutes", wordsOf(allowOnComputer, "Allow for 10 minutes"))
+        assertEquals("Allow only this time", wordsOf(allowHere, "Only this time"))
+        assertFalse("A yes in the menu has no button of its own", exists(passed("allow-short")))
         assertFalse("Only this time here needs this phone's key first", exists(By.res("approval-allow")))
         waitUntilEnabled(allowHere, "Only this time")
         picture("secrets-use-not-set-up")
         press(allowHere, "Only this time")
         seeText(turnOn)
-        press(allowOnComputer, "Allow for 10 minutes")
-        seeText(onComputer)
         picture("secrets-use-not-set-up-pressed")
-        assertEquals("Neither press decides the use", "waiting", use(unset)?.optString("state"))
+        openAllowMenu()
+        val short = requireVisible(By.res("allow-short"), "the menu's yes only a computer gives")
+        assertFalse("A yes only a computer gives must be dim", short.isEnabled)
+        requireVisible(By.res("allow-short").hasDescendant(By.text("Choose this on a computer")), "the dim row saying where to choose it")
+        picture("secrets-use-not-set-up-menu")
+        pickAllow("once", allowHere, "Allow only this time")
+        assertEquals("Neither the press nor the menu decides the use", "waiting", use(unset)?.optString("state"))
         press("approval-deny", "Not now")
         cardGone(unsetTitle)
 
@@ -147,7 +151,8 @@ class SecretsApprovalsJourney : SecretsJourney() {
         val title = first.getString("title")
         showDrawnCard(title)
         val allow = By.res("approval-allow")
-        assertEquals("Only this time", wordsOf("approval-allow", "Only this time"))
+        assertEquals("Allow only this time", wordsOf("approval-allow", "Only this time"))
+        assertEquals("Covers this run.", wordsOf("allow-reach"))
         assertEquals("Each Allow here asks for your screen lock.", wordsOf("approval-note"))
         // The body's own words (who asks and why) are left to the secrets-use picture; the rows this phone signs are
         // checked on the computer below.
@@ -198,14 +203,21 @@ class SecretsApprovalsJourney : SecretsJourney() {
         assertEquals(0, state.getJSONArray("cards").length())
 
         // Three tasks' uses share one Secrets card, and this phone's one Only this time asks for the screen lock once and
-        // signs one list of every ticked row; each runs, approved by this phone, and the computer asks nothing.
+        // signs one list of every ticked row; each runs, approved by this phone, and the computer asks nothing. The card
+        // starts on the yes for each task, and Only this time is picked in its menu (INF-18856's approved plan).
         val shared = home("secrets-request-rows")
         val sharedTitle = shared.getString("title")
         val sharedRequests = shared.getJSONArray("requests").strings()
         assertEquals(3, sharedRequests.size)
         showDrawnCard(sharedTitle)
         // Three rows push the card's foot below the fold.
-        reveal("approval-allow", "Only this time")
+        val sharedStart = passed("allow-task")
+        assertEquals("Allow for each task", wordsOf(sharedStart, "Allow for each task"))
+        waitUntilEnabled(sharedStart, "Allow for each task")
+        openAllowMenu()
+        pickAllow("once", allow, "Allow only this time", picturing = "secrets-shared-menu")
+        assertFalse("The card has one Allow button, the picked yes", exists(sharedStart))
+        assertEquals("Covers each ticked run, this once.", wordsOf("allow-reach"))
         waitUntilEnabled(allow, "Only this time")
         picture("secrets-shared-card")
         press("approval-allow", "Only this time")
@@ -312,6 +324,20 @@ class SecretsApprovalsJourney : SecretsJourney() {
     private fun remote(state: JSONObject): List<JSONObject> = state.list("history").filter { it.optString("approval") == "remote" }
 
     private fun sent(state: JSONObject): List<Boolean> = state.getJSONArray("sent").let { list -> (0 until list.length()).map { list.getBoolean(it) } }
+
+    private fun openAllowMenu() {
+        waitUntilEnabled(By.res("allow-menu"), "the Allow menu's chevron")
+        press("allow-menu", "the Allow menu's chevron")
+    }
+
+    /** Picks a yes in the open Allow menu by its kind, and waits until the button on the card names it. */
+    private fun pickAllow(kind: String, button: BySelector, named: String, picturing: String? = null) {
+        requireVisible(By.res("allow-$kind"), "the menu's row for $kind")
+        picturing?.let(::picture)
+        tap(By.res("allow-$kind"))
+        assertTrue("A pick must close the menu", waitForGone(By.res("allow-menu-rows")))
+        assertEquals(named, wordsOf(button, "the picked yes"))
+    }
 
     /** The words show twice: once as the line under the card and once as what the press said. */
     private fun sayingTwice(words: String) {

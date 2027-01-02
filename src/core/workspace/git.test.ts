@@ -1,8 +1,9 @@
-import { spawnSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import {
   chmodSync,
   existsSync,
   mkdirSync,
+  readdirSync,
   readFileSync,
   realpathSync,
   utimesSync,
@@ -14,10 +15,11 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { compileGitLauncher } from "../../../scripts/build-git-launcher";
 import { heldProgram } from "../../../tests/helpers/heldProgram";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
-import { configureBundledGit, hostEnv } from "../hostEnv";
+import { configureBundledGit, hostEnv, withTaskShell } from "../hostEnv";
 import { readOnlyShown } from "../privacy/questionWatch";
 import { type BundledGitApp, bundledGitLocation, resolveBundledGit } from "./bundledGit";
-import { git, writeGitBlob } from "./git";
+import { cleanupsSettled, git, shellForFolderRemotes, writeGitBlob } from "./git";
+import { configureReceiverSettings, receiverSettings } from "./receiverSettings";
 
 /**
  * The app's own git (git integration phase 2, `docs/forge.md` "The app's
@@ -268,6 +270,22 @@ describe("a crewmate's shell", () => {
     }
   });
 
+  it("gives the app's git the settings file a crewmate's shell names, and its own where that one is gone", () => {
+    const app = standInApp();
+    const named = join(scratchDir("infinitary-named-settings-"), "settings");
+    const told = () =>
+      spawnSync(SHIM, ["push"], {
+        env: { INFINITARY_GIT_DIR: app.dir, INFINITARY_GIT_SETTINGS: named, PATH: "/nowhere" },
+        encoding: "utf8",
+      })
+        .stdout.trim()
+        .split("|")
+        .at(-1);
+    expect(told()).toBe(join(app.dir, "etc", "gitconfig"));
+    writeFileSync(named, "");
+    expect(told()).toBe(named);
+  });
+
   it("steps aside for the next git on the search path when no app git is named", () => {
     const app = standInApp();
     const { shimDir } = bundledGitLocation(app);
@@ -356,5 +374,92 @@ describe.skipIf(!existsSync(join(vendored.dir, "bin", "git")))("the vendored git
     );
     expect(run.stderr).toBe("");
     expect(run.stdout.trim()).toBe("## No commits yet on main");
+  });
+});
+
+describe("the settings a push into a folder is received with", () => {
+  afterEach(() => configureReceiverSettings(undefined));
+
+  it("adds one setting to the system's own, whatever its path holds, and leaves nothing beside the file", async () => {
+    const dir = scratchDir("infinitary-receiver-settings-");
+    const system = join(dir, `the "system's" own\\file`);
+    writeFileSync(system, "[user]\n\tname = The System\n");
+    const to = join(dir, "made", "push-receiver.gitconfig");
+    configureReceiverSettings(to);
+    for (const own of [undefined, system, system])
+      expect(await receiverSettings(async () => own)).toBe(to);
+    const list = ["config", "--file", to, "--includes", "--list", "--name-only"];
+    expect(execFileSync("git", list, { encoding: "utf8" }).trim().split("\n")).toEqual([
+      "include.path",
+      "user.name",
+      "receive.autogc",
+    ]);
+    expect(readdirSync(join(dir, "made"))).toEqual(["push-receiver.gitconfig"]);
+  });
+
+  it("reach the app's git in a crewmate's shell, with that git's own", async () => {
+    const app = standInApp();
+    configureBundledGit(resolveBundledGit(app, {}));
+    const to = join(scratchDir("infinitary-receiver-settings-crew-"), "push-receiver.gitconfig");
+    configureReceiverSettings(to);
+    const shell = await shellForFolderRemotes(undefined, scratchDir("infinitary-repo-"));
+    const env = withTaskShell(hostEnv(), shell);
+    const run = spawnSync("/bin/sh", ["-c", "git push"], { env, encoding: "utf8" });
+    expect(run.stdout.trim().split("|").at(-1)).toBe(to);
+    expect(readFileSync(to, "utf8")).toContain(join(app.dir, "etc", "gitconfig"));
+  });
+
+  it("reach the app's git in the app's own push to a folder and a host", async () => {
+    const app = standInApp();
+    const folder = scratchDir("infinitary-receiver-settings-folder-");
+    const said = readFileSync(join(app.dir, "bin", "git"), "utf8");
+    const remotes = [folder, "host.example:both.git"]
+      .map((at) => `origin\t${at} (push)\n`)
+      .join("");
+    writeFileSync(
+      join(app.dir, "bin", "git"),
+      said.replace("\n", `\ncase "$*" in *"remote -v") printf '${remotes}'; exit;; esac\n`),
+    );
+    configureBundledGit(resolveBundledGit(app, {}));
+    const to = join(scratchDir("infinitary-receiver-settings-both-"), "push-receiver.gitconfig");
+    configureReceiverSettings(to);
+    const out = await git(scratchDir("infinitary-repo-"), ["push", "origin", "work"]);
+    await cleanupsSettled();
+    expect(out.split("|").at(-1)).toBe(to);
+  });
+
+  it.each(["with broken settings", "that is gone"])(
+    "keep the system's own when a session opens in a working copy %s",
+    async (state) => {
+      const dir = scratchDir("infinitary-receiver-settings-broken-");
+      const system = join(dir, "system");
+      writeFileSync(system, "[user]\n\tname = The System\n");
+      // The launcher a crewmate's shell finds first would name the app's own git and its settings here.
+      vi.stubEnv("INFINITARY_GIT_DIR", undefined);
+      vi.stubEnv("GIT_CONFIG_SYSTEM", system);
+      const to = join(dir, "push-receiver.gitconfig");
+      configureReceiverSettings(to);
+      const copy = join(dir, "copy");
+      if (state === "with broken settings") {
+        execFileSync("git", ["init", "--quiet", copy]);
+        writeFileSync(join(copy, ".git", "config"), "[broken");
+      }
+      try {
+        const shell = await shellForFolderRemotes(undefined, copy);
+        expect(shell?.env.GIT_CONFIG_SYSTEM).toBe(to);
+      } finally {
+        vi.unstubAllEnvs();
+      }
+      expect(readFileSync(to, "utf8")).toContain(`path = "${system}"`);
+    },
+  );
+
+  it("makes no file, and fails nothing, where the system's own settings cannot be read", async () => {
+    const dir = scratchDir("infinitary-receiver-settings-none-");
+    configureReceiverSettings(join(dir, "push-receiver.gitconfig"));
+    expect(await receiverSettings(() => Promise.reject(new Error("git never answered")))).toBe(
+      undefined,
+    );
+    expect(readdirSync(dir)).toEqual([]);
   });
 });

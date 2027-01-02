@@ -210,8 +210,18 @@ class SettingsPagesJourney : SettingsJourney() {
             device.findObject(By.res("intelligence-computers-dev_phone_builder")).tapWhenStill()
             settingsReveal(group, "Builder Mac's accounts")
             requireSoon("The first mate's computer's accounts still show") { !device.hasObject(first) }
-            val away = settingsReveal(By.res("intelligence-away-dev_phone_builder"), "Builder Mac's away note").text
-            val spoken = device.findObject(By.res("intelligence-computers-dev_phone_builder"))?.spoken
+            val note = By.res("intelligence-away-dev_phone_builder")
+            settingsReveal(note, "Builder Mac's away note")
+            // Builder Mac can go from connecting to out of reach at any moment, and UiAutomator reads one node at a time. A
+            // pick that says the same before and after the note was read makes the two one state.
+            fun pick() = device.findObject(By.res("intelligence-computers-dev_phone_builder"))?.spoken
+            var spoken: String? = null
+            var away: String? = null
+            requireSoon("Builder Mac's pick never read the same on both sides of its note") {
+                spoken = pick()
+                away = device.findObject(note)?.text
+                spoken != null && away != null && pick() == spoken
+            }
             requireThat(spoken == "Builder Mac: $away", "Builder Mac reads \"$spoken\" beside its note \"$away\"")
         }
         still("settings-intelligence-computers")
@@ -251,22 +261,38 @@ class SettingsPagesJourney : SettingsJourney() {
         fact("The arrows reach a rule's Pause and Enter presses it") {
             keyTo(By.res("automation-rule-$morning"), KeyEvent.KEYCODE_DPAD_DOWN)
             keyTo(By.res("automation-pause-$morning"), KeyEvent.KEYCODE_DPAD_RIGHT)
-            key(KeyEvent.KEYCODE_ENTER)
-            settingsReveal(By.res("automation-resume-$morning"), "Resume after Pause", 20_000)
+            whileHeld("inf:automation:state", press = { key(KeyEvent.KEYCODE_ENTER) }) {
+                settingsReveal(By.res("automation-resume-$morning"), "Resume at the tap on Pause")
+            }
             keeps("rules.morning.state", "paused")
         }
 
-        pressWhenOn(By.res("automation-resume-$weekly"))
-        settingsReveal(By.res("automation-pause-$weekly"), "Pause after Resume", 20_000)
+        // INF-20467's plan: the page shows a pressed resume while the computer still holds it, and a refused one goes back
+        // to the computer's own with its words.
+        val resume = By.res("automation-resume-$weekly")
+        val pause = By.res("automation-pause-$weekly")
+        val refusal = "This automation changed on your computer."
+        whileHeld("inf:automation:state", refusedWith = refusal, press = { pressWhenOn(resume) }) {
+            settingsReveal(pause, "Pause at the tap on Resume")
+        }
+        settingsReveal(resume, "Resume again after a refusal")
+        settingsReveal(By.text(refusal), "why the resume was taken back")
+        keeps("rules.weekly.state", "paused")
+        whileHeld("inf:automation:state", press = { pressWhenOn(resume) }) {
+            settingsReveal(pause, "Pause at the tap on Resume")
+            picture("settings-automation-at-tap")
+        }
         keeps("rules.weekly.state", "enabled")
+        settingsReveal(pause, "Pause once the computer answered")
 
         // Pause all asks first; nothing changes until the question's own Pause all.
         pressWhenOn(pauseAll)
         val confirm = requireVisible(By.res("automation-pause-all-confirm"), "Pause all's question")
         keeps("rules.weekly.state", "enabled")
         still("settings-pause-all")
-        confirm.tapWhenStill()
-        settingsReveal(By.res("automation-resume-$weekly"), "Resume after Pause all", 20_000)
+        whileHeld("inf:automation:pause-all", press = { confirm.tapWhenStill() }) {
+            settingsReveal(resume, "Resume at the tap on Pause all")
+        }
         keeps("rules.weekly.state", "paused")
         keeps("rules.morning.state", "paused")
 
@@ -381,17 +407,26 @@ class SettingsPagesJourney : SettingsJourney() {
             keeps("projects.phone-website.rigor", "reviewed")
         }
 
-        // Every control of a project waits while one of its changes waits for the computer's answer, so each tap after a
-        // change waits for its control to take input.
+        // INF-20467's plan: a project's change shows at the tap and its other controls take presses at once, so two presses
+        // both show while the computer still holds the first.
         val asks = By.res("project-asks")
         settingsReveal(asks, "Ask before merging")
         requireSoon("It asks before merging") { device.findObject(asks)?.isChecked == true }
-        pressWhenOn(asks)
-        requireSoon("Ask before merging never turned off", 20_000) { device.findObject(asks)?.isChecked == false }
+        val notes = By.res("project-merge-notes")
+        whileHeld("inf:repos:configure", press = { pressWhenOn(asks) }) {
+            requireSoon("Ask before merging never turned off at the tap") { device.findObject(asks)?.isChecked == false }
+            pressWhenOn(notes)
+            requireSoon("Merge notes never turned off at the tap") { device.findObject(notes)?.isChecked == false }
+            settingsReveal(asks, "Ask before merging")
+            requireThat(device.findObject(asks)?.isChecked == false, "The first press stays drawn beside the second")
+            picture("settings-project-at-tap")
+        }
         keeps("projects.phone-website.autonomy", "true")
+        keeps("projects.phone-website.mergeNotes", "false")
+        pressWhenOn(notes)
+        keeps("projects.phone-website.mergeNotes", "true")
 
         // Issue #1391's approved plan: one switch a project, and what on and off do behind its info mark.
-        val notes = By.res("project-merge-notes")
         settingsReveal(notes, "the merge notes switch")
         requireSoon("Merge notes start on") { device.findObject(notes)?.isChecked == true }
         pressWhenOn(By.res("project-merge-notes-info"))

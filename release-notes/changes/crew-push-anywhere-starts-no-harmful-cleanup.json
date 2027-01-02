@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "id": "crew-push-anywhere-starts-no-harmful-cleanup",
+      "kind": "fix",
+      "area": "projects",
+      "title": "A crewmate's push to any folder no longer sets off a Git cleanup that can delete your work",
+      "body": "A crewmate can push to a folder by its address, through a remote it just added, or through one that also pushes to a host. Git could then start tidying the folder by itself, and if a git gc or git repack was running there, commits not packed yet could be lost. Those pushes no longer start that, and pushes to hosts work as before.",
+      "noPicture": "Nothing on screen changes: this happens inside a project's Git folder.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

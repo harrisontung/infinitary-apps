@@ -1,5 +1,7 @@
 import type { Card, CardObservation } from "@shared/cards";
+import type { TaskSandbox } from "@shared/cloudSandboxes";
 import type { TaskCostView } from "@shared/costLimit";
+import type { CrewMoveFact } from "@shared/crewMove";
 import type {
   CrewPicture,
   CrewResultText,
@@ -159,6 +161,10 @@ export type TaskProtocolOptions = {
    * (`TaskView.place`); absent for a task this Mac runs.
    */
   place?: (record: TaskRecord) => TaskPlace | undefined;
+  /** The cloud sandbox an active task works in (`TaskView.sandbox`); absent for every other task. */
+  sandbox?: (record: TaskRecord) => TaskSandbox | undefined;
+  /** A started task's move while it waits or crosses, its ends by id (`TaskView.crewMove`). */
+  crewMove?: (record: TaskRecord) => CrewMoveFact | undefined;
   /**
    * Whether started work may move to another computer, and the move that
    * stands (`TaskView.movable`, `TaskView.computerMove`; docs/helper.md,

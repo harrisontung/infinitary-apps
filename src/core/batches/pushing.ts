@@ -117,7 +117,7 @@ const REFUSED =
  * Whether the host never said what it did with a push: the time limit or a signal cut it, git
  * could not start, the connection dropped or the host itself failed.
  */
-function unanswered(caught: unknown): boolean {
+export function unanswered(caught: unknown): boolean {
   const { code, stderr } = caught as { code?: unknown; stderr?: unknown };
   if (fetchFailureKind(caught) === "timeout") return true;
   const words = typeof stderr === "string" ? stderr : "";

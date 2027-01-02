@@ -195,7 +195,11 @@ async function merged({ given, base, said }: Case, unattended: boolean): Promise
   const context = new ChangeContext({
     tasks: Object.assign(tasks, { changeFor: () => undefined }),
     repos,
-    batches: () => ({ standing: () => undefined, enqueue: () => undefined }),
+    batches: () => ({
+      standing: () => undefined,
+      placeOf: () => undefined,
+      enqueue: () => undefined,
+    }),
     forgeFor: () => forge,
     now: () => 1,
     validateRange: async () => {},

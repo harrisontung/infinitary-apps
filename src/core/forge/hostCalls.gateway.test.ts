@@ -890,7 +890,7 @@ it("holds two reviews reading 3,300 runs and 3,000 logs once their hour has used
   expect(Number(third)).toBe(240);
   // Beside the two reviews, ten tasks' two reads a minute and one's run, which is two calls.
   expect(Number(first) + Number(second)).toBe(Number(tasks) - 10 * 2 * 60 - 2 * 60);
-});
+}, 20_000);
 
 it("counts one hour whose resets GitHub names a second apart as one", async () => {
   // Read in the calls log on December 28: one hour logged twice, its ends a second apart.

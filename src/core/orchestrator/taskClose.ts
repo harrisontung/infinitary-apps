@@ -463,6 +463,9 @@ export class TaskClosing {
    * (`readAhead`) before it changes anything else. One that must record
    * before anything yields (`recordBeforeStop`) does not: its caller awaits
    * the read ahead before its own last checks.
+   *
+   * A finished turn the disk refused is saved first; still refused, the close
+   * throws before it changes anything, so the crewmate stays with its report.
    */
   async closeTask(
     taskId: string,
@@ -484,9 +487,12 @@ export class TaskClosing {
       await stays.asHolder(taskId, () => this.closeHeld(taskId, close, options));
     } finally {
       if (took) {
-        const record = this.host.tasks.get(taskId);
-        if (record && TaskService.isClosed(record)) this.host.tasks.placement.endStay(taskId);
-        else this.host.tasks.placement.giveStayBack(taskId, taker);
+        // A stay left taken would hold every later close and message behind a close that is over.
+        this.attempt(taskId, "stay-end", () => {
+          const record = this.host.tasks.get(taskId);
+          if (record && TaskService.isClosed(record)) this.host.tasks.placement.endStay(taskId);
+          else this.host.tasks.placement.giveStayBack(taskId, taker);
+        });
       }
     }
   }
@@ -499,6 +505,7 @@ export class TaskClosing {
     const ahead = options.recordBeforeStop ? undefined : this.host.tasks.readAheadOfClose(taskId);
     // Nothing left to read costs no turn of the event loop.
     if (ahead) await ahead;
+    this.host.saveTurnEnd?.(taskId);
     const step = this.host.step ?? (<T>(_name: string, run: () => T): T => run());
     // A promise this close awaits comes back wrapped, so its step times only
     // the synchronous start and leaves a rejection to this close.
@@ -744,6 +751,12 @@ export class TaskClosing {
     }
   }
 
+  /** One step of a close that writes, tried again later when the disk refuses it (`UnsavedWrites.attempt`). */
+  private attempt(taskId: string, what: string, write: () => void): void {
+    if (this.host.attempt) this.host.attempt(taskId, what, write);
+    else write();
+  }
+
   /**
    * The record side of finish(): a crewmate turn that cancelled or failed
    * closes the record, ends its merge approvals as every close does
@@ -790,7 +803,9 @@ export class TaskClosing {
         .then(async () => {
           // The move opened its conversation again meanwhile.
           await this.host.stopRuntime(taskId);
-          this.closeRecord(taskId, status, error, actor, typed, closed);
+          this.attempt(taskId, "close", () =>
+            this.closeRecord(taskId, status, error, actor, typed, closed),
+          );
         })
         .catch((caught: unknown) => console.warn(`[close] ${taskId}: ${String(caught)}`));
       return;
@@ -803,52 +818,61 @@ export class TaskClosing {
     const sentence = status === "cancelled" ? this.takeClosingSentence(taskId, actor) : undefined;
     this.leaveLine(taskId, record, status);
     let clicked: string[] = [];
-    this.closeAndPurge([taskId], () => {
-      const open = this.host.tasks.get(taskId);
-      // An approval still standing did not make the merge, which would have
-      // spent it, so it ends revoked as on every close but a merge's own.
-      if (open && !TaskService.isClosed(open))
-        clicked = this.endApprovals(open, merged ?? status, { spent: false });
-      if (merged) {
-        if (error) this.host.tasks.turns.recordTurnFailure(taskId, error, typed);
-        this.host.tasks.close(taskId, { status: "done", reason: merged, actor });
-      } else if (status === "cancelled") {
-        this.host.tasks.close(taskId, {
-          status: "dropped",
-          reason: "cancelled",
-          actor,
-          ...(sentence ? { data: { closingSentence: sentence } } : {}),
-        });
-      } else {
-        this.host.tasks.close(taskId, {
-          status: "dropped",
-          reason: "failed",
-          actor,
-          ...(error ? { error } : {}),
-          ...(typed
-            ? {
-                data: {
-                  failureSignals: "typed",
-                  ...(typed.cutOff ? { cutOff: typed.cutOff } : {}),
-                },
-              }
-            : {}),
-        });
-      }
-    });
+    try {
+      this.closeAndPurge([taskId], () => {
+        const open = this.host.tasks.get(taskId);
+        // An approval still standing did not make the merge, which would have
+        // spent it, so it ends revoked as on every close but a merge's own.
+        if (open && !TaskService.isClosed(open))
+          clicked = this.endApprovals(open, merged ?? status, { spent: false });
+        if (merged) {
+          if (error) this.host.tasks.turns.recordTurnFailure(taskId, error, typed);
+          this.host.tasks.close(taskId, { status: "done", reason: merged, actor });
+        } else if (status === "cancelled") {
+          this.host.tasks.close(taskId, {
+            status: "dropped",
+            reason: "cancelled",
+            actor,
+            ...(sentence ? { data: { closingSentence: sentence } } : {}),
+          });
+        } else {
+          this.host.tasks.close(taskId, {
+            status: "dropped",
+            reason: "failed",
+            actor,
+            ...(error ? { error } : {}),
+            ...(typed
+              ? {
+                  data: {
+                    failureSignals: "typed",
+                    ...(typed.cutOff ? { cutOff: typed.cutOff } : {}),
+                  },
+                }
+              : {}),
+          });
+        }
+      });
+    } catch (caught) {
+      // The try that closes it carries the sentence.
+      if (sentence !== undefined) this.closingSentences.set(taskId, sentence);
+      throw caught;
+    }
     if (status === "cancelled") void this.closeOpenPullRequest(taskId);
-    if (actor === "firstmate") writeCancelledLines(this.host.cards, clicked, sentence);
-    if (merged) {
-      // The cards end as a merge's done close ends them (`closeTask`).
-      this.host.cards.retireTaskCards(taskId, merged, { keepNotes: true });
-      if (record) this.placeOutcome(record, merged, actor, undefined);
-      this.host.cards.releaseNotes(taskId);
-    } else this.host.cards.retireTaskCards(taskId, status);
-    if (record && status === "cancelled") this.placeOutcome(record, "cancelled", actor, sentence);
+    // Closed from here on: a step after it that the disk refuses never opens it again.
+    this.attempt(taskId, "cards-end", () => {
+      if (actor === "firstmate") writeCancelledLines(this.host.cards, clicked, sentence);
+      if (merged) {
+        // The cards end as a merge's done close ends them (`closeTask`).
+        this.host.cards.retireTaskCards(taskId, merged, { keepNotes: true });
+        if (record) this.placeOutcome(record, merged, actor, undefined);
+        this.host.cards.releaseNotes(taskId);
+      } else this.host.cards.retireTaskCards(taskId, status);
+      if (record && status === "cancelled") this.placeOutcome(record, "cancelled", actor, sentence);
+    });
     this.host.asksMoved?.();
     void this.retireDeliveryChildren(taskId, this.host.tasks.get(taskId)?.title);
     void this.retireWorkspace(taskId);
-    closed?.();
+    if (closed) this.attempt(taskId, "close-wake", closed);
   }
 
   /**
@@ -1068,7 +1092,10 @@ export class TaskClosing {
           stays,
         },
       );
-      if (closed.outcome !== "kept") return closed.outcome;
+      if (closed.outcome !== "kept") {
+        if (options.force) await this.host.leftovers?.discarded?.(record.id);
+        return closed.outcome;
+      }
       // `kept` is a save that failed, which a start names in one line of its own.
       if (closed.mounts) return "stuck";
       return closed.inUse ? "in-use" : "kept";

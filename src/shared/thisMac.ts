@@ -125,6 +125,13 @@ export const thisMacSchema = z.discriminatedUnion("role", [
      * quitting closes only the window, and Settings → General offers Stop.
      */
     byCommand: z.literal(true).optional(),
+    /**
+     * Beside that command, whose first mate runs from the copy the work keeps
+     * in its data folder and cannot update itself, this window's copy in
+     * Applications offers Restart from this copy (docs/run.md, "A first mate
+     * on the work's kept copy").
+     */
+    keptCopy: z.literal(true).optional(),
   }),
   z.strictObject({
     role: z.literal("view"),
@@ -245,6 +252,8 @@ export const thisMacSchema = z.discriminatedUnion("role", [
     forgetClient: z.literal(true).optional(),
     homeUsageTaskSort: z.literal(true).optional(),
     cloudRunsOn: z.literal(true).optional(),
+    /** The first mate there says how many heavy runs wait where a plan's builds may run (`build-waits`). */
+    buildWaits: z.literal(true).optional(),
     /**
      * What this Mac's cards ask of the first mate there, read from its latest
      * welcome so showing, seeing or answering a card asks nothing more
@@ -360,6 +369,12 @@ export const thisMacSchema = z.discriminatedUnion("role", [
      */
     workSetup: deviceWorkSetupSchema.optional(),
     /**
+     * The record of a first mate that moved off this computer is still in
+     * place, since `path` could not move (docs/devices.md, "The computer it
+     * leaves"): the window says so with Try again. Absent otherwise.
+     */
+    recordLeft: z.strictObject({ path: z.string().min(1).max(4_096) }).optional(),
+    /**
      * A second first mate answered with the same home number but another
      * takeover (docs/devices.md, "Two homes with one number"): this Mac
      * refused it and stays with the one it knew; its name when it said one.
@@ -386,6 +401,18 @@ export function screenSharingHost(window: ThisMac | null, mac: boolean): string 
   return mac && window?.role === "view" ? window.address : null;
 }
 
+/** Why a link did not join this computer. */
+export const joinRefusalSchema = z.enum([
+  "not-a-link",
+  "kind",
+  "used",
+  "expired",
+  "unknown",
+  "unreachable",
+  "not-that-mac",
+  "other",
+]);
+
 /**
  * How joining another Mac with a pasted link went (docs/view.md). A refusal
  * names what happened, never the link: `not-a-link` text that is not one,
@@ -399,16 +426,7 @@ export const joinOutcomeSchema = z.discriminatedUnion("ok", [
   z.strictObject({ ok: z.literal(true) }),
   z.strictObject({
     ok: z.literal(false),
-    refused: z.enum([
-      "not-a-link",
-      "kind",
-      "used",
-      "expired",
-      "unknown",
-      "unreachable",
-      "not-that-mac",
-      "other",
-    ]),
+    refused: joinRefusalSchema,
   }),
 ]);
 export type JoinOutcome = z.infer<typeof joinOutcomeSchema>;

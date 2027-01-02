@@ -33,7 +33,7 @@ async function approvedPlan() {
     { name: "trim", values: ["45k"], labels: ["To 45,000 tokens"], changed: true },
     { name: ANYTHING_ELSE_ANSWER, values: [], written: WRITTEN, changed: true },
   ];
-  h.supervisor.cardActions.act(h.plan.id, "build", "chrome", { answers });
+  h.supervisor.cardActions.act(h.plan.id, "approve", "chrome", { answers });
   await tick();
   const started = h.supervisor.startPlan(h.taskId);
   if ("refused" in started) throw new Error(started.refused);

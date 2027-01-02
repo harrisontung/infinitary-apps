@@ -1,0 +1,14 @@
+{
+  "manifest_version": 3,
+  "name": "Infinitary",
+  "version": "0.1.0",
+  "description": "Lets a task in Infinitary on this computer use tabs it opens in this Chrome, in a tab group of its own.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA4sGpWPrnHF7B/1JOLQJODHe7yMQq15zDaieYQWyune9cLRejbU3h9LKJMkF8aLbqtIC8mrQQ+rNWwakSpexobJcFukWv8bNQeCTgR46qs1g+wxPjO0I7MQfOdUJGuByA6a6Gybcx/vUZd1e5ASGvcfYYaUe/HV8n7BBOFAqsHmqXQY0KbwTgBueeHyYMJjfqWdoX2HWoB3nyybQsolHm9kmU3vy6cgfeMTAx/Bi/TqI3GyMUOu5r5oqSbQFb6JLAXxRv9td7n7wAGwGvO4lKwqTuLyloff7eHpl73CfxTiZE+JFvDdrVXA5uQ3u52AllNUR1G1vRXa/hBpyJ/TDQ3QIDAQAB",
+  "minimum_chrome_version": "125",
+  "incognito": "not_allowed",
+  "permissions": ["alarms", "debugger", "nativeMessaging", "tabGroups"],
+  "background": {
+    "service_worker": "worker.js",
+    "type": "module"
+  }
+}

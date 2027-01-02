@@ -446,12 +446,15 @@ const TOKEN_COMMAND_FROM_ENV = `eval "$${CLAUDE_TOKEN_COMMAND_ENV}"`;
 /**
  * How each client start carries the person's access settings: the token
  * command, address, its key and gateway headers in the client's
- * environment, with one flag setting that runs the command from there. On
- * Windows that setting is the command itself: `cmd.exe` expands variables once, so those a command
- * names would stay as written if it came out of another. Where the client's
- * own configuration file would replace one of these, they are all flag
- * settings too, which puts that start's flag settings in a file
- * (`handedSettings`). The choice about the check of each site has no
+ * environment, with one flag setting that runs the command from there. The
+ * client library puts flag settings on the client's command line, which
+ * other accounts on a shared Mac or Linux computer can list, and each of
+ * these can hold a secret. On Windows that setting is the command itself:
+ * `cmd.exe` expands variables once, so those a command names would stay as
+ * written if it came out of another. Where the client's own configuration
+ * file would replace one of these, they are all flag settings too, which
+ * puts that start's flag settings in a file only the person's account can
+ * open (`handedSettings`). The choice about the check of each site has no
  * variable, so it is always a flag setting. The client lays its
  * organization's tier over all of them, so where that tier sets any of
  * these, its own wins.

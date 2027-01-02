@@ -36,7 +36,7 @@ export type SessionHostOptions = {
   /** This computer's task containers; absent, a task whose commands run in one is refused here. */
   environments?: Pick<
     import("../environments/taskEnvironments").TaskEnvironments,
-    "open" | "refusal" | "insideOf"
+    "open" | "refusal" | "insideOf" | "close"
   >;
   /** Asks the home one work request; asked again after every drop until it answers. */
   ask: (channel: WorkInvokeChannel, args: unknown, signal?: AbortSignal) => Promise<unknown>;
@@ -136,6 +136,12 @@ export type SessionHostOptions = {
    * with no real git, the shell carries none.
    */
   commitName?: (cwd: string, taskId: string) => Promise<CommitName>;
+  /**
+   * The shell a conversation opens with here, with its pushes into folders starting none of
+   * git's own cleanup (`shellForFolderRemotes`). Absent, as in tests
+   * with no real git, the shell stays as it is.
+   */
+  folderRemotes?: (shell: TaskShell | undefined, cwd: string) => Promise<TaskShell | undefined>;
   /**
    * This computer's task channel and its task browsers (docs/task-browser.md,
    * "On another computer"): a conversation whose task the home says has a

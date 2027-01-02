@@ -97,7 +97,8 @@ Infinitary asks Antigravity which models your plan offers right after you sign i
 Antigravity's Orchestrator models are left out, because Antigravity's own settings choose their planner, executor and thinking levels, and Infinitary can neither choose nor show them.
 Claude models your plan offers start under **Not in use** in **Models**, so your crew spends your plan's Claude allowance only after you place one in a level yourself.
 On the **Models** board, each Antigravity model's reasoning menu lists the levels Antigravity offers that model, **Extra high** and **Max** included, and a model that offers none shows **Model's own**.
-Its allowance is read every five minutes while your crew works on it, and when you open **Intelligence** or press **Refresh**.
+Its allowance is read when Infinitary starts and every five minutes after, as for Claude and Codex, and when you open **Intelligence** or press **Refresh**.
+On a Mac, reading it on that schedule needs Antigravity CLI 1.6.1 or later; with an older one, only the scheduled reading is left out.
 Google gives each group of models limits of its own: a weekly one and, on some plans, a five-hour one.
 The row shows a meter for each limit, with the Gemini models apart from the Claude and GPT models.
 When one group runs out, only the crewmates on that group's models pause until it resets, and the other group keeps working.
@@ -201,6 +202,7 @@ Amazon Bedrock and custom API connections are not checked this way.
 To check one account right away, open its **⋯** menu and choose **Check for new models**.
 It uses no allowance, and the row then says **Checked just now** or why the check could not run.
 It checks even while your first mate or crew work on that account; only while the account's sign-in is being updated does it wait, and then it checks again on its own.
+For an Antigravity account, it also waits for an allowance reading Infinitary started on its own schedule to finish, then checks.
 For a Codex or Grok account, it also gives the date of Infinitary's list of models it can run.
 For a Codex account, it names the Codex version Infinitary asked as, any model your account offers that Infinitary can't run yet, and any that never runs with a ChatGPT account, such as GPT-5.5.
 For a Claude account, it names the Claude Code version that answered.

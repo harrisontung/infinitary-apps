@@ -37,6 +37,7 @@ A crewmate turn plays back its recorded session through the crewmate's card, rep
 A recorded bridged task-command shell call (`infinitary-task-axi`, `infinitary-card-axi`, etc.) is parsed through the bridge's own flag and parameter parser (`scripts/replay/commandCalls.ts`) and plays through those same hooks and withdrawal checks, so a recording with command calls replays identically to one with direct tool calls (`tests/replay-command-calls.test.ts`).
 Each input the host serves a crewmate plays the recorded turn that answered it ("Crewmate turns" below).
 A recorded `emit_card` call is from before cards/tasks/agents P1, so its actions carry reserved ids and no effects: the engine translates them with the same `migrateLegacyActions` that migration 29 ran over the captain's open cards (`merge-pr`/`land` become `settle merge`, `discard` a danger `settle discard`, `keep`/`later` drop), so a recorded card does under the current host what its button said.
+A crewmate's recorded decision that declared neither parts nor what it asks plays as a question (`recordedAsking`), since today's host refuses a planning task's card that says neither.
 A recorded crewmate `emit_card` plays its `parts` through the same parse and check a live plan card meets, so a declaration today's host refuses keeps nothing, as a refused card shows nothing.
 A recorded `keeps_open` action, retired at contract 4.65, loses only its flag and stays the effect-free reply it is today: it was one of the card's 2 or 3 actions when it was recorded, so dropping it would leave a decision with a lone action, which the card lint refuses.
 A recorded click on one would close its card where the old button kept the card open; no committed recording has one.
@@ -310,12 +311,13 @@ It runs as a step of the `mac` lane in `.github/workflows/verify.yml` - inside e
   the owner that takes in new work (`intake.ts`),
   the owners of its crewmates' sessions,
   turns and steering and the core they share (`crewSessions.ts` with `crewHandover.ts` and `crewStops.ts`,
-  `crewTurns.ts` with the lane delivery,
+  `crewTurns.ts` with `turnMoves.ts` and `turnTail.ts`, the refused writes of `unsavedWrites.ts`, the lane delivery,
   renewed conversations,
   served models,
-  report sorting and personal commit it composes in `crewLane.ts`,
+  report recording, report sorting and personal commit it composes in `crewLane.ts`,
   `crewRenewals.ts`,
   `crewServing.ts`,
+  `crewTurnReports.ts`,
   `reportSorting.ts` and `personalCommit.ts`,
   `crewSteer.ts` and `crewCore.ts`),
   the live policy and priority notice owner (`liveTaskNotices.ts`),

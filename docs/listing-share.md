@@ -98,11 +98,16 @@ A change that went out in other words, such as one line proposed for a clash, is
 
 Share new version waits while the shared copy holds a change theirs does not: with only that one, nothing of the person's is new, and with both, the card of Bring together offers the new version too.
 Where the person's own copy could not be read, neither press shows, since nothing says what the change would be added to.
-In a window whose first mate lacks the `bring-shared-changes` contract change (`ThisMac.bringsShared`), and in a phone app, neither press shows and Share new version stays where both changed.
+In a window whose first mate lacks the `bring-shared-changes` contract change (`ThisMac.bringsShared`), neither press shows and Share new version stays where both changed.
 In a window whose first mate lacks the `new-version-keeps-github` contract change it waits there as well,
 since a version made there could undo the shared copy's changes (`ThisMac.versionsKeepGitHub`).
 Once a copy changed, the row's add count stands beside its line.
 The same line, what changed, and Bring it in or Bring together are on the item's page.
+The phone apps' Mine shows the same lines,
+words and buttons under the same rules (`src/renderer/src/settings/copyWords.ts`),
+read through the first mate's computer;
+their item pages leave Your copy out (`docs/ios.md`,
+"Community").
 
 **What changed** opens in words, never as the lines of a file, which may be too many to read:
 

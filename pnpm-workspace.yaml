@@ -18,6 +18,10 @@ allowBuilds:
   # Node-API builds the package carries but fails without usable Node headers,
   # and pnpm patches packages in the pass that failure ends.
   better-sqlite3: false
+  # Its package carries macOS and Windows builds, and its install script would
+  # have node-gyp download Node's headers to compile the Linux one; our
+  # postinstall compiles that one itself (scripts/ready-node-pty.ts).
+  node-pty: false
   # koffi is a direct dep for the host Keychain FFI (CD-5=B) and also arrives
   # transitively via pi-tui. It must be allowed to install its prebuilds.
   koffi: true
@@ -98,6 +102,9 @@ minimumReleaseAge: 0
 #   keeps what each passing test used of its limit on that clock
 #   (docs/testing/near-limit-tests.md). Re-make them on an upgrade;
 #   tests/wait-window.test.ts fails while either is missing.
+# - @xterm/headless: drops the package.json field naming a module build the
+#   package does not ship, which Vite refuses to resolve. Drop it once a
+#   release names a file it holds.
 # - electron-vite: its CommonJS shim goes after a main chunk's last real
 #   import, found by parsing the chunk, never inside a string or comment that
 #   reads like an import (electron-vite 6.0.0-beta.4, docs/architecture.md
@@ -127,6 +134,7 @@ patchedDependencies:
   '@modelcontextprotocol/client@2.3.1': patches/@modelcontextprotocol__client@2.3.1.patch
   '@vitest/runner@4.1.12': patches/@vitest__runner@4.1.12.patch
   '@vitest/spy@4.1.12': patches/@vitest__spy@4.1.12.patch
+  '@xterm/headless@6.0.0': patches/@xterm__headless@6.0.0.patch
   electron-updater@6.8.9: patches/electron-updater@6.8.9.patch
   electron-vite@5.0.0: patches/electron-vite@5.0.0.patch
   playwright-core@1.62.1: patches/playwright-core@1.62.1.patch
@@ -146,8 +154,8 @@ patchedDependencies:
 #   @eslint/config-array and @typescript-eslint/typescript-estree ask for ^11
 #   themselves, and @electron/universal 3 drops minimatch.
 #   @earendil-works/pi-coding-agent pins 11.0.9 exactly (1.10.0).
-#   11.0.31 is the first release its maintainer lists as fixing every
-#   advisory against 11.x, up to the one against 11.0.0 to 11.0.30.
+#   11.0.33 is the first release its maintainer lists as fixing every
+#   advisory against 11.x, up to the one against 11.0.0 to 11.0.31.
 # - tar: app-builder-lib 26.15.3 asks for ^7.5.x, and the alerts are fixed only
 #   in 8 (development scope; tar 8 needs Node 22). 8.2.2 is the first release
 #   free of every advisory published against tar. node-gyp 12.4.0 pipes the
@@ -160,9 +168,12 @@ patchedDependencies:
 #   reach glob 7, whose alert is fixed only in 14.0.6. 4.3.4 keeps the
 #   functions they call and loads through require on Node 24. Drop these
 #   entries once the parents ask for 4.
+# - glob: @electron/asar 4.3.4 asks for ^14.0.2, and its alerts are fixed only
+#   in 15. 15.0.21 is the first release its maintainer lists as free of every
+#   advisory. Only createPackage calls it, which the universal Mac merge uses.
 # - rimraf: temp 0.9.4 (electron-winstaller, the Squirrel target, which no
-#   build here uses) asks for ^2, which reaches glob 7. rimraf 6 reaches
-#   glob 14 and drops the callback form, which only temp's cleanup calls.
+#   build here uses) asks for ^2, which reaches glob 7. rimraf 6.1.7 asks
+#   for glob 15 and drops the callback form, which only temp's cleanup calls.
 # - semver: app-builder-lib 26.15.3 and electron-updater 6.8.9 ask for ~7.7.3,
 #   and @earendil-works/pi-coding-agent 1.10.0 pins 7.8.5 exactly; 7.8.6 is
 #   the first 7.x release that fixes its alert.
@@ -172,17 +183,18 @@ overrides:
   app-builder-lib>@electron/asar: 4.3.4
   '@electron/universal>@electron/asar': 4.3.4
   electron-winstaller>@electron/asar: 4.3.4
-  temp>rimraf: 6.1.4
+  '@electron/asar>glob': 15.0.21
+  temp>rimraf: 6.1.7
   # Keep the X parser on the same runtime in tests and its isolated release install.
   'twitter-text@3.1.0>@babel/runtime': 7.29.15
   onnxruntime-node>adm-zip: 0.6.1
   '@huggingface/transformers>sharp': 0.35.5
-  '@earendil-works/pi-coding-agent>minimatch': 11.0.31
-  '@electron/universal>minimatch': 11.0.31
-  '@eslint/config-array>minimatch': 11.0.31
-  '@typescript-eslint/typescript-estree>minimatch': 11.0.31
-  app-builder-lib>minimatch: 11.0.31
-  eslint>minimatch: 11.0.31
+  '@earendil-works/pi-coding-agent>minimatch': 11.0.33
+  '@electron/universal>minimatch': 11.0.33
+  '@eslint/config-array>minimatch': 11.0.33
+  '@typescript-eslint/typescript-estree>minimatch': 11.0.33
+  app-builder-lib>minimatch: 11.0.33
+  eslint>minimatch: 11.0.33
   app-builder-lib>semver: 7.8.6
   electron-updater>semver: 7.8.6
   '@earendil-works/pi-coding-agent>semver': 7.8.6

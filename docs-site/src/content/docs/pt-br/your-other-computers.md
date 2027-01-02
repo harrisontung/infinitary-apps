@@ -160,8 +160,15 @@ Seus outros imediatos continuam, e um imediato mantido no computador que você e
 Na primeira abertura, quando nada foi configurado ainda, entrar substitui o imediato próprio do computador que você está usando, e a pergunta antes de entrar diz o que acontece.
 Um computador que tem seu próprio imediato, ou executa trabalho para um, só controla os imediatos que adiciona, e o trabalho deles não roda ali.
 
-Com mais de um, o canto superior esquerdo da janela mostra o nome do imediato exibido.
-Clique nele, ou use ⌘I (Ctrl+I no Linux e no Windows), para trocar: o menu lista cada imediato e se ele responde daqui, depois **Adicionar outro imediato** e **Gerenciar imediatos**.
+Para dar a outro Mac ou computador Linux um imediato próprio, escolha **Em outro computador** ao lado de **Configurar um novo imediato** no mesmo lugar e digite o endereço desse computador do jeito que você faz login nele com SSH.
+O computador que você está usando faz a configuração e continua quando você fecha os Ajustes ou exibe outro imediato; encerrar o Infinitary a interrompe.
+O menu no canto superior esquerdo mostra em que ponto ela está e quando precisa da sua resposta.
+Quando ele estiver pronto, clique em **Mostrar e entrar** para conectar uma assinatura para ele; até lá, a janela mantém o imediato que está exibindo.
+Uma conta que já executa trabalho para um imediato não pode ter um próprio: use outra conta lá.
+
+O canto superior esquerdo da janela mostra o nome do imediato exibido.
+Clique nele, ou use ⌘I (Ctrl+I no Linux e no Windows), para abrir um menu: ele lista cada imediato e se ele responde daqui, para você trocar, depois **Configurar um novo imediato**, **Conectar-se a um imediato existente**, que abre **Entrar pelo endereço**, e **Gerenciar imediatos**.
+Onde entrar substituiria o imediato do computador que você está usando, esse canto fica vazio.
 Cada imediato que você mantém e não está exibido envia seus cartões para cá como notificações, cada uma com o nome dele; clique em uma para exibir esse imediato e o cartão.
 
 A linha de cada imediato em Ajustes → **Dispositivos** oferece **Sair**, esteja ele exibido ou não.
@@ -235,7 +242,6 @@ O Infinitary envia a esse computador o histórico do projeto, e o trabalho de ca
 
 Quando o app escolhe o computador de uma tarefa, suas diretrizes permanentes podem dizer qual deles pega trabalho, como “faça o trabalho de cobrança no iMac” ou “não enquanto eu estiver usando”.
 Ele as lê quando a tarefa começa, e a tarefa espera enquanto uma diretriz mantém trabalho novo fora de um computador por enquanto.
-Ele só segue uma diretriz sobre alguém usar um computador quando um dos seus próprios modelos faz a escolha, não o **Jev** nem outro modelo de decisão.
 Um computador com Linux não consegue saber se alguém está usando ele.
 Uma tarefa que você começa com **Começar agora** começa mesmo assim.
 Ajustes → **Dispositivos** cita a diretriz na linha de cada computador, e a **Atividade** da tarefa diz qual diretriz ela seguiu.
@@ -283,6 +289,7 @@ O registro da tarefa então mostra uma execução que aguarda a vez, e ela come�
 Desativá-lo enquanto há execuções esperando pede confirmação primeiro e diz quantas começam na hora.
 As execuções já em andamento continuam de qualquer forma.
 Depois da atualização que o trouxe, um computador cuja tripulação tinha execuções esperando ou rodando o manteve ativado; os outros começam com ele desativado.
+Com ele ativado, sua tripulação também inicia um download de alguns gigabytes de modo que ele ceda a vez: enquanto você usa esse computador, ou, no computador do seu imediato, enquanto está em qualquer janela ou celular, todo o resto na conexão dele continua rápido, e quando não há ninguém o download vai em velocidade máxima. Envios e algumas ferramentas, como baixar imagens do Docker, não cedem a vez.
 
 Quando outro computador pode pegar esse trabalho agora, ele não espera por horas.
 Quando uma execução já esperou 30 minutos, o app passa a tarefa dela para um computador que aceita trabalho, ainda tem mais de 30 minutos no seu horário, não tem nenhuma execução pesada esperando e tem espaço para ela, a menos que você tenha escolhido ou mantido o computador da tarefa ou que suas diretrizes digam outra coisa.
@@ -307,6 +314,8 @@ Uma tarefa iniciada pode ir para outro computador que roda trabalho.
 Abra o registro dela, pressione **Mover para um computador** e escolha para onde ela vai.
 Ela mantém a chave, o branch, os arquivos e o registro.
 A tarefa muda assim que o tripulante dela termina o que está fazendo; até lá, você pode pressionar **Cancelar mudança**.
+Na animação da tripulação, agrupada por computador, o tripulante dela continua trabalhando no lugar dele enquanto a mudança espera, e algumas das linhas dele se estendem em direção ao outro computador.
+Quando o trabalho atravessa, o tripulante é desenhado pela metade em cada computador até chegar, e o resumo dele diz para onde ele está indo.
 
 Quando o computador em que uma tarefa roda está desligado ou fora de alcance, **Mover para um computador** ainda funciona.
 A tarefa continua então a partir do commit mais recente que o computador onde seu imediato mora trouxe dele.
@@ -345,10 +354,14 @@ O que esse computador já executava para você passa a ser do seu imediato: as a
 Se o seu imediato se mudou para lá numa versão anterior, ele faz o mesmo na primeira vez que inicia depois de uma atualização, e Atividade avisa uma vez; se não conseguir, a linha desse computador em Ajustes → **Dispositivos** diz isso, o trabalho dele continua rodando como antes e o seu imediato tenta de novo depois da próxima atualização.
 Quando falta a um computador o espaço em disco de que a mudança precisa, **Procurar espaço para liberar** abaixo dessa linha pede ao seu imediato que verifique lá; o cartão dele lista o que pode sair, e nada é apagado sem a sua escolha.
 
+Quando o computador novo para de responder enquanto as suas tarefas iniciadas se mudam, a mudança avisa e pergunta de novo por um minuto antes de desistir.
 Enquanto a mudança termina lá, o Infinitary no computador novo abre só uma janela dizendo que o seu imediato está se mudando para ele; abra de novo em alguns minutos.
 Se a mudança não puder terminar, o computador novo desfaz o que ela alterou, e o seu imediato volta a iniciar onde estava.
 Quando um programa de lá está com um arquivo aberto de que isso precisa, os dois computadores dizem o nome do arquivo: feche esse programa, e o computador novo continua sozinho.
 Tudo o que o seu imediato escreveu lá antes disso fica guardado e nunca é apagado, e o computador que ele deixou diz o nome da pasta.
+
+Depois da mudança, o computador que o seu imediato deixou separa os arquivos antigos dele, sem apagar nada.
+Quando outro programa de lá está com um deles aberto, o Infinitary diz o nome do arquivo: feche esse programa e escolha **Tentar de novo**, ou reinicie esse computador.
 
 ## Manter uma cópia em outro computador {#keep-a-copy-on-another-computer}
 

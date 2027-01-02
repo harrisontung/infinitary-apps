@@ -1,7 +1,4 @@
-import { git } from "./git";
-
-/** Reads what a repository holds itself: a partial clone asks its remote for nothing. */
-export const NO_LAZY_FETCH = { GIT_NO_LAZY_FETCH: "1" };
+import { git, NO_LAZY_FETCH } from "./git";
 
 /**
  * Fetches `refspecs` from the repository at `from` into the one at `to`,

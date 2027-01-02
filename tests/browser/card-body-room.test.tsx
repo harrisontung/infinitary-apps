@@ -2,6 +2,7 @@ import { DECLINE_ACTION_ID } from "@shared/cardLeave";
 import type { Card } from "@shared/cards";
 import { expect, test } from "vitest";
 import { page } from "vitest/browser";
+import { pressesGoAtOnce } from "../../src/renderer/src/app/storeTestKit";
 import { CARD_FILE_WORDS, cardFilesAllWords } from "../../src/renderer/src/cards/cardFileWords";
 import { FIELD_KEEPS } from "../../src/renderer/src/cards/footerLift";
 import { fakeBridge } from "./bridge";
@@ -84,6 +85,7 @@ test("the issue's card gives its words the room: folded files, one-row asked lin
   bridge.answer("inf:cards:saved-files", { files: [], batch: null });
   await page.viewport(1200, 800);
   await openWindow(bridge);
+  pressesGoAtOnce();
   await expect.element(page.getByRole("region", { name: TITLE, exact: true })).toBeVisible();
   await bodyDrawn(TITLE);
   const lineHeight = await inCardBody(TITLE, () =>

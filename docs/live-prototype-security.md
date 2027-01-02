@@ -663,6 +663,12 @@ Its gestures are declared from what it was granted (`framePanelActions`; `docs/u
 
 - The card actions every panel has (`cards.emit`, `cards.close`, `cards.open`) put up, take down and list that panel's own cards, each drawn by its own card view and changing nothing else; a card's own page also keeps its place (`card.keep`, at most 4,096 bytes on its stack entry, gone at Hide).
 - A panel granted `tasks.board` points (`point.openTask`, `point.openRecord`, `point.peekTask`, `point.showCard`, `point.aim`), only at a task or a waiting card that board lists, or a closed task its own granted `tasks.search` found: it opens a record, brings a card forward, rests the crew summary beside its own page or the row it names in a card's, or aims the captain's next message while its own card is shown.
+  Its page also says which such task it rests on (`point.restTask`),
+  checked the same way;
+  the window may then prepare that task's put-aside card,
+  unseen,
+  inert and with no script started,
+  and the page is told nothing of it.
   It reads nothing more by pointing, and letting go of an aim, which moves nothing, needs no click.
 - A panel the captain agreed may move the captain's tasks - its consent card says so in its own line, and an update that adds it asks again - runs `tasks.run`, one of the task record's six moves through `inf:task:run` and its write-time checks, named on the task's record as coming from that panel.
   Merge and discard are never moves.

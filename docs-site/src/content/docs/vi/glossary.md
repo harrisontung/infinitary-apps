@@ -41,6 +41,7 @@ Xem [Tác vụ và thủy thủ](/vi/tasks-and-crewmates/#where-a-task-stands).
 ### Lô {#batch}
 
 Với một dự án có thay đổi đi theo **Pull request theo lô**, đó là một pull request gộp chung các thay đổi bạn đã duyệt, mỗi thay đổi một commit, và được gộp khi các kiểm tra của nó đạt.
+Trên GitHub, nó cũng mang theo các pull request đang mở mà thủy thủ đoàn của bạn đã rà soát và bạn đã duyệt, giữ nguyên các commit của chúng.
 Một thay đổi đang chờ lô của nó hiển thị “lô” trong Tác vụ.
 Xem [Dự án](/vi/projects/#how-changes-reach-your-project).
 

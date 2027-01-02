@@ -192,12 +192,17 @@ function SearchPanel({
         grouping: groupingShown,
         presence: presenceWatched,
         severalProjects,
+        appWindow: !thisDesktop().inBrowser,
         dictation: !thisDesktop().inBrowser,
         sectionLabel: (id) => {
           const section = pluginHost.settingsSections.get(id);
-          // A section behind a gate (Secrets, Devices) is known only once read; none holds a listed row.
+          // A section behind a gate is known only once read: the shell reads Devices', and no other
+          // gated one (Secrets, Observe) holds a listed row.
+          const known =
+            !section?.enabled ||
+            (id === "devices" && (shell.devicesShown || shell.thisMac?.role === "view"));
           return section &&
-            !section.enabled &&
+            known &&
             showsSection(shell.thisMac, section) &&
             !sectionWaitsForUpdate(shell.thisMac, section)
             ? section.label

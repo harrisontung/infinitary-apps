@@ -178,6 +178,10 @@ export type SettleServiceHost = {
   stopRuntime(taskId: string): Promise<void> | undefined;
   /** Something reached the task's crewmate: the center's spark flies to it (INF-759). */
   announceReach?: (taskId: string) => void;
+  /** Runs one step that writes; one the disk refuses is tried again later (`UnsavedWrites.attempt`). */
+  attempt?: (taskId: string, what: string, write: () => void) => boolean;
+  /** Saves a finished turn that waits, before its crewmate is let go; throws while the disk refuses it (`UnsavedWrites`). */
+  saveTurnEnd?: (taskId: string) => void;
   killJobs?: (taskId: string) => void;
   hasRunningJobs?: (taskId: string) => boolean;
   /**
@@ -188,6 +192,8 @@ export type SettleServiceHost = {
   leftovers?: {
     begin(taskId: string, after?: Promise<unknown>): Promise<void>;
     settled(taskId: string): Promise<void>;
+    /** Ends the container a closed task's discarded copy stayed in (`LeftoverPrograms.discarded`). */
+    discarded?(taskId: string): Promise<void>;
   };
   /**
    * A task whose working copy is on a computer that runs work

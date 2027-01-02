@@ -11,7 +11,7 @@ import {
 import { z } from "zod";
 import { RUN_CARD_PREFIX } from "../orchestrator/cardIds";
 import { taskFeedLine } from "../tasks/taskFeed";
-import { choiceLineCard, isChoiceLine } from "./choiceLine";
+import { choiceLineCard, isChoiceLine, quotesCardWords, quotesUnnamedClick } from "./choiceLine";
 import type { TaskEvent } from "./taskEventStore";
 import type { TaskRecord } from "./taskRecords";
 
@@ -848,12 +848,20 @@ const READER_CARD = (card: string) => `(${ANY_HELD(`${card}.task_id`)} OR ${RUN_
 const TYPED_UNDER_READER_CARD = `(e.kind = 'ask' AND EXISTS (SELECT 1 FROM captain_asks a JOIN cards c ON c.id = a.typed_card_id
       WHERE a.id = e.ref AND ${READER_CARD("c")}))`;
 // The line of work filed from a choice quotes the button's label and the
-// card's title. It is held unless the record names a card outside
+// card's title, and a line quoting the captain's words the label where they
+// pressed a button. Either is held unless the record names a card outside
 // `READER_CARD`, so it goes wherever the by-key read marks it
 // (`servedChoiceLines`).
 // i18n-exempt: SQL, never words a person reads
-const CHOSE_ON_READER_CARD = `(${isChoiceLine("e")} AND NOT EXISTS (SELECT 1 FROM cards c
+const CHOSE_ON_READER_CARD = `((${isChoiceLine("e")} OR ${quotesCardWords("e")}) AND NOT EXISTS (SELECT 1 FROM cards c
       WHERE c.id = ${choiceLineCard("e")} AND NOT ${READER_CARD("c")}))`;
+// An override's or a check's line saved before lines kept their card quotes a
+// click on a card of the task or of one it is part of, so it is held where any
+// of those is a reader, as the by-key read marks it.
+// i18n-exempt: SQL, never words a person reads
+const UNNAMED_UNDER_READER = `(${quotesUnnamedClick("e")} AND EXISTS (
+      WITH RECURSIVE part_of(id) AS (SELECT e.task_id UNION SELECT p.parent_id FROM part_of JOIN tasks p ON p.id = part_of.id WHERE p.parent_id IS NOT NULL)
+      SELECT 1 FROM part_of WHERE ${WORDS_HELD("part_of.id")}))`;
 
 /**
  * Whether a card's value holds a reader's words: every value on a reader's
@@ -882,7 +890,8 @@ const heldOnCard = (value: string) =>
  * on whichever task it reached, since its saved text carries the excerpts of
  * that card the captain pointed at and its settings' labels (`CardReplies`);
  * and so does the line of work filed from the captain's choice on such a
- * card, which quotes its title and the button's label.
+ * card, which quotes its title and the button's label, and any line that
+ * quotes the captain's words where they are such a label.
  */
 const FOR_AGENTS: Held = {
   // i18n-exempt: SQL, never words a person reads
@@ -893,7 +902,7 @@ const FOR_AGENTS: Held = {
   [TASK_BRANCH]: `CASE WHEN ${TITLE_HELD("t.id")} THEN ${readerWords("t.key")} ELSE NULLIF(t.branch, '') END`,
   // i18n-exempt: SQL, never words a person reads
   [EVENT_TEXT]: `CASE
-    WHEN ${WORDS_HELD("e.task_id")} OR ${ANY_HELD("e.ref")} OR ${ANY_HELD(FILED_FROM)} OR ${TYPED_UNDER_READER_CARD} OR ${CHOSE_ON_READER_CARD} THEN ${readerWords("t.key")}
+    WHEN ${WORDS_HELD("e.task_id")} OR ${ANY_HELD("e.ref")} OR ${ANY_HELD(FILED_FROM)} OR ${TYPED_UNDER_READER_CARD} OR ${CHOSE_ON_READER_CARD} OR ${UNNAMED_UNDER_READER} THEN ${readerWords("t.key")}
     WHEN e.kind IN ('linked', 'unlinked') AND ${TITLE_HELD(LINKED_FROM)} THEN ${readerWords("t.key")}
     WHEN ${TITLE_HELD("e.task_id")} AND length(t.title) > 0 AND instr(e.text, t.title) > 0 THEN ${readerWords("t.key")}
     ELSE ${STORED[EVENT_TEXT]} END`,

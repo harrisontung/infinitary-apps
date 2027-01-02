@@ -3,10 +3,12 @@ name: worker-environments
 # The worker environments standard's check kit (docs/worker-environments.md,
 # "The kit on every change"): each pushed task branch and pull request that
 # touches the standard, the app's driver host or a driver runs it against the
-# container driver on Docker and on Podman, and against the cloud driver over
-# each provider's published requests answered on the machine itself, and beside
-# it a crewmate's journey through a container of each ("The container
-# journey"). It reaches no provider, holds no secret and publishes nothing.
+# container driver on Docker and on Podman, the Windows driver on WSL and on
+# Hyper-V, and the cloud driver over each provider's published requests
+# answered on the machine itself, and beside it a crewmate's journey through a
+# container of each ("The container journey") and a task's Linux on Windows
+# through the app's own code. It reaches no provider, holds no secret and
+# publishes nothing.
 # A pushed task branch runs it through ci.yml, which calls it when the
 # branch's own files are on the list below (scripts/own-files-checks.ts).
 on:
@@ -29,6 +31,7 @@ on:
       - "src/core/hostEnv.ts"
       - "src/core/jobs/jobManager.ts"
       - "src/core/pi/insideTools.ts"
+      - "src/core/pi/windowsBash.ts"
       - "src/core/secrets/insideRecipient.ts"
       - "src/core/storage/cloudSpendingStore.ts"
       - "src/core/tasks/leftoverPrograms.ts"
@@ -257,5 +260,104 @@ jobs:
         with:
           name: container-journey-${{ matrix.runtime }}
           path: test-results/containers
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # A Linux for each task on a Windows PC: the kit, then a task's own work
+  # through the app's code. The project's own Windows machines have neither WSL
+  # nor nested virtualization, and GitHub's hosted ones have both.
+  windows:
+    name: ${{ format('{0} · Worker environment kit and a task on {1} (Windows Server 2025)', inputs.trigger || 'Pull request', matrix.runtime) }}
+    strategy:
+      fail-fast: false
+      matrix:
+        runtime: [wsl, hyperv]
+    runs-on: windows-2025
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      # wsl.exe writes UTF-16 to a pipe unless told otherwise.
+      WSL_UTF8: "1"
+    steps:
+      - id: checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        continue-on-error: true
+        timeout-minutes: 5
+        with: &windows-checkout
+          persist-credentials: false
+      - name: Wait until GitHub takes the job's token
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        shell: bash
+        env:
+          TOKEN: ${{ github.token }}
+        run: *wait-for-token
+      - name: Check out again
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        timeout-minutes: 5
+        with: *windows-checkout
+      - uses: ./.github/actions/pnpm
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+          cache: pnpm
+      - if: ${{ matrix.runtime == 'wsl' }}
+        name: Update WSL
+        run: |
+          wsl --update --web-download
+          wsl --version
+      # Windows Server has no Default Switch, which gives a Windows 11 PC's
+      # machines an address and a way out, so this makes the same.
+      # Docker's network service adds an address and a NAT of its own to such
+      # switches as it likes, and either can break these, so both stop first.
+      - if: ${{ matrix.runtime == 'hyperv' }}
+        name: Make a switch with addresses and a way out
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Stop-Service docker, hns -Force
+          New-VMSwitch -Name workenv -SwitchType Internal | Out-Null
+          New-NetIPAddress -IPAddress 192.168.77.1 -PrefixLength 24 -InterfaceAlias "vEthernet (workenv)" | Out-Null
+          New-NetNat -Name workenv -InternalIPInterfaceAddressPrefix 192.168.77.0/24 | Out-Null
+          Install-WindowsFeature DHCP | Out-Null
+          Add-DhcpServerv4Scope -Name workenv -StartRange 192.168.77.10 -EndRange 192.168.77.200 -SubnetMask 255.255.255.0
+          Set-DhcpServerv4OptionValue -ScopeId 192.168.77.0 -Router 192.168.77.1 -DnsServer 1.1.1.1 -Force
+          Set-DhcpServerv4Binding -InterfaceAlias "vEthernet (workenv)" -BindingState $true
+          "WORKENV_HYPERV_SWITCH=workenv" >> $env:GITHUB_ENV
+      # The kit leaves there what every Linux starts from, which the task's test takes up.
+      - run: '"WORKENV_DRIVER_STATE=$env:RUNNER_TEMP\state" >> $env:GITHUB_ENV'
+      - name: Run the kit
+        run: node worker-environments/kit/run.ts --report "$env:RUNNER_TEMP/report.json" -- node "$pwd/worker-environments/drivers/windows/main.ts" --runtime $env:RUNTIME
+        env:
+          RUNTIME: ${{ matrix.runtime }}
+      - if: ${{ !cancelled() }}
+        uses: ./.github/actions/electron-download
+      # No native part is built: the test reaches none.
+      - if: ${{ !cancelled() }}
+        name: Install what the task's test needs
+        run: |
+          pnpm install --frozen-lockfile --ignore-scripts
+          node scripts/generate-messages.ts
+      # A test run is closed to the network.
+      - if: ${{ !cancelled() }}
+        name: Download the task's image
+        run: >-
+          node --input-type=module -e "import { Images } from './worker-environments/drivers/windows/registry.ts';
+          await new Images(process.argv[1]).get('docker.io/library/node:24-bookworm', 'amd64')"
+          "$env:WORKENV_DRIVER_STATE\$env:RUNTIME\images"
+        env:
+          RUNTIME: ${{ matrix.runtime }}
+      - if: ${{ !cancelled() }}
+        name: Work on a task in its own Linux
+        run: pnpm exec vitest run --project integration src/core/environments/windowsLinux.integration.test.ts
+        env:
+          INFINITARY_WINDOWS_RUNTIME: ${{ matrix.runtime }}
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: worker-environments-${{ matrix.runtime }}
+          path: ${{ runner.temp }}/report.json
           if-no-files-found: ignore
           retention-days: 7

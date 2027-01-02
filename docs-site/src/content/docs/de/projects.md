@@ -172,6 +172,9 @@ Installiere die Container-App selbst und lass sie auf jedem Computer laufen, der
 Antigravity führt seine Befehle auf dem Computer selbst aus und übernimmt deshalb in einem solchen Projekt keine Aufgaben.
 Auf einem Mac mit Apple Chip bietet die Liste auch eine virtuelle Maschine mit Linux oder macOS auf **Tart** an, das du selbst installierst. Die mit macOS bringt Xcode mit.
 Die erste virtuelle Maschine eines Computers lädt ihr System, oft Dutzende Gigabyte, und macOS lässt auf einem Mac höchstens zwei virtuelle Maschinen mit macOS gleichzeitig laufen.
+Auf einem Windows-PC geben **WSL** und **Hyper-V** stattdessen jeder Aufgabe ein eigenes Linux, in dem auch die Kopie der Aufgabe liegt.
+Ist eines davon in Windows noch nicht eingerichtet oder darf dein Konto Hyper-V noch nicht verwenden, startet die Aufgabe nicht und nennt den Befehl, den du in PowerShell ausführst.
+Auch Claude übernimmt dort keine Aufgaben, da seine eigenen Werkzeuge mit den Dateien des Computers arbeiten.
 Eine bereits gestartete Aufgabe bleibt, wo sie ist, wenn du das änderst.
 
 ### Cloud-Sandboxes {#cloud-sandboxes}
@@ -183,6 +186,10 @@ Um alle neuen Aufgaben eines Projekts dorthin zu schicken, wähle **Cloud-Sandbo
 Um eine einzelne Aufgabe zu schicken, sag es deinem ersten Offizier, bevor sie startet, etwa „führ die Korrektur der Doku in einer Cloud-Sandbox aus“.
 Wenn du einen Plan genehmigst, bietet das Menü neben dem Button sie ebenfalls an, unter **Computer**.
 
+Um eine Art von Arbeit dorthin zu schicken, gib deinem ersten Offizier eine Vorgabe, etwa „Arbeit an der Doku läuft in einer Cloud-Sandbox“.
+Steht **Läuft auf** bei einem Projekt auf **Automatisch**, startet eine solche Aufgabe in einer Sandbox, wenn das Modell, das deine Vorgaben liest, sie dort für machbar hält, und sonst auf einem Computer.
+Ein ausgelasteter Computer allein schickt nie eine Aufgabe dorthin.
+
 Wenn du für ein Projekt **Cloud-Sandbox** wählst, nennt Infinitary die Anbieter, an die sein Code ginge und die dein Konto dort belasten, solange eine Sandbox läuft.
 Es sendet nichts dorthin, bevor du **Erlauben** drückst, und ein Anbieter, den du später verbindest, braucht seine eigene Zustimmung.
 Wenn eine einzelne Aufgabe als erste dorthin geht, fragt stattdessen eine Karte.
@@ -190,11 +197,16 @@ Sie nennt das Monatslimit und für wie viele Aufgaben es ungefähr reicht.
 **Erlauben** gilt auch für die späteren Aufgaben des Projekts, und **Auf einem Computer ausführen** startet die Aufgabe auf einem Computer.
 Eine neue Aufgabe geht an den ersten dieser Anbieter in deiner Reihenfolge, dessen Schlüssel funktioniert und dessen Monatslimit noch Platz hat.
 Eine Aufgabe, die kein Anbieter übernehmen kann, wartet, etwa solange das Monatslimit erreicht oder der Anbieter pausiert ist, und läuft nie stattdessen auf einem Computer.
+Das gilt für eine Aufgabe, die du oder ihr Projekt dorthin geschickt habt.
+Eine Aufgabe, die eine Vorgabe dorthin schickt, startet stattdessen auf einem Computer, auch solange ihrem Projekt noch dein **Erlauben** fehlt.
+Die Karte, die danach fragt, zitiert die Vorgabe, und mit **Auf einem Computer ausführen** fragt sie für dieses Projekt auch nicht mehr, bis eine andere Vorgabe Arbeit dorthin schickt.
 Ihre Details sagen, warum sie wartet, und später, welcher Anbieter sie ausführt und was sie bisher gekostet hat.
+In der Crew-Animation kreist die Crew bei jedem Anbieter, nach Computer gruppiert, gemeinsam unter seinem Namen, und die Zusammenfassung eines Crewmitglieds sagt, wenn seine Sandbox gestoppt ist.
 Eine begonnene Aufgabe bleibt bei ihrem Anbieter, bis du sie von dort wegholst.
 Drücke dafür **Auf Computer verschieben** in ihrem Protokoll, oder sag es deinem ersten Offizier.
 Ihre Dateien und Commits kommen auf den Computer, auf dem dein erster Offizier lebt, die Sandbox wird gelöscht, sobald sie angekommen sind, und dieselbe Unterhaltung geht dort weiter.
 Wenn ein Crewmitglied sagt, dass seiner Sandbox etwas für die Arbeit fehlt, etwa Xcode, fragt eine Karte, ob die Aufgabe umziehen soll.
+Eine Aufgabe, die eine Vorgabe dorthin geschickt hat, zieht von selbst um.
 
 Der API-Schlüssel bleibt in [Geheimnisse](/de/secrets/) auf dem Computer, auf dem dein erster Offizier lebt, deshalb führt dieser Computer diese Aufgaben aus.
 Er muss vorerst ein Mac oder ein Linux-Computer sein.
@@ -250,6 +262,7 @@ Die Details der Aufgabe nennen diesen Branch, und jede Merge-Karte nennt den Bra
 
 - **Pull Requests**: Jede Änderung wird als Pull Request auf GitHub, GitLab oder Bitbucket angeboten.
 - **Gebündelte Pull Requests**: Deine bestätigten Änderungen werden zu einem Bündel-Pull-Request zusammengefasst, mit einem Commit je Änderung, und zusammengeführt, sobald seine Überprüfungen erfolgreich sind.
+  Auf GitHub kommt ein offener Pull Request, den deine Crew geprüft hat, mit deiner Freigabe ins Bündel, seine eigenen Commits bleiben unverändert, sofern die Regeln des Projekts Merge-Commits erlauben.
 - **Lokal zusammenführen**: Die Änderung wird auf dem Computer, auf dem dein erster Offizier lebt, in das Projekt zusammengeführt, ohne Pull Request.
 
 Ein Projekt, das nur auf dem Computer liegt, auf dem dein erster Offizier lebt, bietet allein **Lokal zusammenführen**.
@@ -292,6 +305,7 @@ In neuen Projekten ist die Einstellung aktiviert.
 Bei einem Merge-Angebot vergleicht das Entscheidungsmodell die Karte und die Liste geänderter Dateien mit deinen dauerhaften Anweisungen, ohne den Diff zu lesen.
 Es liest auch die Risikozeichnung der Karte, sodass eine Anweisung deren Bewertungen nennen kann, etwa „führe eine Änderung, die überall niedrig bewertet ist, ohne Rückfrage zusammen“ oder „frag mich zuerst bei jeder Änderung, die bei Rückgängig hoch bewertet ist“; eine Bewertung, die das Crewmitglied ausgelassen hat, zählt nie als niedrig.
 Zuerst liest es, was jede Anweisung selbst über das Zusammenführen sagt; eine Anweisung dazu, wie Arbeit erledigt wird, etwa zur Reihenfolge deiner Screenshots, erlaubt also keine Zusammenführung.
+Eine Anweisung, die Änderungen nur in einen Branch zusammenführen lässt, den sie nennt, etwa staging, erlaubt keine Zusammenführung in einen anderen Branch, und auch in diesen nur, wenn es main, master, trunk oder develop ist.
 Deckt eine Anweisung, die Änderungen ohne dich zusammenführen lässt, diese Änderung ab, führt die App die angebotene Version zusammen und nennt die Anweisung.
 Sagen deine Anweisungen, dass du gefragt werden sollst, oder verbieten sie der App, diese Änderung zusammenzuführen, wartet die Zusammenführung auf deinen Klick.
 Eine Anweisung, die manche Zusammenführungen verbietet, etwa „führe Änderungen an der Abrechnung nie selbst zusammen“, hält sie auch in einem Projekt an, das selbst zusammenführt; dort wartet eine Änderung auch dann auf dich, wenn das Entscheidungsmodell nicht erkennen kann, ob diese Anweisung sie abdeckt.

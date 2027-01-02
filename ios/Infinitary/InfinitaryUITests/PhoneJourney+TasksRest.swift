@@ -107,5 +107,54 @@ extension PhoneJourney {
         let title = app.staticTexts["task-record-title"]
         XCTAssertTrue(title.waitForPresence(timeout: 10), app.debugDescription)
         XCTAssertEqual(title.label, "Map the harbour lights")
+        tapOnPhone(app.buttons["close-record"])
+        XCTAssertTrue(title.waitForAbsence(timeout: 10), app.debugDescription)
+        tapOnPhone(show.buttons["Tasks"])
+        try await bringThePlanForward()
+    }
+
+    /// INF-20467's plan: a card away for its critique comes forward only on the computer's word. Its row in the record
+    /// shows that working at the tap and a refusal ends it with its words, as out of reach does; Show the card from the task's row shows working,
+    /// moves nothing while the computer holds it, and then Home shows the card.
+    private func bringThePlanForward() async throws {
+        let away = try await home("tasks-rest-away-plan")
+        let card = try XCTUnwrap(away["card"] as? String), title = try XCTUnwrap(away["title"] as? String)
+        let row = app.buttons["task-\(try XCTUnwrap(away["id"] as? String))"]
+        XCTAssertTrue(row.waitForPresence(timeout: 20), app.debugDescription)
+        revealForProbe(row, in: app.scrollViews["tasks-list"])
+        row.press(forDuration: 3)
+        let record = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Open record")).firstMatch
+        XCTAssertTrue(record.waitForPresence(timeout: 10), app.debugDescription)
+        tapOnPhone(record)
+        let cards = app.buttons["record-tab-cards"]
+        XCTAssertTrue(cards.waitForPresence(timeout: 10), app.debugDescription)
+        tapOnPhone(cards)
+        let held = app.buttons["record-card-\(card)"], refusal = "This card is still away."
+        XCTAssertTrue(held.waitForPresence(timeout: 10), app.debugDescription)
+        try await whileHeld("inf:cards:show", refusedWith: refusal, press: { tapOnPhone(held) }, shows: {
+            waitUntilWorking(held, "The card's row shows it is being brought forward")
+            XCTAssertTrue(app.buttons["close-record"].exists, "The record stays until the computer answers")
+            picture("record-card-bringing")
+        })
+        XCTAssertTrue(app.staticTexts[refusal].waitForPresence(timeout: 5), app.debugDescription)
+        XCTAssertTrue(app.buttons["close-record"].exists, "A refused card leaves the record open")
+        // The captain's answer for a drop: "Refuse it at the press, with words. Nothing lands late." The row stays pressable.
+        _ = try await home("offline")
+        offline(app.buttons["show-card"], app.debugDescription)
+        tapOnPhone(held)
+        XCTAssertTrue(app.staticTexts["Test Mac mini is out of reach. Nothing will be sent later."].waitForPresence(timeout: 5), app.debugDescription)
+        XCTAssertTrue(app.buttons["close-record"].exists, "A card refused out of reach leaves the record open")
+        picture("record-card-out-of-reach")
+        _ = try await home("online")
+        offline(app.buttons["show-card"], enabled: true, app.debugDescription)
+        tapOnPhone(app.buttons["close-record"])
+        XCTAssertTrue(held.waitForAbsence(timeout: 10), app.debugDescription)
+        XCTAssertTrue(row.exists, "Back in reach, the press made out of reach brings nothing forward")
+        try await whileHeld("inf:task:run", press: { tapOnPhone(row) }, shows: {
+            waitUntilWorking(row, "The task's row shows its card is being brought")
+            XCTAssertFalse(cardHeading(title).exists, "No card shows before the computer answers")
+            picture("task-row-working")
+        })
+        XCTAssertTrue(cardHeading(title).waitForPresence(timeout: 20), app.debugDescription)
     }
 }

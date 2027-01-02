@@ -99,6 +99,7 @@ It follows the phone door's pattern (`docs/devices.md`, "A phone that joins by i
   The client pins it as every dial is, and shows no key of its own; the door asks for none, since macOS's curl cannot answer that request from Node 26.
   An upgrade on `CONNECTION_PATH` carrying the key in `x-infinitary-local-key` (`LOCAL_DOOR_KEY_HEADER`) is admitted; a wrong or missing key is 401, an `Origin` 403 and another path 404, before any frame.
   It answers no pairing and no download of the app: every plain request is 426 on `CONNECTION_PATH` and 404 elsewhere, except a POST on `COMMAND_PATH` (`/command`) carrying the same key, which goes to the captain's own command, `infinitary-axi`, while the app wires one (`docs/axi-commands.md`, "Infinitary from your terminal"); a wrong key there is 401 and an `Origin` 403.
+  A POST on `TAILSCALE_COMMAND_PATH` (`/tailscale`) is answered the same way for `infinitary tailscale` (`docs/run.md`, "Tailscale by command").
 - **What a local client is.**
   Every local client shares one id, `local` (`LOCAL_CLIENT`), and any number may be connected at once with the same key.
   It is no device: it is on no list, is never heard coming or going (`onViewDevice`), never says its system or version, is never told a version is waiting, and has nothing to `leave`.
@@ -329,6 +330,11 @@ An open card's unsent draft is live too (`card-drafts`, `docs/card-authoring.md`
 A window reads every draft again at each welcome (`inf:cards:drafts`), so a frame it missed while out of reach leaves nothing behind.
 A device whose hello does not list the change is sent none; the phone lists it (`docs/ios.md`, "Unsent picks on the phone").
 
+What waits in a window's or browser page's reply fields belongs to its connection (`files-waiting-elsewhere`, `docs/card-authoring.md` "Files that wait elsewhere").
+A window says its whole list with `inf:cards:waiting` at each welcome and each change, only to a home that lists the change.
+A connection that ends turns its device's lines to the past; the device's next list replaces them.
+A computer has one list, so a new connection's replaces one left half open; a browser has one for each open tab.
+
 ## Closing
 
 | Code | Name | When |
@@ -356,7 +362,7 @@ A repeated `close()` waits behind the same drain, including one already underway
 HTTP requests do not extend this grace.
 
 The home pings every device every 30 seconds and drops one it has read nothing from since the previous one (see "Pacing and liveness").
-A frame may be up to `CONNECTION_MAX_FRAME_BYTES` (64 MiB); a request longer than that goes as several (see "A request longer than a frame").
+A frame may be up to `CONNECTION_MAX_FRAME_BYTES` (64 MiB), counted once it is unpacked ("Compression"); a request longer than that goes as several (see "A request longer than a frame").
 
 ### A request longer than a frame
 
@@ -455,6 +461,20 @@ The hold lasts until the process ends: a move that did not finish starts the fir
 `moved(payload)` then sends every welcomed client, the local door's included, the live frame `inf:home:moved`, and resolves once each was sent or a short wait passed; the connection ends with the old home's process.
 The welcome carries `homeNumber` from `devices/home-number.json`.
 
+## Compression
+
+The home and a dialing computer both offer WebSocket's own compression, `permessage-deflate`, with one set of settings (`MESSAGE_COMPRESSION`, `src/core/connection/messageCompression.ts`).
+The upgrade settles it for each connection: a side that does not offer it, such as an older version, gets and sends every message as it is.
+The iPhone's and Android's own sockets offer it, so a phone's app and a phone's web page read compressed messages with no code of their own.
+A message shorter than 1,024 bytes goes as it is, and a longer one is packed at zlib's fastest level.
+Nothing is kept from one message to the next,
+on either side:
+a message packed against earlier ones is shorter when it repeats them,
+so its length would tell someone watching the encrypted link what they held.
+The size limit holds for a message once it is unpacked, in one piece or in fragments, and a longer one closes the connection with code 1009.
+An order that carries a credential (`sendSecretOrder`) is never packed, since packing leaves copies of it in buffers nothing can zero.
+The local door dials without compression, since it never leaves its computer, and so do the links between standby peers, whose copies are packed already (`docs/devices.md`).
+
 ## Pacing and liveness
 
 What the home writes to a device goes through that device's outbox (`src/core/connection/outbox.ts`),
@@ -469,9 +489,30 @@ A round trip is the time from a ping to the pong that names it, and the shortest
 A longer round trip replaces the shortest only once that is ten seconds old and the ping went with at most `pieceBytes` ahead of it, since a ping behind a full window times the queue as well as the link; so a link whose round trip grows, such as a VPN that moves to another path, is measured again, and a stall of a few milliseconds is not taken as the link.
 The rate counts what the device answered for since that ping went, so it spans about a round trip however close together pongs come, and the window follows the highest rate of the last ten round trips, so one slow answer does not shrink it.
 A reading over bytes that never filled the window measures what there was to send, not the link, so it may grow the window but never shrinks it: a small frame or a quiet stretch does not start the window over at one piece.
+A ping follows small frames once they come to a piece or to half the window, whichever is less.
+A window of one piece is otherwise filled by small frames with no ping out, and the next one waits a round trip for its answer.
 The end of what the window held back is named by a ping as soon as it is written, so its answer measures the link rather than the quiet that may follow.
 However fast the link, the window never passes half of the 32 MiB `behind` limit (`aheadBytes`), so what goes ahead and the one order that waits beside it stay under the limit together.
-A piece is a quarter of the window, never smaller than `pieceBytes`.
+The window counts bytes as they cross the link: on a connection that compresses, a piece counts for about what it packs to (`sizeOnWire`, which packs it too), since the socket never says.
+A piece is at most 16 KiB there (`PACKED_PIECE_BYTES`),
+so packing it a second time takes well under a millisecond;
+judged by samples,
+longer pieces of text read as a faster link than it was,
+and a click waited behind too many of the pictures that followed.
+Counted before compression, a card list that packs to a third would open the window three times too wide for the pictures after it, which do not pack, and a click would wait behind all of them.
+`aheadBytes` also bounds the bytes before compression, the next piece and the pings behind it included, since that is how the socket counts a message until it has packed it:
+a piece past it, with a long order waiting beside it, read as a computer that fell behind.
+There it is at most 1 MiB (`PACKED_AHEAD_BYTES`), since all of it may go in one turn of the thread that takes clicks:
+packing 16 MiB for its length held that thread for 117 ms, and 1 MiB holds it for about 7.
+A list of several megabytes pays for it on a link that is both fast and far:
+on a simulated 12.5 MB/s link with a 200 ms round trip, 5 MiB of cards took about 1.0 s, against 0.4 s uncompressed.
+On a connection that compresses, the home also pings once as it opens, before any message.
+The shortest round trip sizes the window, and small packed pieces leave no gap in which a later ping would cross alone:
+without this one, a new connection at 36 KB/s took twice the real round trip for the shortest, and clicks waited about 310 ms instead of 190 ms.
+A piece is a quarter of the window as it goes, never smaller than `pieceBytes`, so the rest of a long frame follows a link that speeds up or slows down while it is sent.
+Where the connection compresses, a piece of 16 KiB goes instead when the whole of it packs to at most that quarter;
+any other is cut by its length before compression, so ordinary text on a slow link still goes 4 KiB at a time.
+Text that packs to almost nothing never opens the window, and without the longer piece the longest order (64 MiB) took seconds in pieces of 4 KiB.
 The heartbeat's own ping is a mark too, but the heartbeat waits for no pong in particular: every byte the home reads from a device counts as hearing it (its socket's `bytesRead`, `src/core/connection/heartbeat.ts`), a pong, the device's own ping or part of a request still arriving, and the heartbeat cuts a device only when a whole heartbeat brought none.
 A pong alone would not do: a link that slows after a fast spell still carries what the faster one sent ahead of an answer, in pieces a quarter of that window long and up to 4 MiB, so the next pong waits a whole piece's time at the new rate.
 That is longer than a heartbeat below about 4 to 9 KB/s with a 1 MB window, and below about 140 KB/s with the largest.
@@ -723,6 +764,17 @@ The names are open strings: a client ignores one it does not know, and a newer h
   one that started again,
   one that stays away and one that takes longer over the message than the view waits.
 - `src/core/connection/heldAnswers.test.ts`, "a read the view already holds": the real link against the real home connection, with the real task record behind `inf:tasks:detail` ("A read the view already holds").
+- `src/core/connection/messageCompression.test.ts`:
+  what the two sides agree,
+  with a phone's bare offer,
+  an older version on either side and the local door,
+  a repeated message crossing at one length each time,
+  the ping that times an empty link,
+  seeded messages of every length and content arriving whole and in order both ways,
+  the size limit at both ends on a message once unpacked,
+  and how close `sizeOnWire` comes.
+  `outbox.test.ts`, "how much the outbox lets go ahead on a connection that compresses": a click's wait as text that packs gives way to pictures that do not.
+- `tests/helpers/denseText.ts`: text that stays most of its size on a connection that compresses, for a test that fills a slow link.
 - `tests/helpers/connectionClient.ts`: a device written against the wire alone (`connectClient`), dialing with a real grant through the device's own side of pairing (`src/core/devices/dial.ts`), at any target, and able to change its upgrade for refusal tests; a home that closes before welcoming it fails its dial with the close code.
 - `tests/helpers/connectionHome.ts`: the home's connection with the real event bus, the real pairing over a scratch folder and a stand-in core (`home`), whose heartbeat runs on the time the worker ran (`beatEvery`, `tests/helpers/runningBeat.ts`) rather than the wall clock, since the tests' devices share its process and a stall of the worker holds them too.
 - `src/core/devices/dialAnswerEnd.test.ts`: a Firstmate fetch whose sink closes after the first piece, as tar's input does once tar has the whole app, still reads the home's answer to its end.

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { CONNECTION_PORT } from "./connection";
 import { deviceFirewallSchema, firewallWords } from "./devices";
+import { formatNumber } from "./i18n/format";
 import * as m from "./i18n/messages.generated";
 import { joinAtRefusalWords, reachSchema } from "./joinByAddress";
 import {
@@ -12,15 +13,15 @@ import {
 } from "./remoteLogin";
 
 /**
- * Setting the first mate up on another computer over SSH, from the welcome
- * screen's Another computer (docs/first-launch.md, "Setting it up from
- * here"). Seven steps: read its SSH key, sign in, check its system, send
+ * Setting a first mate up on another computer over SSH, from the welcome
+ * screen's Another computer or any window's Set up a new first mate
+ * (docs/first-launch.md, "Setting it up from here"). Seven steps: read its SSH key, sign in, check its system, send
  * Infinitary, start the first mate there with the copy's own
  * `start-at-boot`, connect from here as Join by its address does, and
- * connect a subscription for it, which is the view's own first launch. The
- * first five are one request of the first mate here (`inf:devices:home-at`),
- * asked again with each answer as Join by its address asks; the window then
- * joins with `inf:devices:join-at` and `inf:devices:join-held`.
+ * connect a subscription for it, which is that first mate's own first
+ * launch. The shell's one run (`src/main/setUpRun.ts`) takes them: the first
+ * five are one request (`homeAt`), asked again with each answer as Join by
+ * its address asks; it then asks that computer for its link and joins.
  */
 
 /** What the person agreed to on the way. */
@@ -31,6 +32,12 @@ export const homeAtOptionsSchema = z.strictObject({
   password: z.string().min(1).max(1024).optional(),
   /** Their yes to making an ordinary account named infinitary there, after a root sign-in. */
   account: z.literal(true).optional(),
+  /**
+   * The program that asks reads what else a stop says, `organization` and
+   * `another-account`, and whose work an account runs (`home`); one that
+   * does not say so gets the answers from before.
+   */
+  finds: z.literal(true).optional(),
 });
 export type HomeAtOptions = z.infer<typeof homeAtOptionsSchema>;
 
@@ -45,6 +52,8 @@ export type HomeAtOptions = z.infer<typeof homeAtOptionsSchema>;
  * - `controls`: the Infinitary open there controls a first mate on another computer.
  * - `no-link`: something there answered the link request but made no link, so one may run there.
  * - `not-started`: the copy's `start-at-boot` did not start it there.
+ * - `organization`: that computer's organization lets no other computer control a first mate there.
+ * - `another-account`: a first mate of another account there already answers at the port it needs.
  * - `cancelled`: the person pressed Cancel; it stopped at the next step.
  */
 export const homeAtRefusalSchema = z.union([
@@ -57,10 +66,15 @@ export const homeAtRefusalSchema = z.union([
     "controls",
     "no-link",
     "not-started",
+    "organization",
+    "another-account",
     "cancelled",
   ]),
 ]);
 export type HomeAtRefusal = z.infer<typeof homeAtRefusalSchema>;
+
+/** The account this setup makes on a Linux computer that signs it in as root. */
+export const HOME_ACCOUNT = "infinitary";
 
 /** The steps on screen, in order. */
 export const HOME_STEPS = [
@@ -77,6 +91,41 @@ export type HomeStep = (typeof HOME_STEPS)[number];
 const linuxInstallsSchema: z.ZodType<LinuxInstalls> = z.strictObject({
   installer: z.enum(LINUX_INSTALLERS).optional(),
   t64: z.boolean().optional(),
+});
+
+/** A stop at a step. */
+export const homeAtRefusedSchema = z.strictObject({
+  refused: homeAtRefusalSchema,
+  /** The step it stopped at. */
+  step: z.enum(HOME_STEPS),
+  /** That computer's own name, once the look read it. */
+  name: z.string().min(1).max(255).optional(),
+  missing: z.array(z.string().min(1).max(16)).max(16).optional(),
+  installs: linuxInstallsSchema.optional(),
+  reach: reachSchema.optional(),
+  /** Something there changed before it stopped: an account made, or the Ubuntu package going in. */
+  changed: z.literal(true).optional(),
+  /** With `already-joined`, the public pin of the first mate that account runs work for, read by the program that asked. */
+  home: z.string().min(1).max(128).optional(),
+  /** That first mate is the one that answers, or this computer's own. */
+  own: z.literal(true).optional(),
+});
+
+/** The first mate started there, with what the screen says of it. */
+export const homeAtStartedSchema = z.strictObject({
+  started: z.literal(true),
+  /** The address to connect from here: an account made there is this one. */
+  address: z.string().min(1).max(255),
+  name: z.string().min(1).max(255),
+  /** The account it runs as there, which the administrator line names. */
+  user: z.string().min(1).max(64).optional(),
+  /** A Linux account that does not linger: its first mate stops when it logs out. */
+  lingerOff: z.boolean(),
+  /** A Mac where that account is not logged in: it starts at its next login. */
+  waitsForLogin: z.boolean(),
+  /** It has an address on a local or private network this computer can dial. */
+  private: z.boolean(),
+  firewall: deviceFirewallSchema.optional(),
 });
 
 /**
@@ -102,37 +151,12 @@ export const homeAtAnswerSchema = z.union([
     address: z.string().min(1).max(255),
     name: z.string().min(1).max(255),
   }),
-  z.strictObject({
-    refused: homeAtRefusalSchema,
-    /** The step it stopped at. */
-    step: z.enum(HOME_STEPS),
-    /** That computer's own name, once the look read it. */
-    name: z.string().min(1).max(255).optional(),
-    missing: z.array(z.string().min(1).max(16)).max(16).optional(),
-    installs: linuxInstallsSchema.optional(),
-    reach: reachSchema.optional(),
-    /** Something there changed before it stopped: an account made, or the Ubuntu package going in. */
-    changed: z.literal(true).optional(),
-  }),
-  z.strictObject({
-    started: z.literal(true),
-    /** The address to connect from here: an account made there is this one. */
-    address: z.string().min(1).max(255),
-    name: z.string().min(1).max(255),
-    /** The account it runs as there, which the administrator line names. */
-    user: z.string().min(1).max(64).optional(),
-    /** A Linux account that does not linger: its first mate stops when it logs out. */
-    lingerOff: z.boolean(),
-    /** A Mac where that account is not logged in: it starts at its next login. */
-    waitsForLogin: z.boolean(),
-    /** It has an address on a local or private network this computer can dial. */
-    private: z.boolean(),
-    firewall: deviceFirewallSchema.optional(),
-  }),
+  homeAtRefusedSchema,
+  homeAtStartedSchema,
 ]);
 export type HomeAtAnswer = z.infer<typeof homeAtAnswerSchema>;
-export type HomeAtStarted = Extract<HomeAtAnswer, { started: true }>;
-export type HomeAtRefused = Extract<HomeAtAnswer, { refused: unknown }>;
+export type HomeAtStarted = z.infer<typeof homeAtStartedSchema>;
+export type HomeAtRefused = z.infer<typeof homeAtRefusedSchema>;
 
 /** Stops whose second line, as Remote Login or this screen words it, says nothing changed there. */
 const SAYS_NOTHING_CHANGED: ReadonlySet<HomeAtRefusal> = new Set<HomeAtRefusal>([
@@ -153,12 +177,14 @@ const SAYS_NOTHING_CHANGED: ReadonlySet<HomeAtRefusal> = new Set<HomeAtRefusal>(
  * Remote Login's own words for adding a computer, with this screen's ending
  * where they send the person to add it with a command, or this setup's own.
  * `address` is the address as typed; `changed`, that something there
- * changed on the way, which the window keeps for that address.
+ * changed on the way, which the run keeps for that address; `worksFor`,
+ * the kept first mate `already-joined` found the account runs work for.
  */
 export function homeAtRefusalLines(
   refused: HomeAtRefused,
   address: string,
   changed = refused.changed === true,
+  worksFor?: string,
 ): [string, string] {
   const name = refused.name ?? address;
   // Once something there changed, a stop whose words say nothing changed ends with this screen's ways instead.
@@ -176,6 +202,23 @@ export function homeAtRefusalLines(
       return [m.devicesHomeNoSystemd({ computer: name }), m.devicesHomeCommandsInstead()];
     case "not-started":
       return [m.devicesHomeNotStarted({ computer: name }), m.devicesHomeCommandsInstead()];
+    case "organization":
+      return [joinAtRefusalWords("organization", name), ""];
+    case "another-account":
+      return [
+        m.devicesHomeAnotherAccount({
+          computer: name,
+          port: formatNumber(CONNECTION_PORT, { useGrouping: false }),
+        }),
+        m.devicesHomeAnotherAccountWay(),
+      ];
+    case "already-joined":
+      return [
+        worksFor
+          ? m.devicesHomeWorksFor({ address, name: worksFor })
+          : m.devicesHomeWorksForAnother({ address }),
+        m.devicesHomeWorksForWay(),
+      ];
     case "cancelled":
       return [m.devicesHomeCancelled({ computer: name }), ""];
     case "password-off":

@@ -44,7 +44,9 @@ export function syncCardId(
     throw new Error("replay does not expect a pending CI gate on a recorded card");
   }
   // A write on someone else's card answers its typed result, which names the card.
-  return typeof id === "object" ? id.cardId : id;
+  if (typeof id === "object") return id.cardId;
+  // The id, before whatever the host told the crewmate after it, such as a plan's drawn buttons.
+  return id && /^[\w-]+/.exec(id)?.[0];
 }
 
 /**
@@ -238,6 +240,18 @@ export function recordedActions(raw: unknown): CardAction[] {
         ? action
         : { ...action, follows: RECORDED_FOLLOWS },
     );
+}
+
+/**
+ * Whether a recorded crewmate card plays as a question. One that said so still
+ * does. One recorded before a planning task's card said what it is declared
+ * nothing, and today's host refuses it: it plays as a question too, since the
+ * app would draw a plan's own buttons over the choices its recorded click names.
+ */
+export function recordedAsking(args: JsonRecord): boolean {
+  if (args.asking === true) return true;
+  const actions = recordedActions(args.actions);
+  return actions.length > 0 && args.parts === undefined && !actions.some((action) => action.effect);
 }
 
 /**

@@ -56,6 +56,8 @@ const INPUTS = [
   "tests/helpers/phonePhotos.ts", "tests/helpers/budgets.ts", "tests/helpers/loadClock.ts", "tests/helpers/scratchDirs.ts",
   "tests/helpers/removeFolder.ts", "tests/helpers/runScratchFolders.ts", "scripts/moduleRunner.ts", "scripts/migration-list.ts", "scripts/checks-mode.ts", "scripts/heavy-run-place.ts",
   "scripts/phone-hinge.ts", "scripts/phone-hinge.m", "scripts/phone-face-id.m", "scripts/phone-work.json",
+  // INF-24930: the gate's answer to macOS's microphone question, and how it knows a virtual Mac.
+  "tests/helpers/simulatorMicrophone.ts", "tests/e2e/virtualMac.ts",
   "release-notes/pictures/activity-settles-setting-runs-light.png",
   // INF-4241 piece 3: the recorded part times the gate shares a device's parts out by.
   "scripts/phone-part-times.json",
@@ -79,7 +81,7 @@ const INPUTS = [
   // INF-4207 piece 9: the test home's computer that keeps a copy, which the take-over part asks to take over.
   "tests/helpers/phoneTakeOver.ts",
   // Outside request #1382: the browser part's Google Chrome, local site and scripted crewmate.
-  "tests/helpers/phoneBrowser.ts",
+  "tests/helpers/phoneBrowser.ts", "scripts/installed-browser.ts",
   // INF-4794: the test home's stand-in push relay, which the push part's pushes pass through.
   "tests/helpers/phonePushRelay.ts",
   // INF-5265: the homes part's second computer, which the test home starts in a process of its own.
@@ -101,7 +103,7 @@ const INPUTS = [
   "tests/helpers/phoneRevisedCard.ts",
   // INF-18817: the same part's approval card, which a waiting call joins while it is read.
   "tests/helpers/phoneApprovalCard.ts",
-  "tests/helpers/phoneSwipeFixture.ts",
+  "tests/helpers/phoneSwipeFixture.ts", "tests/helpers/phoneAllowFixture.ts",
   // INF-7472: the scene-drift part's crew and cards.
   "tests/helpers/phoneSceneDrift.ts",
   // INF-6476: the test home's removal, which many parts start from and the weak-link part's removal check reads.

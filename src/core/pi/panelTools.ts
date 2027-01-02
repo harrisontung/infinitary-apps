@@ -164,7 +164,7 @@ export function capturePanelToolFor() {
     label: "Capture panel",
     description: CAPTURE_PANEL_TOOL_DESCRIPTION,
     parameters: Type.Object({
-      id: Type.Optional(Type.String({ description: "The extension's directory name" })),
+      id: Type.Optional(Type.String({ description: "Directory name of the extension" })),
       folder: Type.Optional(
         Type.String({ description: "The full path of a panel's folder that you copied" }),
       ),

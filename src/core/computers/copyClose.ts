@@ -3,7 +3,7 @@ import { type Said, said } from "@shared/i18n/said";
 import type { TaskService } from "../tasks/taskService";
 import type { FolderLeft } from "../workspace/ownCopy";
 import { type KeptWork, keptWorkSaid } from "../workspace/workspaceService";
-import type { CopyRetirement } from "./copies";
+import type { CopyRetirement, Refusal } from "./copies";
 
 /** What a closed task's copy retirement keeps in step on the task record. */
 export type CopyCloseRecord = Pick<TaskService, "get" | "note"> & {
@@ -19,6 +19,8 @@ export type CopyCloseRecord = Pick<TaskService, "get" | "note"> & {
 export type StayingCopy = {
   why: "unsaved" | "in-use" | "not-removed" | "mounts";
   reason: string;
+  /** With `unsaved`, that reason as the person reads it, where the copy's side named what it holds. */
+  refusal?: Refusal;
   /** With `mounts`, whether the computer's mounts were read. */
   mounts?: UnremovedMounts;
   /** The computer that runs work holding it, as Devices names it; absent for the home's own. */
@@ -72,9 +74,11 @@ export async function retireClosedCopy(
     if (tasks.get(taskId)?.workspaceState !== "present") return { outcome: "none" };
     const mounts = retired.outcome === "kept" ? retired.mounts : undefined;
     const inUse = retired.outcome === "kept" && retired.inUse;
+    const refusal = retired.outcome === "kept" ? retired.refusal : undefined;
     options.stays?.({
       ...(mounts ? { why: "mounts", mounts } : { why: inUse ? "in-use" : "unsaved" }),
       reason,
+      ...(refusal ? { refusal } : {}),
       ...(options.there ? { computer: options.there.name } : {}),
     });
     return {

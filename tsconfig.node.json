@@ -26,12 +26,16 @@
       "@firstmate/contracts": ["./src/shared/personal/contracts.ts"]
     }
   },
+  // The browser layer's test of the host's typing at a field's cursor: it draws no window and runs
+  // the host's page code, so it is checked here, and "files" holds it past the exclude below.
+  "files": ["tests/browser/page-typing.test.ts"],
   "include": [
     "src/core/**/*.ts",
     "worker-environments/**/*.ts",
     "src/main/**/*.ts",
     "src/preload/**/*.ts",
     "src/shared/**/*.ts",
+    "src/chromeExtension/**/*.ts",
     "electron.vite.config.ts",
     "vitest.config.ts",
     "scripts/**/*.ts",
@@ -108,6 +112,8 @@
     "src/renderer/src/character/crew/programs.ts",
     "src/renderer/src/character/crew/computers.ts",
     "src/renderer/src/character/crew/crewGroups.ts",
+    "src/renderer/src/character/crew/crewMoves.ts",
+    "src/renderer/src/character/crew/crewMoveWires.ts",
     "src/renderer/src/character/crew/focusLight.ts",
     "src/renderer/src/character/crew/satellites.ts",
     "src/renderer/src/character/crew/stateWords.ts",
@@ -194,7 +200,9 @@
     // The stack the views draw, which the card places' bounded check compares
     // each place against (tests/card-places.bounded.test.ts).
     "src/renderer/src/app/stack.ts",
-    "src/renderer/src/cards/browserRequest.ts"
+    "src/renderer/src/cards/browserRequest.ts",
+    // The time a press waits for Undo, which the last-turn journey runs its paused clock past.
+    "src/renderer/src/app/pressWait.ts"
   ],
   // Extension code, not app code. The e2e fixtures are renderer-shaped
   // modules type-checked by tsconfig.web.json against the real contracts and
@@ -215,7 +223,7 @@
     // time (tests/e2e/panel-cards.spec.ts, panel-tasks.spec.ts); one brings
     // its own stylesheet, which only a panel's workspace types as text.
     "tests/fixtures/panel-cards/**/*",
-    // The browser layer's page side, checked by tsconfig.web.json.
+    // The browser layer's page side, checked by tsconfig.web.json, but for the file above.
     "tests/browser/**/*"
   ]
 }

@@ -203,7 +203,13 @@ The same provider refusal in a row is no outage that waiting ends: the retry wou
 - Each task-lane row counts the provider refusals in a row that met the same words (`refusal`, their hash, and `refusals`, migration `addProviderRefusals`); a failure in other words starts the count again, and a turn that goes through clears it (`endOutage`).
   A refusal is a request the provider refused (`isProviderRefusal`, the same reading as the crewmate's feed line, `crewProblem`), compared without the provider's per-response request id (`refusalWords`): an outage, such as an overloaded provider, keeps the honest retry however often its words repeat, and a sign-in failure, a typed cut-off and a full conversation keep their own ways back.
   It is read by its HTTP status where the client reports one, in Pi's words or the Claude client's: a 4xx other than those with a way back of their own (401, 403 and 407 a sign-in, 408 a timeout, 413 the context limit, 429 slow down).
-  A client that drops the status, as Pi's Codex client throws only the body's message ("The '<model>' model is not supported when using Codex with a ChatGPT account."), is read by its words that the model is not available to the signed-in account: not supported, not found, does not exist, or no access to it.
+  A failure whose words name no status,
+  as Pi's Codex client passes on only the body's message ("The '<model>' model is not supported when using Codex with a ChatGPT account."),
+  is read by its words that the model is not available to the signed-in account:
+  not supported,
+  not found,
+  does not exist,
+  or no access to it.
   A request too big for the provider's connection ("WebSocket closed 1009 message too big", `isMessageTooBig`) is the whole conversation, so it takes the context limit's path (`contextOverflow` on `turn_failed`), never the outage retry.
   A model's safety filter refusing the conversation is a refusal too, read only from the typed fact the Claude client attaches, the turn's own assistant message stopping with `stop_reason` `refusal` (`ClaudeTurnFailure.refused`, carried on `turn_failed`), and compared by that fact and its category (`modelRefusalWords`), never by its words, which name a fresh message id each time.
   The recorded failure keeps that fact (`TypedFailure.refused`), so its feed line reads the provider refusing the crewmate's request, as a refused 400's does.
@@ -392,7 +398,8 @@ or that an update or a stop of its computer cut,
 acknowledges its own row,
 returns any row that rode beside it to the lane unspent,
 withdraws the `turn-resumed` row an update's pause left to carry it on,
-and wakes nobody,
+and wakes nobody unless it closed its crewmate's own unanswered consent card (`docs/report-sort.md`,
+"A consent card closed unanswered"),
 and the next timed wake meets any failure that still stands.
 A new conversation's reason (`conversation-restart`) rides the look's turn as it rides any other and leaves the task as it was,
 so the look stays quiet,
@@ -581,6 +588,7 @@ The rule is `src/core/orchestrator/routineWakes.ts`; `FirstmateLane` reads it fo
   an unstarted wait,
   an unread proof or Careful version,
   a stall,
+  a consent card its crewmate closed unanswered (`WakeWithdrawn.consent`, outside #2906),
   or the captain's own words.
   So do a blocked review, a missing verdict and an answer the first mate asked for.
   A wake kind or a report fact the rule does not know goes at once, so one added later never waits by accident.
@@ -660,6 +668,10 @@ The cut-off contract on crew lanes (W1 S8; `docs/quota.md`, "Typed cut-offs"): a
   "An account that takes no turn");
   a running turn then stops at its next safe point.
   The wakes below read the same predicate, so a lane is held exactly when the first mate has been told.
+  A pass over the tasks,
+  such as the presentation refresh,
+  reads each account's hold once and shares it among the tasks on that account (`AccountHolds.shared`):
+  hundreds of started tasks share a few accounts.
   A held lane is not attempted at all - no attempt spent, no backoff advanced, no session resumed.
   Every path that delivers a lane checks it: the idle boundary, the tick's sweep, a steer (which answers `recorded-held`: kept, goes out when the account answers again, and the first mate will hear it; a captain reply's card thread says so in its waiting line, `docs/card-threads.md`), a job's result, and a resume.
   A resumed task keeps its account even when it is withheld (`AccountSelector.reselectForResume` reads only `connectedSync`), so the record's account is read too, and the durable fact holds from the first read after a restart.
@@ -895,7 +907,12 @@ the store's side is `InboxStore`).
   Start, a drag to Working, Start again and a host card's start-task press hold the task as Starting (`HostOps.askFirstmateFirst`) and queue `captain-start {move: "start"}` on the first mate's lane with the press's `via` and `panel`.
   A held Start bypasses the operational wake-coalescing window, so an idle first mate reads it without the three-second batching delay.
   A Start on a task assigned to the first mate is held by no one and queues no `captain-start`: it hands the task to the first mate at once and queues `firstmate-task-handed` (`docs/task-graph.md`, "A task assigned to the first mate"), which bypasses the window the same way.
-  With the merge decision use on, Start leaves standing merge directions for the merge offer, except one heard from the person whose item names this task's kind, which the first mate cites with `direction` and `direction_item` to set merging before the task starts (`docs/delivery-rigor.md`, "Merging set at start from a direction"); otherwise only the person’s explicit words set merging for this task.
+  With the merge decision use on,
+  Start leaves standing merge directions for the merge offer,
+  except one the person confirmed whose item names this task's kind,
+  which the first mate cites with `direction` and `direction_item` to set merging before the task starts (`docs/delivery-rigor.md`,
+  "Merging set at start from a direction");
+  otherwise only the person’s explicit words set merging for this task.
   The first mate applies the other standing directions that bear on the task with `update_task` (`direction` names each one on the history line), then `start_now`, which finishes the held Start as the captain's own.
   The inbox row is the saved copy: after a quit the next shared tick (`resumePendingStarts`) shows the task Starting again, and the row is redelivered as every in-flight row is.
   Once `start_now` has finished it, the start runs behind the first mate's answer with the task queued (`docs/task-board.md`), so a quit before the crewmate begins leaves it for the next launch's ready sweep after its row is spent.
@@ -939,7 +956,9 @@ the store's side is `InboxStore`).
   `review-orphan`),
   a failed turn with no guidance to retry (`turn-failed`),
   a personal workspace commit that failed at a turn's end (`commit-failed`,
-  `docs/personal-panels.md`) and a failed task (`task-failed`);
+  `docs/personal-panels.md`),
+  a task whose record could not be saved (`record-refused`,
+  `docs/architecture.md`, "A refused write of a crewmate's record") and a failed task (`task-failed`);
   a settle the captain chose (`settled`:
   refusals,
   failures and discards,
@@ -1141,7 +1160,9 @@ Moved verbatim from `AGENTS.md` on 2026-09-24; `docs/README.md` lists this page.
   the client's final assistant text,
   never what its earlier messages streamed),
   never an earlier turn's text re-sent - so an empty-text end (job result,
-  card click) wakes nobody and the quiet watchdog covers a stuck turn;
+  card click) wakes nobody and the quiet watchdog covers a stuck turn,
+  unless that turn closed its crewmate's own unanswered consent card (`docs/report-sort.md`,
+  "A consent card closed unanswered");
   a report failing `reportPlausibility.ts` is a failed turn,
   never an outcome.
   Closing a task purges its lane and every wake whose `ref` names it (`InboxStore.purgeTask`, in the close's own transaction via `closeAndPurge`), a wake already in flight for a closed task is acked into a feed line, and a job outliving its task is a feed line; the replays in `tests/fixtures/replay/` pin the counts.

@@ -20,6 +20,7 @@ Infinitary peut aussi faire cette installation pour vous.
 À son premier lancement sur votre autre ordinateur, choisissez **Un autre ordinateur** et tapez l’adresse que vous utilisez avec SSH pour l’ordinateur sans écran, comme `you@vps`.
 Consultez [L’installer sur un autre ordinateur](/fr/first-launch/#set-it-up-on-another-computer).
 Cette page fait la même installation à la main, avec des commandes.
+Pour le faire avec un iPhone, un iPad ou un téléphone Android et sans autre ordinateur, voir [Configurer avec un téléphone seulement](#set-it-up-with-only-a-phone).
 
 ## Ce qu’il vous faut {#what-you-need}
 
@@ -87,6 +88,8 @@ Pour qu’il continue de s’exécuter après votre déconnexion, et qu’il dé
 sudo loginctl enable-linger <your account>
 ```
 
+Tant que cette ligne n’a pas été exécutée, Infinitary s’arrête environ dix secondes après votre déconnexion.
+
 Après la connexion, vous trouverez aussi cette commande dans **Réglages → Appareils** si l’ordinateur a encore besoin d’une autorisation pour démarrer avant votre connexion.
 Choisissez **Exécuter via SSH** pour l’exécuter depuis votre fenêtre, avec une clé SSH ou le mot de passe de ce compte.
 
@@ -144,6 +147,47 @@ Choisissez votre fournisseur et connectez-vous de la façon qu’il demande, sur
 Quand un abonnement peut répondre, la zone de message s’ouvre et votre second est prêt.
 Voir [Premier lancement](/fr/first-launch/#connect-a-subscription).
 
+## Configurer avec un téléphone seulement {#set-it-up-with-only-a-phone}
+
+Vous pouvez exécuter les commandes via SSH et piloter votre second depuis l’app Infinitary sur un iPhone, un iPad ou un téléphone Android.
+Pour l’instant, une étape demande encore, une fois, la fenêtre d’un autre ordinateur : connecter un abonnement.
+
+1. Installez Infinitary et démarrez-le, comme aux étapes 1 et 2 ci-dessus, avec la ligne de l’administrateur si la commande en affiche une.
+2. Ajoutez l’ordinateur à votre réseau Tailscale, pour que votre téléphone le joigne de partout :
+
+   ```sh
+   infinitary tailscale on
+   ```
+
+   La commande affiche la page de connexion de Tailscale sous forme de lien et de code à scanner.
+   Connectez-vous-y avec un compte Tailscale gratuit, et la commande indique quand l’ordinateur est sur le réseau.
+   Passez cette étape si l’ordinateur utilise déjà l’app Tailscale, ou si votre téléphone partage toujours son réseau local.
+3. Créez un code pour votre téléphone :
+
+   ```sh
+   infinitary link --phone
+   ```
+
+   Au-dessus du code, la commande vous avertit quand un téléphone sur un autre réseau ne peut pas joindre l’ordinateur.
+   En dessous, elle nomme ce qui reste à faire : un pare-feu à ouvrir ou un démarrage automatique à configurer.
+4. Installez Infinitary sur votre téléphone, choisissez **Scanner le code** et scannez-le.
+   Si le téléphone ne peut pas joindre l’ordinateur, appuyez sur **Activer Tailscale dans cette app** et connectez-vous avec le même compte Tailscale, ou utilisez l’app Tailscale.
+5. Connectez un abonnement, une fois, depuis la fenêtre d’un autre ordinateur : suivez-y les étapes 4 à 6 ci-dessus.
+   Vous pouvez retirer cet ordinateur ensuite.
+6. De retour sur votre téléphone, envoyez à votre second ce que vous voulez faire et l’adresse du dépôt de votre projet.
+   Il ajoute le projet et lance votre première tâche.
+
+Une fois un abonnement connecté, votre téléphone envoie des messages, répond aux cartes, approuve les fusions, suit les tâches et connecte Google.
+Ceci demande encore la fenêtre d’un ordinateur : ajouter ou renouveler un abonnement, se connecter à GitHub ou à un autre hébergeur de code, connecter les autres intégrations et confirmer le premier appareil autorisé à approuver des secrets.
+
+Sur un Mac ou un PC Windows devant lequel personne ne s’assoit, les mêmes commandes fonctionnent avec le chemin complet de l’app à la place de `infinitary` :
+
+- **Sur un Mac**, tapez `/Applications/Infinitary.app/Contents/MacOS/Infinitary`.
+  Il démarre à l’ouverture de session de votre compte : activez donc l’ouverture de session automatique de ce compte dans Réglages Système → Utilisateurs et groupes.
+  macOS ne propose l’ouverture de session automatique que si FileVault est désactivé ; si FileVault est activé, c’est le mot de passe saisi au démarrage du Mac qui ouvre la session du compte.
+- **Sur un PC Windows**, dans PowerShell, tapez `& "$env:LOCALAPPDATA\Programs\Infinitary\Infinitary.exe"`.
+  Il ne s’exécute que pendant que votre session est ouverte : ouvrez-la après chaque redémarrage et verrouillez l’écran au lieu de vous déconnecter.
+
 ## Si votre autre ordinateur a déjà un second {#if-your-other-computer-already-has-a-first-mate}
 
 Une fois qu’un abonnement répond sur un ordinateur, celui-ci n’affiche plus son premier lancement.
@@ -191,6 +235,7 @@ Le travail enregistré de votre second reste sur cet ordinateur.
 Si Secrets reste verrouillé au démarrage de votre second sous Linux, une carte apparaît dans chaque fenêtre.
 Tant que vous ne les déverrouillez pas, l’équipage ne peut pas utiliser les secrets enregistrés, les connexions des Intégrations ni les clés Google et MCP.
 Avec GNOME Keyring, saisissez le mot de passe du trousseau sur la carte, même depuis un autre ordinateur.
+Sur un téléphone ou une tablette, appuyez sur **Déverrouiller** dans l'avis sous la zone de message et saisissez-y le mot de passe.
 Avec KWallet ou KeePassXC, déverrouillez le stockage sur l’ordinateur Linux lui-même.
 La carte disparaît de toutes les fenêtres dès que Secrets s’ouvre.
 

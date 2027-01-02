@@ -97,7 +97,8 @@ Infinitary hỏi Antigravity xem gói của bạn cung cấp những mô hình n
 Các mô hình Orchestrator của Antigravity không được đưa vào, vì chính cài đặt của Antigravity chọn mô hình lập kế hoạch, mô hình thực thi và mức suy luận của chúng, còn Infinitary không thể chọn cũng không thể hiển thị những thứ đó.
 Các mô hình Claude trong gói của bạn bắt đầu ở **Không dùng** trong **Mô hình**, nên thủy thủ đoàn chỉ dùng hạn mức Claude trong gói của bạn sau khi bạn tự xếp một mô hình vào một mức.
 Trên bảng **Mô hình**, menu suy luận của mỗi mô hình Antigravity liệt kê các mức Antigravity cung cấp cho mô hình đó, gồm cả **Rất cao** và **Tối đa**, còn mô hình không cung cấp mức nào hiển thị **Mặc định của mô hình**.
-Hạn mức của nó được đọc mỗi năm phút khi đội của bạn làm việc trên đó, và khi bạn mở **Trí tuệ** hoặc nhấn **Làm mới**.
+Hạn mức của nó được đọc khi Infinitary khởi động rồi mỗi năm phút, như với Claude và Codex, và khi bạn mở **Trí tuệ** hoặc nhấn **Làm mới**.
+Trên máy Mac, việc đọc theo lịch đó cần Antigravity CLI 1.6.1 trở lên; với bản cũ hơn, chỉ lần đọc theo lịch bị bỏ qua.
 Google đặt cho mỗi nhóm mô hình một hạn mức hằng tuần riêng và, với một số gói, thêm một hạn mức năm giờ.
 Hàng hiển thị một đồng hồ cho mỗi hạn mức, tách riêng các mô hình Gemini với các mô hình Claude và GPT.
 Khi một nhóm hết hạn mức, chỉ những thủy thủ đang dùng mô hình của nhóm đó tạm dừng cho đến khi hạn mức được đặt lại, còn nhóm kia vẫn tiếp tục làm việc.
@@ -201,6 +202,7 @@ Amazon Bedrock và các kết nối API tùy chỉnh không được kiểm tra 
 Để kiểm tra một tài khoản ngay lập tức, mở menu **⋯** của tài khoản và chọn **Kiểm tra mô hình mới**.
 Việc này không dùng hạn mức, và sau đó hàng sẽ ghi **Vừa kiểm tra xong** hoặc lý do lần kiểm tra không chạy được.
 Việc kiểm tra vẫn chạy ngay cả khi thuyền phó hay thủy thủ đoàn của bạn đang làm việc trên tài khoản đó; nó chỉ chờ trong lúc thông tin đăng nhập của tài khoản đang được cập nhật, rồi tự kiểm tra lại.
+Với tài khoản Antigravity, việc kiểm tra còn chờ lần đọc hạn mức mà Infinitary tự chạy theo lịch kết thúc rồi mới chạy.
 Với tài khoản Codex hoặc Grok, hàng còn cho biết ngày của danh sách mô hình Infinitary có thể chạy.
 Với tài khoản Codex, hàng cho biết phiên bản Codex mà Infinitary đã dùng để hỏi, mọi mô hình tài khoản của bạn cung cấp mà Infinitary chưa chạy được, và mọi mô hình không bao giờ chạy được với tài khoản ChatGPT, chẳng hạn GPT-5.5.
 Với tài khoản Claude, hàng cho biết phiên bản Claude Code đã trả lời.

@@ -290,6 +290,15 @@ describe.skipIf(process.platform === "win32")("a task's container", () => {
     expect(asked).toEqual([]);
   });
 
+  // Bug: removing a computer said nothing was left there while its virtual machines stayed.
+  it("says which runtime of Windows still holds an environment it cannot reach", async () => {
+    const machine = join(root, "state", "hyperv", "workenv-1");
+    mkdirSync(machine, { recursive: true });
+    expect(await environments().sweep(() => false)).toEqual([]);
+    writeFileSync(join(machine, "kept.json"), "{}");
+    expect(await environments().sweep(() => false)).toEqual(["hyperv"]);
+  });
+
   it("holds its size in the line once, from before it starts until its close", async () => {
     const one = task("t1");
     mkdirSync(join(one.cwd, ".devcontainer"));

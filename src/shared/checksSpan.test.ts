@@ -36,6 +36,21 @@ describe("the checks cell's time", () => {
     expect(failed && checksSpanWords("failed", failed, read)).toBe("failed after 3m");
   });
 
+  // #3747: how long a draft's checks took would read as all of them, with some still to come.
+  it("gives no time to a draft whose checks start once it is ready", () => {
+    const checks = {
+      headSha: "0b91d32",
+      items: [
+        { name: "label", state: "success" as const },
+        { name: "lint", state: "skipped" as const, onReady: true as const },
+      ],
+      complete: true,
+      absenceDeclared: false,
+    };
+    const times = { ci: "green" as const, ciStartedAt: started, ciFinishedAt: finished };
+    expect(checksSpanOf({ ...times, headSha: "0b91d32", checks })).toBeNull();
+  });
+
   // The approved plan for a CI that takes few runs at once: checks their CI holds back say they
   // wait in its queue, timed from when the host created them, never that they run.
   it("says checks waiting in their CI's queue wait there, for as long as they have waited", () => {

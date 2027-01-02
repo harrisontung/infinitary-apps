@@ -172,6 +172,9 @@ Instala tú la app de contenedores y mantenla en marcha en cada computadora que 
 Antigravity ejecuta sus comandos en la propia computadora, así que no toma tareas en un proyecto así.
 En una Mac con Apple silicon, la lista también ofrece una máquina virtual con Linux o macOS en **Tart**, que instalas tú. La de macOS incluye Xcode.
 La primera máquina virtual de cada computadora descarga su sistema, a menudo decenas de gigabytes, y macOS permite como máximo dos máquinas virtuales con macOS a la vez en una Mac.
+En una PC con Windows, **WSL** y **Hyper-V** le dan en cambio a cada tarea un Linux propio, con la copia de la tarea dentro.
+Si Windows todavía no tiene activado uno de ellos, o no permite que tu cuenta use Hyper-V, la tarea no empieza e indica el comando que debes ejecutar en PowerShell.
+Claude tampoco toma tareas ahí, porque sus propias herramientas trabajan con los archivos de la computadora.
 Una tarea ya iniciada se queda donde está cuando cambias esto.
 
 ### Sandboxes en la nube {#cloud-sandboxes}
@@ -183,6 +186,10 @@ Para enviar allí todas las tareas nuevas de un proyecto, elige **Sandbox en la 
 Para enviar una sola tarea, díselo a tu primer oficial antes de que empiece, por ejemplo: "ejecuta la corrección de la documentación en un sandbox en la nube".
 Cuando apruebas un plan, el menú junto al botón también lo ofrece, en **Computadora**.
 
+Para enviar allí un tipo de trabajo, dale a tu primer oficial una directriz permanente, como «el trabajo de documentación se ejecuta en un sandbox en la nube».
+Si **Se ejecuta en** de un proyecto está en **Automático**, una tarea así empieza en un sandbox cuando el modelo que lee tus directrices considera que un sandbox puede hacerla, y en una computadora en los demás casos.
+Que una computadora esté ocupada nunca basta para enviar una tarea allí.
+
 Cuando eliges **Sandbox en la nube** para un proyecto, Infinitary nombra los proveedores a los que iría su código, que cobran a tu cuenta allí mientras un sandbox está en marcha.
 No envía nada allí antes de que presiones **Permitir**, y un proveedor que conectes después pide su propio sí.
 Cuando una sola tarea es la primera en ir, pregunta una tarjeta.
@@ -190,11 +197,16 @@ Dice cuál es el límite mensual y para cuántas tareas alcanza, más o menos.
 **Permitir** también cubre las tareas posteriores del proyecto, y **Ejecutar en una computadora** inicia la tarea en una computadora.
 Una tarea nueva va al primero de esos proveedores, en tu orden, cuya clave funciona y cuyo límite mensual tiene margen.
 Una tarea que ningún proveedor puede tomar espera, por ejemplo mientras se alcanzó el límite mensual o el proveedor está en pausa, y nunca se ejecuta en una computadora en su lugar.
+Eso vale para una tarea que tú o su proyecto enviaron allí.
+Una que una directriz permanente envía allí empieza en una computadora en su lugar, también mientras a su proyecto le falta tu **Permitir**.
+La tarjeta que lo pide cita la directriz, y **Ejecutar en una computadora** hace además que deje de preguntar por ese proyecto hasta que otra directriz envíe trabajo allí.
 Sus detalles dicen por qué espera y, después, qué proveedor la ejecuta y cuánto ha costado hasta ahora.
+En la animación de la tripulación, agrupada por computadora, los tripulantes de cada proveedor orbitan juntos bajo su nombre, y el resumen de un tripulante dice cuándo su sandbox está detenido.
 Una tarea que ya empezó se queda con su proveedor hasta que la saques de allí.
 Para hacerlo, presiona **Mover a una computadora** en su registro o díselo a tu primer oficial.
 Sus archivos y confirmaciones llegan a la computadora donde vive tu primer oficial, el sandbox se elimina cuando han llegado y la misma conversación sigue allí.
 Cuando un tripulante dice que a su sandbox le falta algo que el trabajo necesita, como Xcode, una tarjeta pregunta si mover la tarea.
+Una tarea que una directriz permanente envió allí se mueve sola.
 
 La clave de API se queda en [Secretos](/es/secrets/), en la computadora donde vive tu primer oficial, así que esa computadora ejecuta estas tareas.
 Por ahora tiene que ser una Mac o una computadora con Linux.
@@ -250,6 +262,7 @@ Los detalles de la tarea nombran esa rama, y cada tarjeta de fusión nombra la r
 
 - **solicitudes de incorporación de cambios**: cada cambio se ofrece como una solicitud de incorporación de cambios en GitHub, GitLab o Bitbucket.
 - **solicitudes de incorporación de cambios por lotes**: tus cambios aprobados se combinan en una solicitud de incorporación de cambios del lote, con una confirmación por cada cambio, y se fusionan cuando se superan sus comprobaciones.
+  En GitHub, una solicitud de incorporación de cambios abierta que tu tripulación revisó entra en el lote cuando la apruebas, con sus propias confirmaciones sin cambios, si las reglas del proyecto permiten confirmaciones de fusión.
 - **fusión local**: el cambio se fusiona en el proyecto en la computadora donde vive tu primer oficial, sin solicitud de incorporación de cambios.
 
 Un proyecto que solo se aloja en la computadora donde vive tu primer oficial ofrece solo **fusión local**.
@@ -292,6 +305,7 @@ Esta opción está activada en los proyectos nuevos.
 Cuando se propone una fusión, el modelo compara la tarjeta y la lista de archivos modificados con tus directrices permanentes, sin leer el contenido del diff.
 También lee el dibujo del riesgo de la tarjeta, así que una directriz puede nombrar sus calificaciones, como «fusiona sin preguntar un cambio calificado bajo en todo» o «pregúntame primero por cualquier cambio calificado alto en Deshacer»; una calificación que el tripulante omitió nunca cuenta como baja.
 Primero lee lo que cada directriz dice por sí misma sobre fusionar, así que una directriz sobre cómo se hace el trabajo, como el orden de tus capturas de pantalla, no aprueba ninguna fusión.
+Una directriz que permite fusionar cambios solo en una rama que nombra, como staging, no aprueba ninguna fusión en otra rama, y tampoco en esa rama salvo que sea main, master, trunk o develop.
 Si una directriz que permite fusionar cambios sin ti abarca este cambio, la aplicación fusiona la versión propuesta e indica qué directriz siguió.
 Si tus directrices dicen que se te pregunte, o prohíben a la aplicación fusionar este cambio, la fusión espera tu clic.
 Una directriz que prohíbe algunas fusiones, como «nunca fusiones tú los cambios de facturación», también las detiene en un proyecto que fusiona por sí solo, y allí un cambio también te espera cuando el modelo de decisiones no puede saber si esa directriz lo abarca.

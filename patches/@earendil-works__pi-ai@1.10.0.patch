@@ -186,7 +186,7 @@ index 704476da084be53d6aa194a5f774fa3ad47f5e9a..63d77337468453534f480c1c39837578
      requests: number;
      connectionsCreated: number;
 diff --git a/dist/api/openai-codex-responses.js b/dist/api/openai-codex-responses.js
-index 0f4e1a03accdd250f79d1221e54e90b4dd18e995..22f2392f9719ef0f6e358e6ee7ad2c8a89c62f58 100644
+index 0f4e1a03accdd250f79d1221e54e90b4dd18e995..bc9485b6c1efc342361ec0663845a811816e4b7f 100644
 --- a/dist/api/openai-codex-responses.js
 +++ b/dist/api/openai-codex-responses.js	
 @@ -12,7 +12,7 @@ import { getDeclaredTools, normalizeContext, resolveTranscript } from "../utils/
@@ -261,7 +261,85 @@ index 0f4e1a03accdd250f79d1221e54e90b4dd18e995..22f2392f9719ef0f6e358e6ee7ad2c8a
              // Fetch with retry logic for rate limits and transient errors
              let response;
              let lastError;
-@@ -1127,8 +1137,60 @@ function requestBodyWithoutInput(body) {
+@@ -310,7 +320,7 @@ export const stream = (model, context, options) => {
+                         statusText: response.statusText,
+                     });
+                     const info = await parseErrorResponse(fakeResponse);
+-                    throw new Error(info.friendlyMessage || info.message);
++                    throw new CodexApiError(info.friendlyMessage || info.message, { status: response.status, code: info.code });
+                 }
+                 catch (error) {
+                     if (error instanceof Error) {
+@@ -351,6 +361,18 @@ export const stream = (model, context, options) => {
+         catch (error) {
+             output.stopReason = options?.signal?.aborted ? "aborted" : "error";
+             output.errorMessage = formatProviderError(normalizeProviderError(error));
++            // The answer's status and code, which the message's words do not carry.
++            if (output.stopReason === "error" && error instanceof CodexApiError && error.answered) {
++                const code = error.code ?? error.payload?.error?.type ?? error.payload?.response?.error?.type;
++                appendAssistantMessageDiagnostic(output, {
++                    type: "codex_error_answer",
++                    timestamp: Date.now(),
++                    details: {
++                        ...(typeof error.status === "number" ? { status: error.status } : {}),
++                        ...(typeof code === "string" ? { code } : {}),
++                    },
++                });
++            }
+             stream.push({ type: "error", reason: output.stopReason, error: output });
+             stream.end();
+         }
+@@ -499,15 +521,21 @@ async function processStream(response, output, stream, model, grammarToolInputPr
+     });
+ }
+ class CodexApiError extends Error {
++    status;
+     code;
+     payload;
+     constructor(message, options) {
+         super(message);
+         this.name = "CodexApiError";
++        this.status = options?.status;
+         this.code = options?.code;
+         this.payload = options?.payload;
+         this.cause = options?.cause;
+     }
++    /** Whether the service sent this error, not a check made before the request. */
++    get answered() {
++        return this.status !== undefined || this.payload !== undefined;
++    }
+ }
+ class CodexProtocolError extends Error {
+     payload;
+@@ -536,6 +564,10 @@ function isWebSocketConnectionLimitReachedError(error) {
+ function isPreviousResponseNotFoundError(error) {
+     return error instanceof CodexApiError && error.code === PREVIOUS_RESPONSE_NOT_FOUND_CODE;
+ }
++function eventStatus(event) {
++    const status = event.status ?? event.status_code;
++    return typeof status === "number" ? status : undefined;
++}
+ function extractCodexEventError(event) {
+     const nested = event.error && typeof event.error === "object" ? event.error : undefined;
+     return {
+@@ -562,6 +594,7 @@ async function* mapCodexEvents(events, output, model, onProviderStreamEvent) {
+         if (type === "error") {
+             const { code, message } = extractCodexEventError(event);
+             throw new CodexApiError(`Codex error: ${message || code || JSON.stringify(event)}`, {
++                status: eventStatus(event),
+                 code,
+                 payload: event,
+             });
+@@ -570,7 +603,7 @@ async function* mapCodexEvents(events, output, model, onProviderStreamEvent) {
+             const response = event.response;
+             const code = response?.error?.code;
+             const message = response?.error?.message;
+-            throw new CodexApiError(message || "Codex response failed", { code, payload: event });
++            throw new CodexApiError(message || "Codex response failed", { status: eventStatus(event), code, payload: event });
+         }
+         if (type === "response.done" || type === "response.completed" || type === "response.incomplete") {
+             const response = event.response;
+@@ -1127,8 +1160,60 @@ function requestBodyWithoutInput(body) {
      const { input: _input, previous_response_id: _previousResponseId, max_output_tokens: _maxOutputTokens, ...rest } = body;
      return rest;
  }
@@ -324,7 +402,7 @@ index 0f4e1a03accdd250f79d1221e54e90b4dd18e995..22f2392f9719ef0f6e358e6ee7ad2c8a
  }
  function requestBodiesMatchExceptInput(a, b) {
      return JSON.stringify(requestBodyWithoutInput(a)) === JSON.stringify(requestBodyWithoutInput(b));
-@@ -1206,7 +1268,7 @@ async function processWebSocketStream(url, body, headers, output, stream, model,
+@@ -1206,7 +1291,7 @@ async function processWebSocketStream(url, body, headers, output, stream, model,
          }
      }
      try {
@@ -333,6 +411,29 @@ index 0f4e1a03accdd250f79d1221e54e90b4dd18e995..22f2392f9719ef0f6e358e6ee7ad2c8a
          await processResponsesStream(startWebSocketOutputOnFirstEvent(mapCodexEvents(parseWebSocket(socket, options?.signal, idleTimeoutMs), output, model, options?.onProviderStreamEvent), onStart), output, stream, model, {
              serviceTier: options?.serviceTier,
              grammarToolInputProperties,
+@@ -1243,11 +1328,13 @@ async function parseErrorResponse(response) {
+     const raw = await response.text();
+     let message = raw || response.statusText || "Request failed";
+     let friendlyMessage;
++    let errorCode;
+     try {
+         const parsed = JSON.parse(raw);
+         const err = parsed?.error;
+         if (err) {
+             const code = err.code || err.type || "";
++            errorCode = typeof code === "string" && code ? code : undefined;
+             if (/usage_limit_reached|usage_not_included|rate_limit_exceeded/i.test(code) || response.status === 429) {
+                 const plan = err.plan_type ? ` (${err.plan_type.toLowerCase()} plan)` : "";
+                 const mins = err.resets_at
+@@ -1260,7 +1347,7 @@ async function parseErrorResponse(response) {
+         }
+     }
+     catch { }
+-    return { message, friendlyMessage };
++    return { message, friendlyMessage, code: errorCode };
+ }
+ // ============================================================================
+ // Auth & Headers
 diff --git a/dist/api/openai-completions-reasoning.d.ts b/dist/api/openai-completions-reasoning.d.ts
 index f3a8b0a33c4847b3f5da51236eae1433a2e70078..3bc1529bb8535c41ca08f8d741ec11d9ef467458 100644
 --- a/dist/api/openai-completions-reasoning.d.ts

@@ -9,6 +9,7 @@ import { CARD_PICTURE_HOST, parseCardPictureFileName } from "../../src/shared/ca
 import { APP_FRAME_SCHEME } from "../../src/shared/csp";
 import * as m from "../../src/shared/i18n/messages.generated";
 import { PICTURE_STRIP_SHOWN } from "../../src/shared/plugins/bridge";
+import { keepNames } from "../helpers/keptNames";
 import { cardBody, cardBodyElement, cardBodySelector } from "./frames";
 import { type LaunchedApp, launchApp } from "./launch";
 import { pseudoBox, within } from "./layout";
@@ -497,9 +498,12 @@ test("a right-click opens the picture's menu: Copy, Save to Downloads, and Esc c
   );
   const sha256 = (bytes: Buffer) => createHash("sha256").update(bytes).digest("hex");
   await page.mouse.click(inside.x, inside.y, { button: "right" });
+  // The line says what the menu did for four seconds, then turns back to the hint.
+  const line = viewer(page).locator("[data-picture-hint]");
+  const saidOnSave = await keepNames(line);
   await menu.getByRole("menuitem", { name: m.uiPictureViewerSaveToDownloads() }).click();
   await expect(menu).toHaveCount(0);
-  await expect(viewer(page).locator("[data-picture-hint]")).toHaveText(cardFileSavedWords(savedAs));
+  await expect.poll(saidOnSave).toContain(cardFileSavedWords(savedAs));
   expect(sha256(readFileSync(join(downloads, savedAs)))).toBe(sha256(own));
   // ⌘S saves it too. The same picture saved again is the file already there,
   // so the first copy goes before the key brings it back.
@@ -512,8 +516,9 @@ test("a right-click opens the picture's menu: Copy, Save to Downloads, and Esc c
   if (DISPOSABLE_DESKTOP) {
     await app.evaluate(({ clipboard }) => clipboard.clear());
     await page.mouse.click(inside.x, inside.y, { button: "right" });
+    const saidOnCopy = await keepNames(line);
     await menu.getByRole("menuitem", { name: m.uiPictureViewerCopyPicture() }).click();
-    await expect(viewer(page).locator("[data-picture-hint]")).toHaveText(m.uiPictureViewerCopied());
+    await expect.poll(saidOnCopy).toContain(m.uiPictureViewerCopied());
     await expect
       .poll(() => app.evaluate(({ clipboard }) => clipboard.readImage().getSize()))
       .toEqual({ width: WIDE_PICTURE.width, height: WIDE_PICTURE.height });

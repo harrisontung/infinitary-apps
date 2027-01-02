@@ -208,6 +208,7 @@ describe("electron-builder configuration", () => {
       "@mariozechner/clipboard-darwin-arm64",
       "@mariozechner/clipboard-darwin-x64",
       "better-sqlite3/prebuilds",
+      "node-pty/prebuilds",
       "onnxruntime-node/bin",
     ]) {
       expect(matches(unpacked(pkg), pattern), `${pkg} must match x64ArchFiles`).toBe(true);
@@ -367,6 +368,38 @@ describe("electron-builder configuration", () => {
         patterns.some((glob) => matches(file, glob)),
         `${file} must match asarUnpack`,
       ).toBe(true);
+  });
+
+  /**
+   * node-pty starts a program of its own beside its addon on macOS and a
+   * thread from its JS on Windows, neither of which the archive can give.
+   */
+  it("unpacks node-pty's programs and leaves its sources out", () => {
+    const patterns = asarUnpackPatterns(parsed);
+    const matches = universalMinimatch();
+    const left = (parsed.files as unknown[])
+      .filter((entry): entry is string => typeof entry === "string" && entry.startsWith("!"))
+      .map((glob) => glob.slice(1));
+    for (const file of [
+      "lib/worker/conoutSocketWorker.js",
+      "prebuilds/darwin-arm64/pty.node",
+      "prebuilds/darwin-x64/spawn-helper",
+      "prebuilds/win32-x64/conpty/OpenConsole.exe",
+    ]) {
+      const path = `node_modules/node-pty/${file}`;
+      expect(
+        patterns.some((glob) => matches(path, glob)),
+        `${path} must match asarUnpack`,
+      ).toBe(true);
+      expect(
+        left.some((glob) => matches(path, glob)),
+        `${path} must ship`,
+      ).toBe(false);
+    }
+    for (const file of ["src/unix/pty.cc", "prebuilds/win32-x64/conpty.pdb"])
+      expect(left.some((glob) => matches(`node_modules/node-pty/${file}`, glob))).toBe(true);
+    // A rebuild would put a second addon, built for one chip, ahead of these.
+    expect(parsed.npmRebuild).toBe(false);
   });
 
   it("covers koffi's darwin addons so the universal merge can skip-lipo them", () => {

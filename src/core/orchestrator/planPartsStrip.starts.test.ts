@@ -49,7 +49,7 @@ describe("the plan card's strip of when each part and step starts", () => {
   // The captain approves the plan and the first mate's start_plan files it: each part's task by
   // its declared id.
   const fileChain = async (h: Harness) => {
-    h.supervisor.cardActions.act(h.plan.id, "build");
+    h.supervisor.cardActions.act(h.plan.id, "approve");
     await tick();
     const started = h.supervisor.startPlan(h.taskId);
     if ("refused" in started) throw new Error(started.refused);
@@ -477,7 +477,7 @@ describe("the plan card's strip of when each part and step starts", () => {
 
   it("reads a need on an earlier plan's step as the captain finishing it", async () => {
     const h = await plannerWithPlanCard();
-    h.supervisor.cardActions.act(h.plan.id, "build");
+    h.supervisor.cardActions.act(h.plan.id, "approve");
     await tick();
     const [step] = stepsOf(h.supervisor.startPlan(h.taskId));
     const { taskId } = await h.supervisor.intake.commission({
@@ -584,7 +584,7 @@ describe("the plan card's strip of when each part and step starts", () => {
     expect(listed).toContain(`<p class="inf-plan-careful-why">${PHONE.review}</p>`);
 
     // What start_plan files for that answer starts at once, both parts together.
-    h.supervisor.cardActions.act(h.plan.id, "build", "chrome", {
+    h.supervisor.cardActions.act(h.plan.id, "approve", "chrome", {
       answers: [{ name: "show-chain", values: ["draw"], changed: true }],
     });
     await tick();

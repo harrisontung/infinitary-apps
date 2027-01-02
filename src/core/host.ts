@@ -6,7 +6,7 @@ import type { SecretsUnlock } from "@shared/secretsUnlock";
 import type { TaskBrowserField, TaskBrowserInput } from "@shared/taskBrowser";
 import type { BuildFlavor } from "@shared/userDataFolders";
 import type { VoiceDownloadProgress } from "@shared/voice";
-import type { BrowserKey } from "./browser/keys";
+import type { BrowserKey, HostTyped } from "./browser/keys";
 import type { BrowserNode } from "./browser/outline";
 import type { LinkPreviewDrawer } from "./cardLinks/linkPreview";
 import type { MediaProbe, TypefaceProbe } from "./pi/cardImages";
@@ -220,6 +220,9 @@ export const CLIENT_CERTIFICATE_REFUSED = "ERR_BAD_SSL_CLIENT_AUTH_CERT";
 /** An element's place on the page, in the page's own viewport pixels. */
 export type HostBrowserBox = { x: number; y: number; width: number; height: number };
 
+/** A place on a task browser page's viewport. */
+export type HostBrowserPoint = { x: number; y: number };
+
 /** What choosing an option from the element a ref names came to. */
 export type HostChosen =
   /** A native list took it. */
@@ -367,7 +370,9 @@ export type HostBrowserRefusal =
   | { kind: "certificate"; url: string; code: string }
   | { kind: "sign-in-box"; url: string }
   | { kind: "client-certificate"; url: string }
-  | { kind: "passkey"; url: string };
+  | { kind: "passkey"; url: string }
+  /** What the person's own Chrome keeps from a page: a file its `download` link gives, a form sent to a new window, and a file past the engine's size. */
+  | { kind: "page-file" | "form-window" | "file-size"; url: string };
 
 /**
  * Where a task browser's session sends every connection that is not to
@@ -540,17 +545,39 @@ export type HostBrowserPage = {
   nodes: () => Promise<BrowserNode[]>;
   /** Scroll an element into view and answer its box; null when it has none. */
   box: (target: number) => Promise<HostBrowserBox | null>;
+  /**
+   * Scroll an element into view and move the pointer to a part of it that no
+   * control, frame or other clickable part inside it, and nothing over it,
+   * covers: a click there reaches the element alone. `covered` when it has no
+   * such part, null when it has no box.
+   */
+  clearPoint: (target: number) => Promise<HostBrowserPoint | "covered" | null>;
   /** Give a file field these files, as a person's pick in a picker would. */
   setFiles: (target: number, paths: readonly string[]) => Promise<void>;
   /** A real left click at a point of the viewport. */
   click: (point: { x: number; y: number }) => Promise<void>;
   hover: (point: { x: number; y: number }) => Promise<void>;
-  /** Drag between elements sharing the viewport; false when either is absent. */
-  drag: (source: number, destination: number) => Promise<boolean>;
+  /**
+   * Drag between elements sharing the viewport; false when either is absent.
+   * With `clear`, the source is held as `clearPoint` finds it.
+   */
+  drag: (source: number, destination: number, options?: { clear?: boolean }) => Promise<boolean>;
   /** Focus an element; `selectAll` selects what it holds, so typing replaces it. */
   focus: (target: number, options?: { selectAll?: boolean }) => Promise<void>;
   /** Text typed into whatever has focus, as a person's typing would arrive. */
   insertText: (text: string) => Promise<void>;
+  /**
+   * Type at a field's own cursor, each character a key down and a key up,
+   * so a page that answers keys hears them. What the field holds stays, text
+   * the page selects as the field gets the focus too. A key that arrives once
+   * the field has lost the focus does nothing, unless the page moved the focus
+   * into another document, such as a frame, as the key was sent: then its key
+   * down or its key up goes there, never both. No key follows a key down that
+   * missed the field. No new character starts after `withinMs`, while the key
+   * up of the last one still goes. Answers how many characters' keys reached
+   * the field. A password field gets none.
+   */
+  typeKeys: (target: number, text: string, withinMs: number) => Promise<HostTyped>;
   press: (key: BrowserKey) => Promise<void>;
   scroll: (direction: "up" | "down" | "top" | "bottom") => Promise<void>;
   /**
@@ -758,9 +785,60 @@ export type HostBrowserInputAnswer = { copied?: string; menu?: true };
 /** One picture of a watched page: a JPEG as base64, at the page's own size. */
 export type HostBrowserFrame = { data: string; width: number; height: number };
 
+/**
+ * Why no tab can open in the person's own Chrome now (docs/task-browser.md,
+ * "The person's own Chrome"): it is `closed`, or open with `no-extension` of
+ * Infinitary's reaching this app; the extension is another version
+ * (`other-version`) or answers as one this app was never joined to
+ * (`not-trusted`); or Chrome has `no-window` to put a tab in, or gave
+ * `no-tab` that could be driven, or none in time.
+ */
+export type HostOwnChromeGap =
+  | "closed"
+  | "no-extension"
+  | "other-version"
+  | "not-trusted"
+  | "no-window"
+  | "no-tab";
+
+/** The person's own Chrome would not open a tab, for a named reason. */
+export class HostOwnChromeRefused extends Error {
+  constructor(readonly gap: HostOwnChromeGap) {
+    // i18n-exempt: a log line; the reader gets the words for its reason
+    super(`The person's own Chrome could not open a tab (${gap})`);
+    this.name = "HostOwnChromeRefused";
+  }
+}
+
+/** What the core asks of a browser it opens in the person's own Chrome, beside what it asks of any. */
+export type HostOwnChromeOpen = HostBrowserOpen & {
+  /** The tab group its tabs go in: whose they are, and its title. */
+  group: { task: string; title: string };
+  /** Names, each with every name under it, that its pages open no socket to: `allow` hears every request but a socket's. */
+  keepsFrom: readonly string[];
+  /** The person ended it in Chrome: from Chrome's own bar, or by closing its first tab. Told before its page is gone. */
+  onStopped: () => void;
+};
+
+/**
+ * The person's own Chrome, through Infinitary's extension in it: tabs it
+ * opens in the background and no others. It never starts Chrome, and its
+ * pages refuse every read of a cookie or of a page's storage.
+ */
+export type HostOwnChrome = {
+  /** Whether a tab can open now. */
+  ready: () => boolean;
+  /** Why none can open now, or nothing when one can. */
+  gap: () => Promise<HostOwnChromeGap | undefined>;
+  /** Throws `HostOwnChromeRefused` when none could open. */
+  open: (input: HostOwnChromeOpen) => Promise<HostBrowserPage>;
+};
+
 /** The host's task browser: absent on a host with no browser engine. */
 export type HostTaskBrowser = {
   open: (input: HostBrowserOpen) => Promise<HostBrowserPage>;
+  /** The person's own Chrome; absent where no one turned it on for this computer. */
+  own?: HostOwnChrome;
   /**
    * The captain's own pick of files for a page they hold, in the app's own
    * picker over the app's window: the files' paths, or none when they
@@ -915,6 +993,8 @@ export type HostCapabilities = {
      * password typed in a window on another computer; only Linux composes it.
      */
     keyringPassword?: import("./secrets/custody").KeyringPassword;
+    /** What a phone says to install where a Linux computer has no secret store at all. */
+    storeInstall?: () => Promise<{ install?: string; installRestarts?: boolean }>;
     /**
      * Whether the store's prompt has a screen to show on now, asked at each
      * Unlock and ask card: on Linux, whether this user's desktop session has

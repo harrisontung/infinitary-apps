@@ -16,8 +16,7 @@ import { changeCountFrom } from "../batches/countFrom";
 import { readingBatchBases } from "../batches/line";
 import type { TaskDelivery, TaskRecord } from "../storage/taskRecords";
 import type { TaskService } from "../tasks/taskService";
-import { readChangeReading } from "../workspace/changeReading";
-import { readFilesTree } from "../workspace/git";
+import { readChangeReading, readFilesTree, unreadable } from "../workspace/changeReading";
 
 /** Reads a version's change reading in a folder; null when it cannot be read. */
 export type ChangeReader = (repoDir: string, sha: string) => Promise<string | null>;
@@ -97,11 +96,11 @@ export function taskChangeReader(
           batchBases: bases,
           workingBranch: branchWorkGoesInto(record, project),
         })
-    ).catch(() => null);
+    ).catch(unreadable);
     if (here || !record.deviceId || !host.machines) return here;
     const there = await host.machines
       .revision(record.deviceId, record.id, sha, undefined, bases, true)
-      .catch(() => undefined);
+      .catch(unreadable);
     return there?.headSha === sha ? (there.changeReading ?? null) : null;
   };
 }
@@ -272,13 +271,13 @@ export async function carryPassedReview(options: {
   const read = options.read ?? readChangeReading;
   let reviewed = delivery.reviewChange ?? null;
   if (!reviewed) {
-    reviewed = await read(options.repoDir, delivery.reviewSha).catch(() => null);
+    reviewed = await read(options.repoDir, delivery.reviewSha).catch(unreadable);
     if (!reviewed) return false;
     options.tasks.delivery.recordChangeEvidence(options.taskId, { reviewChange: reviewed });
   }
   const stored = storedChangeReading(options.tasks.get(options.taskId)?.delivery, options.head);
   if (stored) return stored === reviewed;
-  const headReading = await read(options.repoDir, options.head).catch(() => null);
+  const headReading = await read(options.repoDir, options.head).catch(unreadable);
   if (!headReading || headReading !== reviewed) return false;
   const latest = options.tasks.get(options.taskId)?.delivery;
   options.tasks.delivery.recordChangeEvidence(options.taskId, {
@@ -340,11 +339,11 @@ async function storeFilesTrees(options: {
   const readReading = options.read ?? readChangeReading;
   for (const sha of [options.head, ...compared]) {
     if (!delivery.versionTrees?.[sha]) {
-      const tree = await readTree(options.repoDir, sha).catch(() => null);
+      const tree = await readTree(options.repoDir, sha).catch(unreadable);
       if (tree) trees[sha] = tree;
     }
     if (sha !== delivery.reviewSha && !readingOf(delivery, sha)) {
-      const reading = await readReading(options.repoDir, sha).catch(() => null);
+      const reading = await readReading(options.repoDir, sha).catch(unreadable);
       if (reading) readings[sha] = reading;
     }
   }

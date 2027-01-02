@@ -51,7 +51,7 @@ export const STAGE_MILESTONES = [
 ] as const;
 export type StageMilestone = (typeof STAGE_MILESTONES)[number];
 
-/** Why the successor the stage would prepare is not prepared, when it is not. */
+/** Why the entry the stage would prepare is not prepared, when it is not. */
 export type Unprepared = Extract<
   StageMiss,
   | "held-view"
@@ -66,10 +66,10 @@ export type Unprepared = Extract<
 /** How far the prepared page got with the selected card's current document. */
 export type PreparedDrawing = "current" | "stale" | "none" | "failed";
 
-/** What the stage knew, just before the selection, about the card it would bring up next. */
+/** What the stage knew, just before the selection, about the card it prepares. */
 export type PrepareFacts = {
-  /** The successor a close would bring up, and why it was not prepared. */
-  successor: { id: string; unprepared: Unprepared | null } | null;
+  /** The card pointed at, else the successor a close would bring up, and why it was not prepared. */
+  next: { id: string; unprepared: Unprepared | null } | null;
   /** The prepared slot's entry, if any. */
   warm: string | null;
 };
@@ -94,8 +94,7 @@ export function stageOutcome(
     return drawing === "stale" ? "stale" : "not-drawn";
   }
   if (!windowShown) return "window-hidden";
-  if (facts.successor?.id === selected.id && facts.successor.unprepared)
-    return facts.successor.unprepared;
+  if (facts.next?.id === selected.id && facts.next.unprepared) return facts.next.unprepared;
   return "other-card";
 }
 

@@ -64,6 +64,7 @@ import { AttachedFileChip, DictationMark, PastedTextChip } from "../design/voice
 import { isCardOverlayPage } from "../overlay/overlayPage";
 import { AnnotationPopovers, NO_NOTES, NoteAnchor, QueuedNotes } from "./AnnotationControls";
 import { FOLLOW_SLACK_PX } from "./CrewmateView";
+import { FilesElsewhere } from "./FilesElsewhere";
 import { LinkedText } from "./LinkedText";
 import type { CollectAnswers } from "./PrototypeBody";
 import { useAsking } from "./questionSend";
@@ -504,6 +505,7 @@ export function ReplyRow({
     >
       {lead}
       {!inThread && <QueuedNotes cardId={cardId} />}
+      <FilesElsewhere cardId={cardId} />
       {(pastes.length > 0 || attachedFiles.length > 0 || preparing) && (
         <div style={{ display: "flex", gap: "var(--space-2)", overflowX: "auto" }}>
           {pastes.map((paste) => (

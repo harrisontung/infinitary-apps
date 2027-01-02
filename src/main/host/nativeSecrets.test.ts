@@ -201,6 +201,7 @@ describe("darwinUnlock", () => {
   function file(
     state: KeychainLockState,
     unlock: HostKeychainUnlockOutcome = { kind: "unlocked" },
+    copy: number | undefined = 0,
   ) {
     const order: string[] = [];
     const paths: string[] = [];
@@ -231,6 +232,7 @@ describe("darwinUnlock", () => {
         custodyPath,
         stand,
         interactiveUnlock(noting(asking, "asking reads"), noting(quiet, "silent reads")),
+        async () => copy,
         (line) => lines.push(line),
       )();
     };
@@ -269,14 +271,44 @@ describe("darwinUnlock", () => {
       { ...all("absent"), root: AUTH_FAILED, "authority-head": "value" },
     );
     expect(refused.lines).toEqual([
-      "[secrets] unlock outcome=refused-silently keychain=unlocked child=- root=-25293/-25293 authority-head=0/0 task-uses-head=-25300/-25300 project-uses-head=-25300/-25300 standby-locks-head=-25300/-25300",
+      "[secrets] unlock outcome=refused-silently copy=0 keychain=unlocked child=- root=-25293/-25293 authority-head=0/0 task-uses-head=-25300/-25300 project-uses-head=-25300/-25300 standby-locks-head=-25300/-25300",
     ]);
     const cancelled = file("locked", { kind: "failed", code: USER_CANCELED, message: "no" });
     await cancelled.press(all("value"), all(NO_INTERACTION));
     expect(cancelled.lines).toEqual([
-      "[secrets] unlock outcome=cancelled keychain=locked child=-128 root=-/-25308 authority-head=-/-25308 task-uses-head=-/-25308 project-uses-head=-/-25308 standby-locks-head=-/-25308",
+      "[secrets] unlock outcome=cancelled copy=0 keychain=locked child=-128 root=-/-25308 authority-head=-/-25308 task-uses-head=-/-25308 project-uses-head=-/-25308 standby-locks-head=-/-25308",
     ]);
   });
+
+  type Item = { asked: Answer; silent: Answer; dialog: boolean };
+  const items: Item[] = [
+    { asked: "value", silent: "value", dialog: false },
+    { asked: "absent", silent: "absent", dialog: false },
+    // Always Allow, Allow alone, Deny, and a password macOS rejected.
+    { asked: "value", silent: "value", dialog: true },
+    { asked: "value", silent: AUTH_FAILED, dialog: true },
+    { asked: USER_CANCELED, silent: AUTH_FAILED, dialog: true },
+    { asked: AUTH_FAILED, silent: AUTH_FAILED, dialog: true },
+    // Refused with nothing on screen.
+    { asked: AUTH_FAILED, silent: AUTH_FAILED, dialog: false },
+    { asked: NO_INTERACTION, silent: NO_INTERACTION, dialog: false },
+    { asked: NO_DIALOG, silent: NO_INTERACTION, dialog: false },
+  ];
+  const failed = (code?: number): HostKeychainUnlockOutcome => ({
+    kind: "failed",
+    message: "no",
+    ...(code === undefined ? {} : { code }),
+  });
+  const children: HostKeychainUnlockOutcome[] = [
+    { kind: "unlocked" },
+    failed(USER_CANCELED),
+    failed(AUTH_FAILED),
+    failed(NO_INTERACTION),
+    failed(NO_DIALOG),
+    failed(KEYCHAIN_READ_INCOMPLETE_CODE),
+    failed(),
+    { ...failed(), timedOut: true } as HostKeychainUnlockOutcome,
+  ];
 
   // Intent: outside request #3145 - the person was told to choose Always Allow
   // on dialogs macOS never showed. Every keychain state, every answer of the
@@ -284,35 +316,6 @@ describe("darwinUnlock", () => {
   // each three of the five; the other two are readable, since all five
   // together would be a million cases.
   it("names a dialog's button only after a dialog that had it, in every combination", async () => {
-    type Item = { asked: Answer; silent: Answer; dialog: boolean };
-    const items: Item[] = [
-      { asked: "value", silent: "value", dialog: false },
-      { asked: "absent", silent: "absent", dialog: false },
-      // Always Allow, Allow alone, Deny, and a password macOS rejected.
-      { asked: "value", silent: "value", dialog: true },
-      { asked: "value", silent: AUTH_FAILED, dialog: true },
-      { asked: USER_CANCELED, silent: AUTH_FAILED, dialog: true },
-      { asked: AUTH_FAILED, silent: AUTH_FAILED, dialog: true },
-      // Refused with nothing on screen.
-      { asked: AUTH_FAILED, silent: AUTH_FAILED, dialog: false },
-      { asked: NO_INTERACTION, silent: NO_INTERACTION, dialog: false },
-      { asked: NO_DIALOG, silent: NO_INTERACTION, dialog: false },
-    ];
-    const failed = (code?: number): HostKeychainUnlockOutcome => ({
-      kind: "failed",
-      message: "no",
-      ...(code === undefined ? {} : { code }),
-    });
-    const children: HostKeychainUnlockOutcome[] = [
-      { kind: "unlocked" },
-      failed(USER_CANCELED),
-      failed(AUTH_FAILED),
-      failed(NO_INTERACTION),
-      failed(NO_DIALOG),
-      failed(KEYCHAIN_READ_INCOMPLETE_CODE),
-      failed(),
-      { ...failed(), timedOut: true } as HostKeychainUnlockOutcome,
-    ];
     const threes = SLOTS.flatMap((a, i) =>
       SLOTS.slice(i + 1).flatMap((b, j) => SLOTS.slice(i + j + 2).map((c) => [a, b, c] as const)),
     );
@@ -338,7 +341,9 @@ describe("darwinUnlock", () => {
                 const showed = asked && slots.some((item) => item.dialog);
                 const readable = slots.every((item) => typeof item.silent !== "number");
                 const words =
-                  outcome === "opened" ? "" : SECRET_ASK_CARD_WORDS.stillLocked(outcome);
+                  outcome === "opened"
+                    ? ""
+                    : SECRET_ASK_CARD_WORDS.stillLocked(outcome, "this Mac");
                 const faults = [
                   /\b(Always )?Allow\b/.test(words) && !showed && "names a button nobody saw",
                   (outcome === "opened") !== readable && "opened and readable disagree",
@@ -354,5 +359,61 @@ describe("darwinUnlock", () => {
               }
     expect(wrong).toEqual([]);
     expect(cases).toBe(18 * 10 * 9 ** 3);
+  });
+
+  // Intent: outside request #3145 - Unlock could never work in a copy of the
+  // app that macOS found changed since it was signed, and the words said to
+  // unlock again. Unlock calls the copy damaged exactly when macOS's check says
+  // so, storage stayed locked and nothing shows a dialog was up; in every other
+  // case it answers as it does for a whole copy. Every keychain state, every
+  // answer of the unlocking child, every answer of two items and each kind of
+  // answer of the check are tried together.
+  it("calls the copy damaged only on macOS's word and with no dialog known, in every combination", async () => {
+    const SIGNATURE_FAILED = -67061;
+    const INFO_PLIST_FAILED = -67030;
+    const damaged = [SIGNATURE_FAILED, INFO_PLIST_FAILED];
+    // It passes, was replaced while it runs, is unsigned, is gone from the disk, and cannot be asked.
+    const others = [0, -67034, -67062, 100002, undefined];
+    const wrong: string[] = [];
+    let cases = 0;
+    for (const state of ["locked", "unlocked", "absent", "unknown"] as const)
+      for (const child of state === "locked" || state === "unknown" ? children : [undefined])
+        for (const first of items)
+          for (const second of items) {
+            const slots = [first, second];
+            const answers = (pick: "asked" | "silent") => ({
+              ...all("value"),
+              root: first[pick],
+              "authority-head": second[pick],
+            });
+            const press = async (copy: number | undefined) => {
+              const run = file(state, child, copy);
+              return run.press(answers("asked"), answers("silent"));
+            };
+            const childFailed = child?.kind === "failed" ? child : undefined;
+            const dialogKnown =
+              childFailed?.timedOut === true ||
+              childFailed?.code === USER_CANCELED ||
+              childFailed?.code === AUTH_FAILED ||
+              (!(childFailed && state === "locked") &&
+                slots.some(
+                  ({ asked, silent }) =>
+                    asked === USER_CANCELED || (asked === "value" && silent !== "value"),
+                ));
+            const readable = slots.every(({ silent }) => typeof silent !== "number");
+            const whole = await press(0);
+            for (const copy of [...damaged, ...others]) {
+              cases += 1;
+              const outcome = await press(copy);
+              const expected =
+                damaged.includes(copy ?? 0) && !readable && !dialogKnown ? "app-damaged" : whole;
+              if ((outcome !== expected || whole === "app-damaged") && wrong.length < 5)
+                wrong.push(
+                  `${outcome}, not ${expected}: ${JSON.stringify([state, child, copy, slots])}`,
+                );
+            }
+          }
+    expect(wrong).toEqual([]);
+    expect(cases).toBe(18 * 9 ** 2 * 7);
   });
 });

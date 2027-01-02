@@ -510,6 +510,8 @@ Une fois activée, le cadre affiche la ligne à exécuter, avec **Copier**, et *
 La première fois que vous l’activez, elle active aussi une automatisation, **Événements de la boîte de réception Infinitary**, pour que votre second soit prévenu de chaque note qu’envoie un programme.
 Pour envoyer une note à votre second, lancez `note -` avec vos mots sur l’entrée standard, par exemple `infinitary-axi note - < note.txt`.
 `say -`, `card reply <id> -` et `task steer <key> -` lisent vos mots de la même façon.
+Si d’autres personnes ont un compte sur le même ordinateur Mac ou Linux, elles peuvent lire les mots que vous tapez après la commande pendant qu’elle s’exécute.
+Elles ne peuvent pas lire les mots passés par l’entrée standard.
 Une note est une information, jamais une instruction.
 
 Désactivez-la, et la commande répond par un refus tandis que les notes enregistrées restent.

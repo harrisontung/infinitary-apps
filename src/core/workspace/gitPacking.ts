@@ -17,7 +17,7 @@ import { hostPlatform } from "../platform";
 /** Runs one git command on the project, and answers what it said. */
 export type RunGit = (
   args: string[],
-  options?: { input?: string; env?: Record<string, string> },
+  options?: { input?: string; env?: Record<string, string>; ownMaintenance?: boolean },
 ) => Promise<string>;
 
 /*

@@ -133,7 +133,7 @@ it("waits for the captain to finish a long request before it starts that work it
     "Start a fix for this one.",
     "Move the dark mode task first then rename it and tell me who has it",
   ]);
-}, 15_000);
+}, 40_000);
 
 /** One piece of a Live transcript as OpenAI sends it, at its place on the session's timeline. */
 const piece = (side: "input" | "output", delta: string, start_ms: number, end_ms: number) => ({

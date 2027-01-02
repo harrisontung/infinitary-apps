@@ -6,6 +6,7 @@ import { type CardFileKind, VIEWABLE_HEAD_BYTES, viewableType } from "@shared/vi
 import { heldOriginal } from "../browser/downloadKeys";
 import { isProtectedFile, type ProtectedPlaces, protectedFileMessage } from "../files/fileReach";
 import { HANDOVER_FILE_BYTES, sha256OfFile } from "../tasks/handoverFiles";
+import { resolveCommit } from "../workspace/changeReading";
 import { git, writeGitBlob } from "../workspace/git";
 import { type FirstmateCardFolders, firstmateEvidenceFile, resolvedTasks } from "./cardImages";
 
@@ -243,11 +244,7 @@ export async function keepStoryFiles(
   for (const file of files) {
     if (file.madeFrom !== undefined) {
       const made = file.madeFrom;
-      const known = await git(root.worktree, ["cat-file", "-e", `${made}^{commit}`]).then(
-        () => true,
-        () => false,
-      );
-      if (!known)
+      if (!(await resolveCommit(root.worktree, made)))
         throw new Error(
           `Story refused: madeFrom ${made} for ${file.path} is not a commit in this project; give the full id of the version it was made from.`,
         );

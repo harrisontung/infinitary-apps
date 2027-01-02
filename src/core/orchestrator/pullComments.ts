@@ -133,7 +133,7 @@ export class PullComments {
 
   /**
    * The comments new since the cursor, left out the task's own and the
-   * app's story comment, read after GitHub answers so a reply sent during
+   * app's story comments, read after GitHub answers so a reply sent during
    * the reading counts as the task's own; undefined while the pull request has not changed
    * since the cursor's reading, so no comment is asked for.
    */

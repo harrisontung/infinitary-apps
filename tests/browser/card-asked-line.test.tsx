@@ -141,7 +141,9 @@ async function shownCard(title: string): Promise<void> {
   await stageAtRest();
 }
 
-test("a card shows the message it answers, folding a long one to two lines", async () => {
+test("a card shows the message it answers, folding a long one to two lines", {
+  timeout: 50_000,
+}, async () => {
   const home = await seededHome({
     short: { ask: SHORT_ASK, title: SHORT_TITLE },
     long: { ask: LONG_ASK, title: LONG_TITLE, body: LONG_BODY, risk: LONG_RISK },

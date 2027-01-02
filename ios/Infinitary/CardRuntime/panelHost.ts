@@ -20,6 +20,7 @@ import {
   PANEL_DRAFT_ACTION,
   PANEL_LINE_PEEK_ACTION,
   PANEL_OPEN_SETTINGS_ACTION,
+  PANEL_REST_ACTION,
   panelDraftSchema,
 } from "../../../src/shared/plugins/panelActionIds";
 import { PANEL_DRAFT_MAX } from "../../../src/shared/personal/contracts";
@@ -34,7 +35,7 @@ import { changesSettings, panelPageActions, type PhonePagePanel, phonePanelChang
 import { pageScheme } from "./pageScheme";
 import { panelSettling } from "./panelSettling";
 import { personPress } from "./personPress";
-import { phonePanelStore, phoneReads } from "./phoneReads";
+import { nativeAnswer, phonePanelStore, phoneReads } from "./phoneReads";
 import { phonePressRule } from "./pressRule";
 import { phoneTextRule, textScale } from "./textSize";
 import { type PhoneColorTheme, phoneThemeRule } from "./themeRule";
@@ -133,7 +134,7 @@ function pluginIdOf(panel: Input["panel"]): string {
 const native = (message: unknown) =>
   (window as unknown as { webkit: { messageHandlers: { panelHost: NativeHost } } }).webkit.messageHandlers.panelHost.postMessage(message);
 /** Asks the computer through native code, which passes only the channels the phone may ask for panels. */
-const ask = (channel: string, args: unknown[]) => native({ type: "ask", channel, args });
+const ask = (channel: string, args: unknown[]) => nativeAnswer(native({ type: "ask", channel, args }));
 
 /** The page's reads and store asks, watched so native code hears once the panel has drawn their answers. */
 const settling = panelSettling(ask);
@@ -260,6 +261,7 @@ async function onPointAction(id: string, value: unknown): Promise<unknown> {
       if (typeof arg?.cardId !== "string" || !(await pressed())) return false;
       return native({ type: "point", op: "card", cardId: arg.cardId });
     case "point.peekTask":
+    case PANEL_REST_ACTION:
     case PANEL_LINE_PEEK_ACTION:
       return undefined;
     default:

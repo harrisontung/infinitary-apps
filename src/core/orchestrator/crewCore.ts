@@ -39,6 +39,7 @@ import type { SettleOwners } from "./settleOwners";
 import type { CrewStarts } from "./starts";
 import type { TaskMoves } from "./taskMoves";
 import type { TaskPlacement } from "./taskPlacement";
+import type { UnsavedWrites } from "./unsavedWrites";
 import type { TypedWake } from "./wakes";
 import type { WorkPostures } from "./workPosture";
 
@@ -74,6 +75,8 @@ export type CrewCore = {
   readonly hostOps: HostOps;
   readonly facts: CrewFacts;
   readonly toolHooks: CrewToolHooks;
+  /** The writes a crewmate's record refused, tried again on every pass (`UnsavedWrites`). */
+  readonly unsaved: UnsavedWrites;
 
   readonly briefs: CrewBrief;
   readonly buildRows: BuildRows;

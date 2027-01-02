@@ -73,9 +73,23 @@ export function servedDecision(
 }
 
 function decisionData(data: Record<string, unknown> | null): Record<string, unknown> | null {
-  if (!data || !("observation" in data)) return data;
-  const { observation: _alias, ...rest } = data;
+  const served = askedPermission(data);
+  if (!served || !("observation" in served)) return served;
+  const { observation: _alias, ...rest } = served;
   return rest;
+}
+
+/**
+ * An event's data as an agent reads it. The stored `permission` mark says
+ * the card asked one of its own crewmate (`asksPermission`), and rides a no
+ * and a withdrawal as it rides a yes, so it is served as what the card
+ * asked. The record keeps the stored name: an earlier version of the app
+ * keeps the answer from other tasks by it (`besidesPermissions`).
+ */
+function askedPermission(data: Record<string, unknown> | null): Record<string, unknown> | null {
+  if (data?.permission !== true) return data;
+  const { permission: _mark, ...rest } = data;
+  return { ...rest, asked: "permission" };
 }
 
 /** The task's decisions dated inside the window, read by its kind and time index. */

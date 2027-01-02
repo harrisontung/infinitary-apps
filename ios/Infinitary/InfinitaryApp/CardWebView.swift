@@ -69,6 +69,8 @@ import SwiftUI
     var onDrawn: (() -> Void)?
     var onLink: ((URL) -> Void)?
     var onDraft: ((String) -> Void)?
+    /// A button of the card's own is about to send its choice.
+    var onPress: (() -> Void)?
     var onTask: ((String) -> Void)?
     /// A press on one of the body's sound clips' Listen buttons: the clip's served name, caption and length.
     var onSound: ((PhoneJSON) -> Void)?
@@ -561,7 +563,7 @@ import SwiftUI
         }
         // A cover answers nothing (it carries no actions), but its map's own buttons, Fit among them, stay pressable: a
         // read-only body locks every button in it.
-        var input: PhoneJSON = .object(["body": .string(card.body), "theme": .string(theme), "colorTheme": colorTheme?.frameValue ?? .null, "textScale": .number(textScale), "language": .string(PhoneWords.language), "readOnly": .bool(part == .facts || (part == .body && card.isPast)),
+        var input: PhoneJSON = .object(["body": .string(PhoneAllowMenu.body(card, homeTakes: session.cardDrafts.takesAllow)), "theme": .string(theme), "colorTheme": colorTheme?.frameValue ?? .null, "textScale": .number(textScale), "language": .string(PhoneWords.language), "readOnly": .bool(part == .facts || (part == .body && card.isPast)),
             "fill": fill, "actions": .array(part != .body ? [] : actions), "width": card.value["width"] == .null ? .string("wide") : card.value["width"],
             "keys": .array(keys.map(PhoneJSON.string)), "privateSites": .array(session.privateSites.map(PhoneJSON.string))])
         sentSites = session.privateSites
@@ -685,6 +687,7 @@ import SwiftUI
                 let words = session.changeRefusal ?? PhoneMessages.phoneCardWebChoiceInProgress()
                 notice = words; replyHandler(nil, words); return
             }
+            onPress?()
             Task {
                 defer { busy = false }
                 do {
@@ -709,7 +712,7 @@ import SwiftUI
             if channel == PhoneCardDirection.ask, !followsDirections { followsDirections = true; hearReads() }
             let args = payload["args"].list
             Task {
-                do { replyHandler(try await session.panelAsk(channel, args).foundation, nil) }
+                do { replyHandler(["json": try await session.panelAskText(channel, args)], nil) }
                 catch { replyHandler(nil, error.localizedDescription) }
             }
         case "data":

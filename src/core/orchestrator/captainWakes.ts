@@ -294,6 +294,8 @@ export type CaptainFacts =
   | {
       /** The captain pressed a setting's own card (`SettingPressCards`), and how the change went. */
       kind: "setting-change";
+      /** A standing direction's card instead (`DirectionCards`). */
+      what?: "direction";
       outcome: "applied" | "failed";
       title: string;
       reason?: string;
@@ -783,13 +785,13 @@ function standingSendWords(sent: WriteAskOutcome): string {
 
 /**
  * What the first mate does with a standing yes (docs/forge.md, "A yes that
- * still stands"): keep the card's words as the project's direction, heard
- * from the card, so a later write they cover names it as its allowance.
+ * still stands"): keep the card's words as the project's direction, confirmed
+ * by that click, so a later write they cover names it as its allowance.
  */
 function standingText(facts: Extract<WakeFacts, { kind: "card-choice" }>): string {
   if (!facts.standing || !facts.card.id) return "";
   // i18n-exempt: served to the first mate
-  return ` The captain's click ${standingSendWords(facts.standing.sent)} and asked to make that yes standing for project ${facts.standing.project.name} (${facts.standing.project.id}), in the words the card showed: "${facts.standing.covers}". Keep them now as one of that project's directions: ${seatTool("app_change")} direction, op add, scope ${facts.standing.project.id}, those words as text, from ${facts.card.id}. Revise a direction of that project that already says the same instead of adding a second.`;
+  return ` The captain's click ${standingSendWords(facts.standing.sent)} and asked to make that yes standing for project ${facts.standing.project.name} (${facts.standing.project.id}), in the words the card showed: "${facts.standing.covers}". Keep them now as one of that project's directions: ${seatTool("app_change")} direction, op add, scope ${facts.standing.project.id}, those words as text, from ${facts.card.id}. That click confirms it, so no card asks again. Revise a direction of that project that already says the same instead of adding a second.`;
 }
 
 /**
@@ -1194,9 +1196,21 @@ export const CAPTAIN_WORDS: KindWords<CaptainFacts> = {
           : `${CARD_CLOSED_STEER_PREFIX}"${facts.card.title}" (${facts.card.id}) without choosing.`,
   "project-change": (facts) =>
     `The captain answered the app’s project change card “${facts.title}”: ${facts.outcome}.${facts.reason ? ` ${facts.reason}` : ""} Read the current project values before starting work. This is an outcome, not permission for another change.`,
-  "setting-change": (facts) =>
+  "setting-change": (facts) => {
     // i18n-exempt: a wake served to the first mate, never shown to a person
-    `[fm-op] the captain pressed the app's card "${facts.title}": ${facts.outcome === "applied" ? "the setting is changed" : "nothing changed, and the card is up again with what stands now"}.${facts.reason ? ` ${facts.reason}` : ""} This is an outcome, not permission for another change.`,
+    const [applied, failed] =
+      facts.what === "direction"
+        ? [
+            "what it showed is saved",
+            "nothing was saved, and a card is up again if a direction still waits on their click",
+          ]
+        : [
+            "the setting is changed",
+            "nothing changed, and the card is up again with what stands now",
+          ];
+    // i18n-exempt: a wake served to the first mate, never shown to a person
+    return `[fm-op] the captain pressed the app's card "${facts.title}": ${facts.outcome === "applied" ? applied : failed}.${facts.reason ? ` ${facts.reason}` : ""} This is an outcome, not permission for another change.`;
+  },
   "project-setup": (facts) => renderProjectSetup(facts),
   "forge-sign-in": (facts) =>
     // i18n-exempt: a wake served to the first mate, never shown to a person

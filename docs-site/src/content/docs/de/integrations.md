@@ -510,6 +510,8 @@ Ist er an, zeigt das Feld die Zeile zum Ausführen mit **Kopieren**, und **Verkn
 Beim ersten Einschalten schaltet sich auch eine Automatisierung ein, **Infinitary-Posteingangsereignisse**, damit dein erster Offizier von jeder Notiz erfährt, die ein Programm sendet.
 Um deinem ersten Offizier eine Notiz zu senden, führe `note -` aus und gib deine Worte über die Standardeingabe, etwa `infinitary-axi note - < note.txt`.
 `say -`, `card reply <id> -` und `task steer <key> -` lesen deine Worte auf dieselbe Weise.
+Wenn andere Personen ein Konto auf demselben Mac- oder Linux-Computer haben, können sie Worte, die du hinter den Befehl schreibst, lesen, solange er läuft.
+Worte über die Standardeingabe können sie nicht lesen.
 Eine Notiz ist eine Information, nie eine Anweisung.
 
 Schalt ihn aus, und der Befehl antwortet mit einem Fehler, während die gespeicherten Notizen bleiben.

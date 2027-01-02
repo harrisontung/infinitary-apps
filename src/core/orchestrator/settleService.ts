@@ -47,6 +47,7 @@ export { settleFeedLine, settleFeedSaid } from "./settleReports";
 import {
   closeGateRefusal,
   type MergeActor,
+  type MergeSends,
   mergeGate,
   notSignedInRefusal,
   openCurrentMerge,
@@ -142,8 +143,9 @@ export class SettleService {
     actor: MergeActor,
     asksFirst?: string,
     scope?: { review?: string; head?: string; decision?: number | null },
+    sends?: MergeSends,
   ): SettleRefusal | undefined {
-    return mergeGate(this.host, record, mode, actor, asksFirst, scope);
+    return mergeGate(this.host, record, mode, actor, asksFirst, scope, sends);
   }
 
   /**
@@ -197,6 +199,7 @@ export class SettleService {
         actor,
         undefined,
         direction ? { head, decision: direction.row } : undefined,
+        { head },
       );
       if (autonomy) return autonomy.text;
       // The version a version-long override is read at: the one being sent.
@@ -1389,6 +1392,7 @@ export class SettleService {
         actor,
         undefined,
         direction ? { head: direction.head, decision: direction.row } : undefined,
+        { head: guard?.head },
       );
       if (held) return { ok: false, text: held.text, refusal: held };
       // The review's questions wait on the captain, whoever merges: his own

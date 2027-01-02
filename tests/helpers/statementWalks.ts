@@ -213,11 +213,15 @@ export const WALKS: Record<string, { walks: string[]; reason: string }> = {
       reason:
         "the job rows a previous process left, read once at start; each row goes once its end is told (JobEnds.recover)",
     },
-  "SELECT d.id, d.scope, d.text, d.origin, d.revision, d.retired, d.created_at AS createdAt, d.updated_at AS updatedAt, h.revision AS marked, h.heard AS heard, h.heard_at AS heardAt, u.task_id AS untilTask, u.task_key AS untilKey FROM directions d LEFT JOIN direction_heard h ON h.id = d.id AND h.revision = d.revision LEFT JOIN direction_until u ON u.id = d.id AND u.revision = d.revision ORDER BY d.created_at, d.id":
+  "SELECT d.id, d.scope, d.text, d.origin, d.revision, d.retired, d.created_at AS createdAt, d.updated_at AS updatedAt, h.revision AS marked, h.heard AS heard, h.heard_at AS heardAt, u.task_id AS untilTask, u.task_key AS untilKey, c.by AS confirmedBy, c.card AS confirmedCard, c.title AS confirmedTitle, c.at AS confirmedAt, c.paused_at AS pausedAt, w.revision AS askedOf, w.kind AS askKind, w.change AS askChange, w.card AS askCard, w.at AS askedAt FROM directions d LEFT JOIN direction_heard h ON h.id = d.id AND h.revision = d.revision LEFT JOIN direction_until u ON u.id = d.id AND u.revision = d.revision LEFT JOIN direction_confirmed c ON c.id = d.id AND c.revision = d.revision LEFT JOIN direction_waiting w ON w.id = d.id ORDER BY d.created_at, d.id":
     {
       walks: ["SCAN d USING INDEX sqlite_autoindex_directions_1", "USE TEMP B-TREE FOR ORDER BY"],
       reason: "one row per standing direction the captain keeps",
     },
+  "SELECT words, at FROM direction_left": {
+    walks: ["SCAN direction_left"],
+    reason: "one row per wording the captain turned down on a card",
+  },
   "SELECT * FROM projects ORDER BY created_at, id": {
     walks: ["SCAN projects", "USE TEMP B-TREE FOR ORDER BY"],
     reason: "one row per project the captain adds",

@@ -1,5 +1,3 @@
-import { agoShown } from "@shared/ago";
-import { formatDate, formatList } from "@shared/i18n/format";
 import * as m from "@shared/i18n/messages.generated";
 import type { CopyChange, CopySide, LinkedItem, SharedCopy } from "@shared/sharedCopies";
 import { useId, useState } from "react";
@@ -8,6 +6,14 @@ import { Button } from "../design/core/Button";
 import { openTask } from "../plugins/point/openTask";
 import { openPage } from "./AddressLink";
 import { Chevron } from "./Chevron";
+import {
+  copyDay,
+  copyFilesWords,
+  copyRefusal,
+  copySides,
+  lastReadWords,
+  readWords,
+} from "./copyWords";
 import { SETTINGS_QUIET_TEXT } from "./settingRows";
 import "./communityLists.css";
 
@@ -17,39 +23,6 @@ import "./communityLists.css";
  * the item's page: one line, and what changed, in the words of the tasks and
  * commits that did it. It never draws what is in a file.
  */
-
-/** The line a shared item's row and page open with. */
-export function copyLine({ version = "", copy }: LinkedItem): string {
-  switch (copy?.stands) {
-    case "yours":
-      return m.communityCopyYours({ version });
-    case "theirs":
-      return m.communityCopyTheirs({ version });
-    case "both":
-      return m.communityCopyBoth({ version });
-    // A copy that was read tells of its change, however the other one stands.
-    case "unread":
-      if (copy.yours) return m.communityCopyYours({ version });
-      return copy.theirs ? m.communityCopyTheirs({ version }) : m.communityMineShared({ version });
-    default:
-      return m.communityMineShared({ version });
-  }
-}
-
-/** What the line cannot vouch for, or null when both copies were read. */
-function readWords({ stands, failed, readAt }: SharedCopy): string | null {
-  switch (failed) {
-    case "signed-out":
-      return m.communityCopySignedOut();
-    case "gone":
-      return m.communityCopyGone();
-    case "unreachable":
-      return m.communityCopyUnreachable();
-    case undefined:
-      if (stands !== "unread") return null;
-      return readAt === undefined ? m.communityCopyReading() : m.communityCopyOwnUnread();
-  }
-}
 
 export function CopyStory({
   item: { kind, id, name },
@@ -72,6 +45,7 @@ export function CopyStory({
   // A change that comes after this one was settled starts closed: its line was never opened.
   if (open && !yours && !theirs) setOpen(false);
   const stale = readWords(copy);
+  const lastRead = lastReadWords(copy, Date.now());
   const keep = async () => {
     if (!yours) return;
     setSaving(true);
@@ -79,13 +53,7 @@ export function CopyStory({
       .link({ act: "keep", item: { kind, id }, seen: yours.seen })
       .catch(() => null);
     setSaving(false);
-    setError(
-      answer?.done
-        ? null
-        : answer?.why === "changed"
-          ? m.communityCopyKeepMoved()
-          : m.communityCopyNotSaved(),
-    );
+    setError(copyRefusal(answer) ?? null);
     await kept();
   };
   return (
@@ -96,9 +64,7 @@ export function CopyStory({
           role="status"
         >
           <span>{stale}</span>
-          {copy.failed && copy.readAt !== undefined && (
-            <span>{m.communityCopyLastRead({ ago: agoShown(copy.readAt, Date.now()) })}</span>
-          )}
+          {lastRead !== undefined && <span>{lastRead}</span>}
         </p>
       )}
       {(yours || theirs) && (
@@ -137,20 +103,9 @@ export function CopyStory({
       )}
       {open && (yours || theirs) && (
         <div id={told} className="fm-copy-told">
-          {yours && (
-            <Side
-              mark="yours"
-              {...(theirs ? { title: m.communityCopyYoursSide() } : {})}
-              side={yours}
-            />
-          )}
-          {theirs && (
-            <Side
-              mark="theirs"
-              {...(yours ? { title: m.communityCopyTheirsSide() } : {})}
-              side={theirs}
-            />
-          )}
+          {copySides(copy).map(({ id: mark, ...one }) => (
+            <Side key={mark} mark={mark} {...one} />
+          ))}
         </div>
       )}
       {proposed && (
@@ -165,15 +120,8 @@ export function CopyStory({
 }
 
 /** One copy's changes, in words, then the files they touched. A title names the copy when both changed. */
-function Side({
-  mark,
-  title,
-  side: { files, moreFiles, changes, moreChanges },
-}: {
-  mark: "yours" | "theirs";
-  title?: string;
-  side: CopySide;
-}) {
+function Side({ mark, title, side }: { mark: "yours" | "theirs"; title?: string; side: CopySide }) {
+  const { changes, moreChanges } = side;
   return (
     <section aria-label={title} data-copy-side={mark}>
       {title !== undefined && <h3>{title}</h3>}
@@ -188,15 +136,14 @@ function Side({
       )}
       {moreChanges > 0 && <p>{m.communityCopyMoreChanges({ count: moreChanges })}</p>}
       <p data-copy-files="" style={{ color: SETTINGS_QUIET_TEXT }}>
-        {moreFiles > 0
-          ? m.communityCopyFilesMore({ files: formatList(files), count: moreFiles })
-          : m.communityCopyFiles({ files: formatList(files) })}
+        {copyFilesWords(side)}
       </p>
     </section>
   );
 }
 
-function Told({ change: { words, at, by, url, task } }: { change: CopyChange }) {
+function Told({ change }: { change: CopyChange }) {
+  const { words, at, by, url, task } = change;
   const show = (taskId: string) => {
     const shell = useShellStore.getState();
     if (shell.view !== "home") shell.setView("home");
@@ -206,7 +153,7 @@ function Told({ change: { words, at, by, url, task } }: { change: CopyChange }) 
     <li>
       <bdi>{words}</bdi>
       <span className="fm-copy-by">
-        <time dateTime={new Date(at).toISOString()}>{formatDate(at, { dateStyle: "medium" })}</time>
+        <time dateTime={new Date(at).toISOString()}>{copyDay(change)}</time>
         {by !== undefined && <span>{m.communityByAuthor({ author: by })}</span>}
         {url !== undefined && (
           <button

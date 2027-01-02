@@ -6,7 +6,7 @@ import {
 } from "@shared/actionGate";
 import type { HookRun } from "@shared/hooks";
 import { hostPlatform } from "../platform";
-import { windowsWorkingCopyWord } from "./hookCommand";
+import { fileRunThere, windowsWorkingCopyWord } from "./hookCommand";
 import { type HookRunContext, runHook } from "./hookRunner";
 import {
   type HookEnd,
@@ -180,7 +180,9 @@ export async function afterCall(
  * One hook's end. A line that names a file of the crewmate's working copy to
  * cmd.exe never starts there (docs/hooks.md, "Paths on Windows"): only the
  * computer that runs it knows its shell, so the home that kept the line may
- * not have read the path.
+ * not have read the path. Neither does a person's hook that runs a file
+ * because of what this computer holds (`fileRunThere`), which the crewmate may
+ * have written since ("Programs that start another").
  */
 async function endOf(
   hook: HookRun,
@@ -188,7 +190,10 @@ async function endOf(
   context: HookRunContext,
 ): Promise<HookEnd> {
   const windows = (context.platform ?? hostPlatform()) === "win32";
-  const word = windows && hook.refuse === undefined ? windowsWorkingCopyWord(hook) : undefined;
+  const readable = hook.refuse === undefined;
+  const word =
+    (windows && readable ? windowsWorkingCopyWord(hook) : undefined) ??
+    (readable && !hook.organization ? await fileRunThere(hook, context.cwd) : undefined);
   if (word === undefined) return runHook(hook, input, context);
   // i18n-exempt: served to the crewmate's model as why its call stopped.
   const detail = `${word.slice(0, 200)} is a file from the project's folder with no kept copy`;

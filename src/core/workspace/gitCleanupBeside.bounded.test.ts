@@ -19,9 +19,22 @@ import { basename, join } from "node:path";
 import { setImmediate, setTimeout } from "node:timers/promises";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
-import { git } from "./git";
+import { createForgeResolver } from "../forge";
+import {
+  configureGitRoute,
+  environmentGitRoute,
+  hostEnv,
+  withTaskGitKey,
+  withTaskShell,
+} from "../hostEnv";
+import { appPathsFor } from "../paths";
+import { commitWorkspace } from "../personal/liveWorkspace";
+import { cleanupsSettled, git, shellForFolderRemotes } from "./git";
 import { cleanUp } from "./gitCleanup";
 import { mergePacks, type RunGit } from "./gitPacking";
+import { giveInside } from "./insideCopy";
+import { configureReceiverSettings } from "./receiverSettings";
+import { WorkspaceService } from "./workspaceService";
 
 // This file chains real git and is not about the utility-QoS clamp (tests/helpers/unclampedQos.ts).
 vi.mock("../utilityQos", async (importOriginal) =>
@@ -78,6 +91,8 @@ vi.setConfig({ testTimeout: 50_000 });
  * them, and that pack went with its cleanup.
  */
 
+// The launcher a crewmate's shell finds first would name the app's own git and its settings here.
+delete process.env.INFINITARY_GIT_DIR;
 const PROGRAMS = execFileSync("git", ["--exec-path"], { encoding: "utf8" }).trim();
 
 /** Git as a person runs it, starting no cleanup by itself. */
@@ -132,6 +147,9 @@ beforeAll(() => {
     ["gc.autoPackLimit", "1"],
     ["gc.autoDetach", "false"],
     ["maintenance.strategy", "gc"],
+    // A local merge's commit takes the project's own name, and a hosted runner has none.
+    ["user.name", "Test"],
+    ["user.email", "test@localhost"],
   ] as const)
     byHand(dir, ["config", name, value]);
 
@@ -573,6 +591,342 @@ describe("the app's git cleanup beside another", () => {
     await appCleansUp(gitFolder).finally(() => onceLookedAt.delete(lock));
     expect(readFileSync(lock, "utf8")).toBe(others);
     expect(looseFiles(gitFolder)).toEqual(before);
+  });
+});
+
+/** Lands a task's branch as the app does, and answers how it went in. */
+const land = async (dir: string, branch: string): Promise<string> => {
+  const data = appPathsFor(scratchDir("infinitary-cleanup-beside-data-"));
+  const task = { taskId: "", cwd: dir, branch, repoDir: dir };
+  return (await new WorkspaceService(data).landTaskWork(task)).mode;
+};
+
+/** The app's own commits and merges, each with what it answers once it did what it is here for. */
+const WRITES = [
+  {
+    what: "a local merge that moves the branch forward",
+    write: (dir: string) => land(dir, "unpushed"),
+    does: "fast-forward",
+  },
+  {
+    what: "a local merge that adds a merge commit",
+    write: (dir: string) => land(dir, "pushed"),
+    does: "merge",
+  },
+  {
+    what: "the commit of a turn in the personal workspace",
+    write: async (dir: string) => {
+      writeFileSync(join(dir, "panel"), "a panel\n");
+      return (await commitWorkspace(dir, "A panel")).committed ? "commit" : "nothing";
+    },
+    does: "commit",
+  },
+];
+/** A copy of the project where main has moved on since `pushed` began, for the write that needs it. */
+function copyToWrite(does: string): { dir: string; gitFolder: string } {
+  const copy = copyOfProject();
+  if (does === "merge") byHand(copy.dir, ["merge", "--quiet", "--ff-only", "unpushed"]);
+  return copy;
+}
+
+/*
+ * The rule, from the captain's words for INF-24358: a commit or merge the app makes never starts a
+ * git cleanup that can delete the last copy of a commit, folder or file, whatever repack runs there
+ * and however that one ends. Git started its own after each of them, which takes the unfinished
+ * pack of another repack for a lasting copy and deletes the loose files that pack holds.
+ */
+describe("a commit or merge the app makes beside a git cleanup", () => {
+  it.each(WRITES.flatMap((write) => ENDS.map((end) => ({ ...write, end }))))(
+    "loses nothing where $what comes while any other is half done, and that one $end",
+    async ({ write, does, end }) => {
+      const wrong: string[] = [];
+      // Which cleanup git starts by itself goes by the project's strategy.
+      const cases = Object.keys(OTHERS).flatMap((other) =>
+        ["gc", "geometric"].map((strategy) => ({ other: other as Other, strategy })),
+      );
+      await each(cases, async ({ other, strategy }) => {
+        const { dir } = copyToWrite(does);
+        byHand(dir, ["config", "maintenance.strategy", strategy]);
+        const beside = new Beside(dir, other);
+        await beside.halfDone();
+        expect(await write(dir)).toBe(does);
+        await cleanupsSettled();
+        const held: Held = new Map(made.named);
+        for (const line of byHand(dir, ["rev-list", "--objects", "HEAD"]).split("\n"))
+          held.set(line.split(" ")[0] ?? "", `HEAD ${line}`);
+        await (end === "finishes" ? beside.finish() : beside.stop());
+        const gone = await lost(dir, held);
+        if (gone.length > 0) wrong.push(`${other}, ${strategy}: ${gone.length} of ${held.size}`);
+      });
+      expect(cases).toHaveLength(20);
+      expect(wrong).toEqual([]);
+    },
+  );
+
+  // Nothing but these asks for a cleanup in a project with no remote, which the app never fetches.
+  it.each(WRITES.filter(({ does }) => does !== "commit"))(
+    "packs the project once $what is in",
+    async ({ write, does }) => {
+      const { dir, gitFolder } = copyToWrite(does);
+      byHand(dir, ["remote", "remove", "origin"]);
+      expect(looseFiles(gitFolder).length).toBeGreaterThan(0);
+      expect(await write(dir)).toBe(does);
+      await cleanupsSettled();
+      expect(looseFiles(gitFolder)).toEqual([]);
+      expect(byHand(dir, ["fsck", "--connectivity-only"])).not.toMatch(/missing|error/);
+    },
+  );
+});
+
+/** A crewmate's git: what its shell gives it on this computer, or inside its container. `since` happens once its session is open. */
+async function byCrew(
+  cwd: string,
+  args: string[],
+  where: "here" | "inside" = "here",
+  since = () => {},
+) {
+  // A run started from a crewmate's shell has these settings already, which would hide a loss.
+  for (const name of ["GIT_CONFIG_PARAMETERS", "GIT_CONFIG_COUNT"]) vi.stubEnv(name, undefined);
+  configureGitRoute({
+    endpoint: "http://127.0.0.1:9",
+    helper: "/unused",
+    hosts: () => [],
+    resetHosts: () => [],
+    taskKey: () => "/unused",
+    fetchKey: () => "/unused",
+    operationKey: () => ({ file: "/unused", done: () => {} }),
+  });
+  try {
+    const shell = await shellForFolderRemotes(withTaskGitKey(undefined, "task"), cwd);
+    since();
+    const inside = environmentGitRoute("task")?.parameters.join(" ");
+    const env =
+      where === "here"
+        ? withTaskShell(hostEnv(), shell)
+        : { ...process.env, GIT_CONFIG_PARAMETERS: inside };
+    const ran = spawn("git", args, { cwd, env, stdio: "ignore" });
+    expect(await new Promise((ended) => ran.once("close", ended))).toBe(0);
+  } finally {
+    configureGitRoute(undefined);
+    vi.unstubAllEnvs();
+  }
+}
+
+/** A crewmate's commit in the working copy at `dir`. */
+async function crewCommits(dir: string, where?: "inside"): Promise<string> {
+  writeFileSync(join(dir, "work"), "a crewmate's work\n");
+  await byCrew(dir, ["add", "work"], where);
+  await byCrew(dir, ["commit", "--quiet", "-m", "A crewmate's work"], where);
+  return byHand(dir, ["log", "-1", "--format=%s"]);
+}
+
+/** A clone whose origin is the folder `dir`, with a commit on `work` that `dir` lacks. */
+function cloneWithWork(dir: string): string {
+  const from = join(realpathSync(scratchDir("infinitary-cleanup-beside-from-")), "clone");
+  byHand(made.dir, ["clone", "--quiet", "--no-local", made.dir, from]);
+  byHand(from, ["remote", "set-url", "origin", dir]);
+  byHand(from, ["switch", "--quiet", "--create", "work"]);
+  writeFileSync(join(from, "work"), "work to push\n");
+  byHand(from, ["add", "work"]);
+  byHand(from, ["commit", "--quiet", "-m", "Work to push"]);
+  return from;
+}
+
+/** A host's own git over SSH: none of the variables here reach it, and it runs nothing but a plain receiving end. */
+let ssh = "";
+beforeAll(() => {
+  const at = scratchDir("infinitary-cleanup-beside-host-");
+  configureReceiverSettings(join(at, "push-receiver.gitconfig"));
+  ssh = join(at, "ssh");
+  const script = `#!/bin/sh
+for asked; do :; done
+case "$asked" in
+"git-receive-pack '"*) ;;
+*) echo "refused: $asked" >&2; exit 1;;
+esac
+exec env -i PATH="$PATH" HOME="$HOME" sh -c "$asked"
+`;
+  writeFileSync(ssh, script, { mode: 0o755 });
+  return () => configureReceiverSettings(undefined);
+});
+
+/** A clone with work to push whose origin pushes to the folder `dir` and to a host, and what both hold of it. */
+function cloneForBoth(dir: string): { from: string; held: () => string } {
+  const from = cloneWithWork(dir);
+  const host = join(from, "../host.git");
+  byHand(from, ["init", "--quiet", "--bare", host]);
+  byHand(from, ["config", "core.sshCommand", `'${ssh}'`]);
+  byHand(from, ["config", "ssh.variant", "simple"]);
+  byHand(from, ["remote", "set-url", "--add", "--push", "origin", dir]);
+  byHand(from, ["remote", "set-url", "--add", "--push", "origin", `host.example:${host}`]);
+  const last = (at: string) => byHand(at, ["log", "-1", "--format=%s", "work"]);
+  return { from, held: () => `${last(dir)}, ${last(host)}` };
+}
+
+/** What a crewmate's git writes, and what a push writes at its other end, each with the last commit it leaves there. */
+const ELSEWHERE = [
+  {
+    what: "a commit a crewmate makes in its shell",
+    write: (dir: string) => crewCommits(dir),
+    does: "A crewmate's work",
+  },
+  {
+    what: "a commit a crewmate makes in its container",
+    write: (dir: string) => crewCommits(dir, "inside"),
+    does: "A crewmate's work",
+  },
+  {
+    what: "a push the app makes into a folder",
+    write: async (dir: string) => {
+      const path = cloneWithWork(dir);
+      const host = { kind: "git", name: null } as const;
+      await createForgeResolver({})({ path, origin: dir, host }).openChange({
+        branch: "work",
+        title: "Work to push",
+        body: "",
+      });
+      return byHand(dir, ["log", "-1", "--format=%s", "work"]);
+    },
+    does: "Work to push",
+  },
+  {
+    what: "a push a crewmate makes into a folder",
+    write: async (dir: string) => {
+      await byCrew(cloneWithWork(dir), ["push", "--quiet", "origin", "work"]);
+      return byHand(dir, ["log", "-1", "--format=%s", "work"]);
+    },
+    does: "Work to push",
+  },
+  {
+    what: "a push a crewmate makes into a folder by its address",
+    write: async (dir: string) => {
+      const from = cloneWithWork(dir);
+      byHand(from, ["remote", "remove", "origin"]);
+      await byCrew(from, ["push", "--quiet", dir, "work"]);
+      return byHand(dir, ["log", "-1", "--format=%s", "work"]);
+    },
+    does: "Work to push",
+  },
+  {
+    what: "a push a crewmate makes to a remote it added once its session was open",
+    write: async (dir: string) => {
+      const from = cloneWithWork(dir);
+      byHand(from, ["remote", "remove", "origin"]);
+      await byCrew(from, ["push", "--quiet", "later", "work"], "here", () =>
+        byHand(from, ["remote", "add", "later", dir]),
+      );
+      return byHand(dir, ["log", "-1", "--format=%s", "work"]);
+    },
+    does: "Work to push",
+  },
+  {
+    what: "a push a crewmate makes to a folder and a host at once",
+    write: async (dir: string) => {
+      const { from, held } = cloneForBoth(dir);
+      await byCrew(from, ["push", "--quiet", "origin", "work"]);
+      return held();
+    },
+    does: "Work to push, Work to push",
+  },
+  {
+    what: "a push the app makes to a folder and a host at once",
+    write: async (dir: string) => {
+      const { from, held } = cloneForBoth(dir);
+      await git(from, ["push", "--quiet", "origin", "work"]);
+      return held();
+    },
+    does: "Work to push, Work to push",
+  },
+  {
+    what: "a push the app makes into a container's copy",
+    write: async (dir: string) => {
+      const from = cloneWithWork(dir);
+      const at = dir.replaceAll("%", "%%").replaceAll(" ", "% ");
+      await giveInside(
+        from,
+        {
+          id: dir,
+          path: dir,
+          start: () => Promise.reject(new Error("unused")),
+          // None of the app's environment reaches the git inside.
+          address: async (options = []) =>
+            `ext::env -u GIT_CONFIG_PARAMETERS -u GIT_DIR git ${options.join(" ")} %s ${at}`,
+        },
+        ["refs/heads/work"],
+      );
+      return byHand(dir, ["log", "-1", "--format=%s", "work"]);
+    },
+    does: "Work to push",
+  },
+];
+
+/*
+ * The rule, from the goal of INF-24578 and of what it left open: git a crewmate runs, and a push the app or a crewmate makes
+ * into a folder, whatever names it, or a container's copy, never starts a git cleanup that can delete the last copy of a
+ * commit, folder or file, whatever repack runs there and however that one ends.
+ */
+describe.skipIf(process.platform === "win32")("git outside the app's own folder", () => {
+  it.each(ELSEWHERE.flatMap((write) => ENDS.map((end) => ({ ...write, end }))))(
+    "loses nothing where $what comes while any other cleanup is half done, and that one $end",
+    async ({ write, does, end }) => {
+      const wrong: string[] = [];
+      const cases = Object.keys(OTHERS).flatMap((other) =>
+        ["gc", "geometric"].map((strategy) => ({ other: other as Other, strategy })),
+      );
+      // One at a time: a crewmate's settings are this process's while its git starts.
+      for (const { other, strategy } of cases) {
+        const { dir } = copyOfProject();
+        byHand(dir, ["config", "maintenance.strategy", strategy]);
+        const beside = new Beside(dir, other);
+        await beside.halfDone();
+        expect(await write(dir)).toBe(does);
+        await cleanupsSettled();
+        const held: Held = new Map(made.named);
+        for (const line of byHand(dir, ["rev-list", "--objects", "--all"]).split("\n"))
+          held.set(line.split(" ")[0] ?? "", `any ref ${line}`);
+        await (end === "finishes" ? beside.finish() : beside.stop());
+        const gone = await lost(dir, held);
+        if (gone.length > 0) wrong.push(`${other}, ${strategy}: ${gone.length} of ${held.size}`);
+      }
+      expect(cases).toHaveLength(20);
+      expect(wrong).toEqual([]);
+    },
+  );
+
+  const packed = async (gitFolder: string, dir: string) => {
+    await cleanupsSettled();
+    expect(looseFiles(gitFolder)).toEqual([]);
+    expect(byHand(dir, ["fsck", "--connectivity-only"])).not.toMatch(/missing|error/);
+  };
+
+  it("packs the folder the app pushed into, and leaves one whose settings ask for no cleanup after a push", async () => {
+    const [due, left] = [copyOfProject(), copyOfProject()];
+    byHand(left.dir, ["config", "receive.autogc", "false"]);
+    const before = looseFiles(left.gitFolder);
+    for (const { dir } of [due, left])
+      await git(cloneWithWork(dir), ["push", "--quiet", "origin", "work"]);
+    await packed(due.gitFolder, due.dir);
+    expect(looseFiles(left.gitFolder)).toEqual(expect.arrayContaining(before));
+  });
+
+  // Nothing of it lands, and the app neither fetches nor pushes there.
+  it("packs a crewmate's project, and the folder it pushed into, once its unlanded work is saved", async () => {
+    const origin = copyOfProject();
+    const project = copyOfProject();
+    byHand(project.dir, ["remote", "set-url", "origin", origin.dir]);
+    const cwd = join(scratchDir("infinitary-cleanup-beside-task-"), "copy");
+    byHand(project.dir, ["worktree", "add", "--quiet", "-b", "task", cwd]);
+    await crewCommits(cwd);
+    await byCrew(cwd, ["push", "--quiet", "origin", "task"]);
+    expect(looseFiles(project.gitFolder).length).toBeGreaterThan(0);
+    expect(looseFiles(origin.gitFolder).length).toBeGreaterThan(0);
+    const service = new WorkspaceService(
+      appPathsFor(scratchDir("infinitary-cleanup-beside-data-")),
+    );
+    const task = { taskId: "task", cwd, branch: "task", repoDir: project.dir };
+    expect(await service.keepUnlandedWork(task)).toMatchObject({ unlandedCommits: 1 });
+    await packed(project.gitFolder, project.dir);
+    await packed(origin.gitFolder, origin.dir);
   });
 });
 

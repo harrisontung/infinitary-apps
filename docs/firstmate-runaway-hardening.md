@@ -160,7 +160,12 @@ Moved verbatim from `AGENTS.md` on 2026-09-24; `docs/README.md` lists this page.
 - Failure visibility (captain fixes 2026-08-22, scout report fm3000-devmode-auth-message-s1): Pi RESOLVES a provider-failed turn (assistant `stopReason: "error"`) instead of throwing, so `piEvents.ts` maps it to the `turn_failed` FmEvent - the first mate routes it to the error/sign-in card, the supervisor reports it instead of "(no report)" and keeps the crewmate steerable, and `src/shared/feed.ts` gives it a feed line.
   Never remove that event or a failed turn goes silent again.
   A turn Pi recovers is not a failed turn: `PiRollingSession` holds a context overflow's `turn_end` until Pi says what it does next, drops it when a compaction ends ready to retry, and delivers it unchanged whenever Pi moves on without that retry.
-  Auth classification lives ONLY in `src/shared/authFailure.ts`, keyed on real signal (401/403 in status positions, provider auth codes, Pi preflight text) - never substring-match arbitrary error or tool text ("token generation" and "authoritative" were real false positives).
+  Auth classification lives ONLY in `src/shared/authFailure.ts`,
+  keyed on real signal (401/403 in status positions,
+  provider auth codes,
+  Pi preflight text) or,
+  for a typed backend and Codex,
+  on the status and code the client kept - never substring-match arbitrary error or tool text ("token generation" and "authoritative" were real false positives).
 - The first mate's own turn is bounded (captain decision fm3000-firstmate-empty-turn-instruction, revised 2026-09-03): the contract ends a turn with one short sentence, the reply line since INF-772 - never an empty turn ("write nothing" drove grok into a 21-minute silence loop) and never the exact token `done` (grok-4.6 fixated and looped on it).
   The turn still ends on the model's natural stop; the instruction just requires some brief output.
   `FIRSTMATE_OPERATIONAL_THINKING_LEVEL` (`low`) is the Pi-native effort Pi actually sends on openai-responses / xAI; `FIRSTMATE_MAX_OUTPUT_TOKENS` still clamps `model.maxTokens` but xAI does not apply `max_output_tokens` to reasoning (Pi gap).

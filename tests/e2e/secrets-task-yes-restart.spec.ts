@@ -6,7 +6,7 @@ import { scratchDir } from "../helpers/scratchDirs";
 import { askTitle, pressAllow } from "./allowMenu";
 import type { LaunchedApp } from "./launch";
 import { TOKEN } from "./secretsFixtures";
-import { launchSecrets, type SecretsJourneyGlobal } from "./secretsHarness";
+import { launchSecrets, type SecretsJourneyGlobal, withHeldEndAccess } from "./secretsHarness";
 import { settingsSection } from "./settings";
 import { shownCard } from "./stack";
 import { pressKey, runFromSearch } from "./windowKeys";
@@ -121,9 +121,12 @@ test("Allow for this task covers the task's next run after a restart, until End 
       copyFileSync(saved, older);
       const { line, end } = await allowanceRow();
       await expect(line).toBeVisible();
-      await pressKey(end, "Enter");
-      // The line leaves once the ending is saved. The button loses its name as soon as it is
-      // pressed, so waiting on that lets the restart below copy a password store without it.
+      await withHeldEndAccess(launched.app, "allowance-save", async (reached) => {
+        await pressKey(end, "Enter");
+        await reached();
+        await expect(end).toHaveCount(0);
+        await expect(line).toBeVisible();
+      });
       await expect(line).toHaveCount(0);
     });
 

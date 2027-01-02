@@ -17,7 +17,7 @@ import type { TaskService } from "../tasks/taskService";
 export function tellCopyStays(
   { tasks, inbox }: { tasks: TaskService; inbox: InboxStore },
   taskId: string,
-  copy: StayingCopy,
+  { refusal, ...copy }: StayingCopy,
   { feed = true }: { feed?: boolean } = {},
 ): boolean {
   return inbox.transaction(() => {
@@ -37,7 +37,7 @@ export function tellCopyStays(
       taskId,
     );
     if (queued === null) return false;
-    tasks.note(taskId, lineOf(copy), {
+    tasks.note(taskId, lineOf(copy, refusal), {
       news: true,
       feed,
       data: { kept: true, reason: copy.reason },
@@ -46,10 +46,11 @@ export function tellCopyStays(
   });
 }
 
-function lineOf(copy: StayingCopy): Said {
+function lineOf(copy: StayingCopy, refusal: StayingCopy["refusal"]): Said {
   if (copy.mounts) return said("recordNoteCopyKeptMounts", { why: mountsSaid(copy.mounts) });
   if (copy.why === "in-use") return said("recordNoteHostCopyInUse");
-  return copy.why === "unsaved"
-    ? said("recordNoteHostCopyKept")
-    : said("recordNoteHostCopyNotRemoved");
+  if (copy.why === "not-removed") return said("recordNoteHostCopyNotRemoved");
+  return refusal
+    ? said("recordNoteHostCopyKeptWhy", { why: refusal })
+    : said("recordNoteHostCopyKept");
 }

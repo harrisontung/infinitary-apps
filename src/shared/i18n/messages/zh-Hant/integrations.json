@@ -56,7 +56,7 @@
     "plural": "minutes",
     "other": "{minutes} 分鐘沒有工作後"
   },
-  "integrationsCloudLeaseNote": "船員最後一次在雲端沙盒中工作後，它還會執行多久。工作繼續時它會重新啟動，任務關閉時它會被刪除；在 E2B 和 Agent37，停止滿 14 天後也會被刪除。",
+  "integrationsCloudLeaseNote": "船員最後一次在雲端沙盒中工作後，它還會執行多久。工作繼續時它會重新啟動，任務關閉時它會被刪除，除非其中有無法隨工作一起取回的內容，例如單獨的 Git 存放庫。在 E2B 和 Agent37，停止滿 14 天後它會被刪除。",
   "integrationsCloudLimit": "每月上限",
   "integrationsCloudLimitAmount": "每月上限（美元）",
   "integrationsCloudLimitNote": "這個帳號的雲端沙盒在一個曆月內最多可以花費的金額，所有專案合計，依 {provider} 的標價計算。超過後不會啟動新的，也不會繼續執行。",
@@ -70,9 +70,12 @@
   "integrationsCloudPauseDetail": "在你恢復之前不會在那裡啟動沙盒；正在執行的會繼續，直到停止",
   "integrationsCloudRefused": "金鑰被拒絕",
   "integrationsCloudRemoveStuck": "{provider} 仍然保留：無法從那裡取回 {tasks} 的工作。沒有刪除任何內容。",
+  "integrationsCloudRemoveStuckClosed": "{provider} 仍然保留：已關閉任務（{tasks}）的沙盒中有無法隨工作一起取回的 Git 存放庫或子模組：{names}。請讓大副捨棄 {tasks}，這會刪除沙盒及其中的內容，再重新移除 {provider}。",
   "integrationsCloudRemoveStuckLimit": "{provider} 仍然保留：{tasks} 的工作在一個已停止的沙盒裡，而每月上限的剩餘額度不夠啟動它。請先提高上限，再重新移除 {provider}。",
   "integrationsCloudRemoveStuckNotServed": "{provider} 仍然保留：{tasks} 的工作在一個已停止的沙盒裡，而 {provider} 不再用於它的專案。請先變更「用於」，再重新移除 {provider}。",
   "integrationsCloudRemoveStuckPaused": "{provider} 仍然保留：{tasks} 的工作在一個已停止的沙盒裡，而 {provider} 暫停期間不會在那裡啟動沙盒。請先恢復 {provider}，再重新移除。",
+  "integrationsCloudRemoveStuckRepositories": "{provider} 仍然保留：{tasks} 的沙盒中有無法隨工作一起取回的 Git 存放庫或子模組：{names}。請讓船員把它儲存到別處並從沙盒中刪除，再重新移除 {provider}。",
+  "integrationsCloudRemoveStuckUntil": "{why}{provider} 會在沙盒停止滿 14 天後將其刪除。",
   "integrationsCloudRemoveUnanswered": "{provider} 沒有回應，所以沒有移除任何內容。請稍後再試。",
   "integrationsCloudRemoveWords": "先從 {provider} 取回 {tasks} 的工作。然後 Infinitary 會刪除那裡的沙盒並忘記金鑰。",
   "integrationsCloudRunning": {

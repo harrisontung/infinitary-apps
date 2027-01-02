@@ -83,6 +83,7 @@
   "mergeSetByFirstMate": "由你的大副為這項任務設定。",
   "mergeSetInProject": "依這個專案的設定。",
   "mergeStartHoldChanged": "你的指示 {id} 在這項任務開始後被修改或撤銷，因此這次合併需要詢問你。",
+  "mergeStartHoldElsewhere": "你的指示 {id} 只允許不經你就把變更合併到主分支以外的分支。依據這條指示的每次合併，應用程式都會留給你決定。",
   "mergeStartHoldRisk": "這項變更的風險評級不符合你的指示 {id} 中的風險規則，因此這次合併需要詢問你。",
   "mergeStartHoldUnpermitted": "你的指示 {id} 沒有說變更可以不經你就合併，因此這次合併需要詢問你。",
   "mergeStartHoldUnread": "決策模型對你的指示 {id} 關於合併的說法沒有明確的解讀，因此這次合併需要詢問你。",
@@ -90,9 +91,10 @@
   "mergeStartSetItem": "由你的大副在這項任務開始時依據你的指示 {id} 第 {item} 項設定。",
   "mergeWaitsForReview": "此合併會等你回答審查的問題：",
   "mergeWordsAsks": "指示將合併交由你決定。",
-  "mergeWordsBansAll": "指示禁止應用程式進行任何合併。",
+  "mergeWordsBansAll": "指示禁止應用程式把任何變更合併到主分支。",
   "mergeWordsBansSome": "指示禁止應用程式進行某些合併。",
   "mergeWordsNothing": "指示沒有說明由誰合併。",
   "mergeWordsPermits": "指示允許部分變更不詢問你就合併。",
-  "mergeWordsPermitsBansSome": "指示允許部分變更不詢問你就合併，並禁止合併其他變更。"
+  "mergeWordsPermitsBansSome": "指示允許部分變更不詢問你就合併，並禁止合併其他變更。",
+  "mergeWordsPermitsElsewhere": "指示只允許不詢問你就把變更合併到主分支以外的分支。"
 }

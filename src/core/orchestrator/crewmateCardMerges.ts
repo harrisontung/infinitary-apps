@@ -47,9 +47,16 @@ export class CrewmateCardMerges {
    * Whether the app merges from this merge card itself (INF-2744): the one
    * merge gate lets the app through - autonomy on, no hold on the task, and
    * no asks-first declaration on the card. A review the app cannot keep -
-   * one that merges past the branch rules - stays the captain's click.
+   * one that merges past the branch rules - stays the captain's click. A card
+   * already up (`card`) sends the pull request its offer names, whichever the
+   * task has selected since.
    */
-  appMergesFromCard(taskId: string, merge: MergeEffect, decision?: number | null): boolean {
+  appMergesFromCard(
+    taskId: string,
+    merge: MergeEffect,
+    decision?: number | null,
+    card?: Card,
+  ): boolean {
     const record = this.options.tasks.get(taskId);
     if (!record) return false;
     const target = merge.review
@@ -57,11 +64,20 @@ export class CrewmateCardMerges {
       : record.delivery?.checkTarget;
     if (target && (target.skips || isForkReview(target))) return false;
     const mode = merge.review ? "merge-pr" : this.host.mergeModeFor(taskId);
+    const offer =
+      card &&
+      record.delivery?.completionOffers?.find(
+        (item) => item.cardId === card.id && item.offerId === card.offerId,
+      );
     return (
-      this.host.settling.settle.mergeRefusal(record, mode, "app", merge.asksFirst, {
-        review: merge.review,
-        decision,
-      }) === undefined
+      this.host.settling.settle.mergeRefusal(
+        record,
+        mode,
+        "app",
+        merge.asksFirst,
+        { review: merge.review, decision },
+        offer && { ...offer.destination, head: offer.headSha },
+      ) === undefined
     );
   }
 
@@ -98,7 +114,7 @@ export class CrewmateCardMerges {
       const merge = mergeOf(card.actions);
       const record = this.options.tasks.get(taskId);
       if (!merge || !record) continue;
-      if (!this.appMergesFromCard(taskId, merge)) {
+      if (!this.appMergesFromCard(taskId, merge, undefined, card)) {
         this.mergeOnceHeard(taskId, merge);
         continue;
       }

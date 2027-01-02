@@ -56,7 +56,7 @@
     "plural": "minutes",
     "other": "{minutes} phút không làm việc"
   },
-  "integrationsCloudLeaseNote": "Sandbox đám mây còn chạy bao lâu sau lần cuối thành viên thủy thủ đoàn làm việc trong đó. Nó chạy lại khi công việc tiếp tục, và bị xóa khi tác vụ đóng, hoặc tại E2B và Agent37 sau 14 ngày kể từ khi dừng.",
+  "integrationsCloudLeaseNote": "Sandbox đám mây còn chạy bao lâu sau lần cuối thành viên thủy thủ đoàn làm việc trong đó. Nó chạy lại khi công việc tiếp tục, và bị xóa khi tác vụ đóng, trừ khi có thứ không thể đưa về cùng công việc, như một kho lưu trữ Git riêng. E2B và Agent37 xóa nó sau 14 ngày kể từ khi dừng.",
   "integrationsCloudLimit": "Giới hạn hằng tháng",
   "integrationsCloudLimitAmount": "Giới hạn hằng tháng, tính bằng đô la Mỹ",
   "integrationsCloudLimitNote": "Mức tối đa mà các sandbox đám mây của tài khoản này có thể tốn trong một tháng dương lịch, tính chung mọi dự án, theo bảng giá của {provider}. Không sandbox nào bắt đầu hay chạy tiếp khi vượt mức này.",
@@ -70,9 +70,12 @@
   "integrationsCloudPauseDetail": "Không sandbox nào bắt đầu ở đó cho đến khi bạn tiếp tục; sandbox đang chạy vẫn chạy đến khi dừng",
   "integrationsCloudRefused": "khóa bị từ chối",
   "integrationsCloudRemoveStuck": "{provider} vẫn còn: không đưa được công việc của {tasks} từ đó về. Chưa có gì bị xóa.",
+  "integrationsCloudRemoveStuckClosed": "{provider} vẫn còn: sandbox của tác vụ đã đóng ({tasks}) có một kho lưu trữ hoặc submodule Git không thể đưa về cùng công việc: {names}. Hãy nhờ thuyền phó hủy bỏ {tasks}, việc này xóa sandbox cùng những gì bên trong, rồi gỡ {provider} lại.",
   "integrationsCloudRemoveStuckLimit": "{provider} vẫn còn: công việc của {tasks} nằm trong một sandbox đã dừng, và giới hạn hằng tháng không còn chỗ để khởi động nó. Hãy tăng giới hạn, rồi gỡ {provider} lại.",
   "integrationsCloudRemoveStuckNotServed": "{provider} vẫn còn: công việc của {tasks} nằm trong một sandbox đã dừng, và {provider} không còn phục vụ dự án đó. Hãy đổi “Dùng cho”, rồi gỡ {provider} lại.",
   "integrationsCloudRemoveStuckPaused": "{provider} vẫn còn: công việc của {tasks} nằm trong một sandbox đã dừng, và không sandbox nào bắt đầu ở đó khi {provider} đang tạm dừng. Hãy tiếp tục {provider}, rồi gỡ lại.",
+  "integrationsCloudRemoveStuckRepositories": "{provider} vẫn còn: sandbox của {tasks} có một kho lưu trữ hoặc submodule Git không thể đưa về cùng công việc: {names}. Hãy nhờ thủy thủ đoàn lưu nó ở nơi khác và xóa nó khỏi sandbox, rồi gỡ {provider} lại.",
+  "integrationsCloudRemoveStuckUntil": "{why} {provider} xóa sandbox sau 14 ngày kể từ khi dừng.",
   "integrationsCloudRemoveUnanswered": "{provider} không trả lời nên chưa gỡ gì cả. Hãy thử lại sau giây lát.",
   "integrationsCloudRemoveWords": "Trước hết, công việc của {tasks} được đưa từ {provider} về. Sau đó Infinitary xóa các sandbox ở đó và quên khóa.",
   "integrationsCloudRunning": {

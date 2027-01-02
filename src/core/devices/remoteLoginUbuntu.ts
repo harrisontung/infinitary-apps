@@ -66,10 +66,9 @@ import {
  * `RemoteLogin` composes it over its own SSH trust, builds and list.
  */
 
-/** What the package's install and update reach of `RemoteLogin`. */
-type UbuntuHost = {
+/** What the package's install reaches of whoever runs it. */
+type UbuntuInstallHost = {
   options: {
-    pairing: Pick<DevicePairing, "identity" | "noteSystem">;
     /** This app's version, which an Ubuntu package there is compared with. */
     version?: string;
     copyEveryMs?: number;
@@ -82,6 +81,11 @@ type UbuntuHost = {
     refusal: RemoteLoginRefusal,
     sending?: boolean,
   ) => Promise<{ refusal: RemoteLoginRefusal; reach?: RemoteLoginReach }>;
+};
+
+/** What its update reaches besides: the list of the home whose computer it updates. */
+type UbuntuHost = UbuntuInstallHost & {
+  options: { pairing: Pick<DevicePairing, "identity" | "noteSystem"> };
   device: (deviceId: string) => DeviceView;
 };
 
@@ -142,8 +146,9 @@ const SEND_TIMEOUT_MS = REMOTE_LOGIN_TIME_LIMIT_MS;
 /** The copy's count is said at most this often between its first bytes and its end. */
 const COPY_EVERY_MS = 1_000;
 
-export class RemoteLoginUbuntu {
-  constructor(private readonly host: UbuntuHost) {}
+/** The install alone, which a computer with no first mate of its own also runs (`shellHomeSetUp`). */
+export class UbuntuInstaller {
+  constructor(protected readonly host: UbuntuInstallHost) {}
 
   /**
    * Installs the Ubuntu package when it is missing or another version, with
@@ -249,7 +254,7 @@ export class RemoteLoginUbuntu {
    * root removes what it received as its session ends, which nothing here
    * waits on, and a removal root could not confirm is logged.
    */
-  private async stageAndInstall(
+  protected async stageAndInstall(
     address: string,
     build: Exclude<FarBuild, { form: "bundle" }>,
     secret: Buffer | null,
@@ -369,6 +374,12 @@ export class RemoteLoginUbuntu {
     if (ended.code === 0) return lingerOff(ended.stdout) ? "linger-off" : "ok";
     if (ended.code === 65) return "mismatch";
     return "failed";
+  }
+}
+
+export class RemoteLoginUbuntu extends UbuntuInstaller {
+  constructor(protected override readonly host: UbuntuHost) {
+    super(host);
   }
 
   /**

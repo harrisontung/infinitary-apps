@@ -54,6 +54,7 @@ extension PhoneCardPane {
 
     private func shareNewVersion(_ offer: PhoneNewVersion) {
         guard session.canChange, host.cardReady else { return }
+        deckBridge?.flushBeforeTap?()
         perform {
             pending = newVersionID(offer)
             defer { pending = nil }

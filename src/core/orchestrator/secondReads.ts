@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+import { isDeepStrictEqual } from "node:util";
 import type { Card } from "@shared/cards";
 import {
   englishOf,
@@ -29,6 +31,11 @@ import type { PickTarget } from "./reviewModelMenu";
 type Tasks = Pick<TaskService, "get" | "delivery" | "graph">;
 type Cards = Pick<CardService, "get" | "put">;
 
+/** A version of a card, as the record keeps it: a short digest of what its author declared. */
+export function digestOf(declared: readonly unknown[]): string {
+  return createHash("sha256").update(JSON.stringify(declared)).digest("hex").slice(0, 16);
+}
+
 /** The task whose record keeps the read, and the card it was asked on. */
 export type SecondReadAt = { ownerId: string; cardId: string };
 
@@ -54,7 +61,7 @@ export type NotRun = Pick<SecondReadRun, "notRun" | "model" | "miss"> & {
   why: string | SaidPart;
 };
 
-/** What a card's button offers by its read: none while one runs or once it is done on this version, again once a finished one read an earlier. */
+/** What Advise offers by its read: none while one runs or once it is done on this version, again once a finished one read an earlier. */
 export function secondReadOffer(
   run: SecondReadRun | undefined,
   version: string,
@@ -128,8 +135,7 @@ export function redrawSecondRead<Run extends SecondReadRun>(
   const card = cards.get(cardId);
   const drawn = card && kind.drawn(tasks, at.ownerId, card, run);
   if (!card || !drawn) return;
-  if (drawn.body === card.body && JSON.stringify(drawn.actions) === JSON.stringify(card.actions))
-    return;
+  if (drawn.body === card.body && isDeepStrictEqual(drawn.actions, card.actions)) return;
   cards.put(drawn, { revise: true });
   if (card.taskId) carryOffer(tasks, card.taskId, cardId, cards.get(cardId)?.offerId);
 }

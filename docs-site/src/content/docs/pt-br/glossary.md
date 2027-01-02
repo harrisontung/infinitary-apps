@@ -41,6 +41,7 @@ Veja [Tarefas e tripulantes](/pt-br/tasks-and-crewmates/#where-a-task-stands).
 ### Lote {#batch}
 
 Em um projeto cujas mudanças seguem como **solicitações de pull em lote**, uma única solicitação de pull que junta as mudanças que você aprovou, com um commit para cada uma, e é mesclada assim que as verificações dela passam.
+No GitHub, ele também leva as solicitações de pull abertas que sua tripulação revisou e você aprovou, com os próprios commits inalterados.
 Uma mudança esperando o lote dela mostra “lote” em Tarefas.
 Veja [Projetos](/pt-br/projects/#how-changes-reach-your-project).
 

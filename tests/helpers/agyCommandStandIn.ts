@@ -1,8 +1,8 @@
 /**
- * A scripted stand-in for the Antigravity program's two one-off commands the
+ * A scripted stand-in for the Antigravity program's one-off commands the
  * app runs (INF-3776's approved plan: "test against a scripted stand-in",
  * never a real Google sign-in): its own sign-in (`agy acp --login`), its
- * usage subcommand (`agy usage --json`) and its print-mode usage report
+ * usage subcommand (`agy usage --json`), its version (`agy --version`) and its print-mode usage report
  * (`agy -p /usage --output-format json`). It plays
  * one scenario - what it prints, whether it waits for a pasted code on its
  * stdin, whether it hangs, and how it exits - and logs what it was started
@@ -69,6 +69,8 @@ export type AgyCommandPlay = {
 export type AgyCommandScenario = {
   login?: AgyCommandPlay;
   print?: AgyCommandPlay;
+  /** `agy --version`; without one it names 1.6.1. */
+  version?: AgyCommandPlay;
   /** `agy usage`; without one it plays a signed-in program's, which exits 0. */
   usage?: AgyCommandPlay;
   acp?: AgyScenario;
@@ -175,12 +177,15 @@ function unifiedSessionMarked(platform: NodeJS.Platform): boolean {
   return !!home && existsSync(join(home, ".gemini", "antigravity-unified-session"));
 }
 
+function ownCommandPlay(command: string | undefined): AgyCommandPlay | undefined {
+  if (command === "--version") return scenarios.version ?? { stdout: "1.6.1\n" };
+  return command === "acp" && args.includes("--login") ? scenarios.login : undefined;
+}
+
 function playCommand(): void {
   const printing = args[0] === "-p" || args[0] === "--print";
   const usage = args[0] === "usage";
-  const scenario: AgyCommandPlay = (args[0] === "acp" && args.includes("--login")
-    ? scenarios.login
-    : undefined) ??
+  const scenario: AgyCommandPlay = ownCommandPlay(args[0]) ??
     (usage && scenarios.unifiedSignIn && !unifiedSessionMarked(scenarios.unifiedSignIn.platform)
       ? { stderr: readFileSync(SIGNED_OUT_WORDS, "utf8"), exit: 1 }
       : undefined) ??

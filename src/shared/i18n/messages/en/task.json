@@ -53,6 +53,11 @@
   },
   "taskChecksIncomplete": "reading incomplete",
   "taskChecksMergedOutside": "merged outside the app",
+  "taskChecksNamedStartOnReady": {
+    "plural": "count",
+    "one": "{names} starts once marked ready",
+    "other": "{names} start once marked ready"
+  },
   "taskChecksNeedsDecision": "needs a decision",
   "taskChecksNeedsDecisionCount": {
     "plural": "count",
@@ -98,6 +103,12 @@
     "plural": "count",
     "one": "{count} skipped",
     "other": "{count} skipped"
+  },
+  "taskChecksStartOnReady": "starts once marked ready",
+  "taskChecksStartOnReadyCount": {
+    "plural": "count",
+    "one": "{count} starts once marked ready",
+    "other": "{count} start once marked ready"
   },
   "taskChecksTimedOut": "timed out",
   "taskChecksTimedOutCount": {
@@ -184,6 +195,7 @@
   "taskNoteStepPutOff": "You put this step off with Not now. {back}.",
   "taskNoteStepPutOffNothing": "You put this step off with Not now. Nothing is set to bring its card back; Show the card on this task puts it up again.",
   "taskOverrideDirectionGone": "Your direction d:{direction} no longer stands, so it stops passing {holds} on this task.",
+  "taskOverrideDirectionPaused": "Your direction d:{direction} is paused or not confirmed by your click, so it stops passing {holds} on this task.",
   "taskOverrideDirectionRevised": "Your direction d:{direction} has a new revision, so it stops passing {holds} on this task.",
   "taskOverrideDirectionTask": "Your direction d:{direction} passes {holds} for the rest of this task, until it is revised or retired: “{words}”",
   "taskOverrideDirectionVersion": "Your direction d:{direction} passes {holds} for this version, until it is revised or retired: “{words}”",

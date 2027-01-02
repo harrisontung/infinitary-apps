@@ -25,6 +25,7 @@ import { useShellStore } from "../../app/store";
 import { Button, Input, NamesFold, Switch } from "../../design";
 import { useModalKeys } from "../../design/core/modalKeys";
 import { postToFrame } from "../../plugins/frames/postToFrame";
+import { useSettingSave } from "../../settings/useSettingSave";
 import { cardStylesheet } from "../prototypeSrcdoc";
 import { useCardLinks } from "./cardLinksView";
 import { sharePreviewPage } from "./previewPage";
@@ -100,7 +101,7 @@ export function SharePanel({ cardId, onClose }: { cardId: string; onClose: () =>
   const [choices, setChoices] = useState<ShareChoices | null>(null);
   const [link, setLink] = useState<CardLinkView | null>(null);
   const [refusal, setRefusal] = useState<CardLinkRefusal | null>(null);
-  const [busy, setBusy] = useState<"create" | "update" | "end" | "decision" | null>(null);
+  const [busy, setBusy] = useState<"create" | "update" | "end" | null>(null);
   const [copied, setCopied] = useState(false);
   /** A choice changed since the link's copy was sent, so Update link has something to send. */
   const [dirty, setDirty] = useState(false);
@@ -108,7 +109,25 @@ export function SharePanel({ cardId, onClose }: { cardId: string; onClose: () =>
   const selected = useRef("");
   const hideSelection = useRef<HTMLButtonElement>(null);
   useModalKeys(root, onClose);
-  const posts = useSharePosts(cardId, choices, { digest: preview?.digest, linkId: link?.id, look });
+  const sayElsewhere = (words: string) =>
+    useShellStore.setState({ pressNotice: { card: cardId, words } });
+  const posts = useSharePosts(
+    cardId,
+    choices,
+    { digest: preview?.digest, linkId: link?.id, look },
+    sayElsewhere,
+  );
+  const decision = useSettingSave(
+    // A link that ended is no longer read there; the panel still draws it, so a refused press goes back to its value.
+    async () =>
+      ((await window.infinitary.cardLinks.card(cardId)).link ?? link)?.showDecision ?? false,
+    m.cardShareRecoveryHint(),
+    sayElsewhere,
+  );
+  const { apply: heardDecision } = decision;
+  useEffect(() => {
+    if (link) heardDecision(link.showDecision);
+  }, [link, heardDecision]);
 
   const build = useCallback(
     (next: ShareChoices | null) => {
@@ -215,18 +234,18 @@ export function SharePanel({ cardId, onClose }: { cardId: string; onClose: () =>
     }
   };
 
-  const showDecision = async (on: boolean) => {
+  const showDecision = (on: boolean) => {
     if (!link) return;
-    setBusy("decision");
-    try {
-      const shown = await window.infinitary.cardLinks.showDecision(link.id, on);
-      if (shown.ok) setLink(shown.link);
-      else setRefusal(shown.refusal);
-    } catch {
-      setRefusal("unavailable");
-    } finally {
-      setBusy(null);
-    }
+    void decision.save(
+      async () => {
+        const shown = await window.infinitary.cardLinks.showDecision(link.id, on);
+        if (!shown.ok) throw new Error(REFUSAL_WORDS[shown.refusal]());
+        setLink((held) => (held?.id === shown.link.id ? shown.link : held));
+        return shown.link.showDecision;
+      },
+      () => on,
+      "decision",
+    );
   };
 
   const copy = () => {
@@ -542,10 +561,15 @@ export function SharePanel({ cardId, onClose }: { cardId: string; onClose: () =>
             </p>
             <Switch
               label={m.cardShareShowDecision()}
-              checked={link.showDecision}
+              checked={decision.value ?? link.showDecision}
               disabled={busy !== null}
-              onChange={(on) => void showDecision(on)}
+              onChange={showDecision}
             />
+            {decision.errors?.decision ? (
+              <p role="alert" style={{ ...QUIET, color: "var(--danger)" }}>
+                {decision.errors.decision}
+              </p>
+            ) : null}
             <p style={QUIET}>{m.cardShareShowDecisionLead()}</p>
           </section>
         ) : null}

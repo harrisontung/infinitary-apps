@@ -3,7 +3,15 @@ import { rm } from "node:fs/promises";
 import { resolve } from "node:path";
 import type { BatchChange } from "@shared/batches";
 import { fetchFailureKind } from "../workspace/fetchFailure";
-import { APP_GIT_IDENTITY, generatedPaths, git, REMOTE_TIMEOUT_MS } from "../workspace/git";
+import {
+  APP_GIT_IDENTITY,
+  generatedPaths,
+  git,
+  gitFolderOf,
+  NO_LAZY_FETCH,
+  REMOTE_TIMEOUT_MS,
+} from "../workspace/git";
+import { removeLeftOverLocks } from "../workspace/gitLeftOverLocks";
 
 const CONFLICT = 1;
 type Endpoint = { head: string; base: string };
@@ -243,16 +251,18 @@ export async function verifiedStackReplay(
   )
     return false;
   try {
+    // A version this clone lacks verifies nothing, and is not asked for.
+    const meets = (...args: string[]) => git(dir, ["merge-base", ...args], { env: NO_LAZY_FETCH });
     let previous = replay.original;
-    await git(dir, ["merge-base", "--is-ancestor", previous.base, previous.head]);
-    await git(dir, ["merge-base", "--is-ancestor", previous.head, child]);
+    await meets("--is-ancestor", previous.base, previous.head);
+    await meets("--is-ancestor", previous.head, child);
     for (const [index, next] of replay.steps.entries()) {
       if (
         index < replay.steps.length - 1 &&
-        (await git(dir, ["merge-base", "--all", next.head, defaultTip])) !== next.base
+        (await meets("--all", next.head, defaultTip)) !== next.base
       )
         return false;
-      await git(dir, ["merge-base", "--is-ancestor", next.base, next.head]);
+      await meets("--is-ancestor", next.base, next.head);
       const actual = await mergedTree(
         dir,
         await rebased(dir, next.base, previous.base),
@@ -280,7 +290,7 @@ export function unread(caught: unknown): null {
  * One read from where the project lives, tried once more when the time limit cut it: a single
  * slow answer otherwise ended a whole pass, and the pass after it read everything again.
  * It runs at a program's usual priority, since a busy Mac starved it past the limit below the
- * UI; `belowUi` keeps it there, for a practice run no batch waits on.
+ * UI; `belowUi` keeps it there, for a practice run neither a batch nor a new approval waits on.
  */
 export async function readRemote(
   repoDir: string,
@@ -300,29 +310,70 @@ export async function readRemote(
   });
 }
 
-/** The default branch's version where the project lives, fetched into `ref`. */
-export async function fetchDefault(input: {
+/** Git's exit code for an option it does not know. */
+const UNKNOWN_OPTION = 129;
+
+type FetchInto = {
+  repoDir: string;
+  remote?: string | undefined;
+  ref: string;
+  into: string;
+  timeoutMs?: number | undefined;
+  /** As `readRemote`'s. */
+  belowUi?: boolean | undefined;
+};
+
+/**
+ * The commit `ref` is at where the project lives, fetched and kept at `into`.
+ *
+ * The fetch has a time limit, so it writes no ref: a git stopped just as it makes a ref's lock
+ * can leave that lock behind, and each later write of the ref then fails. `into` is written by a
+ * git with no limit. `--refmap=` keeps the fetch from the project's own copy of the branch too.
+ */
+export async function fetchInto(input: FetchInto): Promise<string> {
+  const { repoDir, remote = "origin", ref, into, timeoutMs, belowUi } = input;
+  const read = (...args: string[]) => readRemote(repoDir, args, timeoutMs, belowUi);
+  const fetch = (said: string) => read("fetch", said, "--no-tags", "--refmap=", remote, ref);
+  const commit = await fetch("--porcelain").then(
+    // One line: a flag, the commit before, the commit fetched and where git noted it.
+    (line) => line.split(" ")[2],
+    async (caught: unknown) => {
+      if ((caught as { code?: unknown }).code !== UNKNOWN_OPTION) throw caught;
+      // Git before 2.41 cannot say what it fetched, so a listing names it first.
+      const listed = (await read("ls-remote", "--refs", "--", remote, ref)).split("\n");
+      await fetch("--quiet");
+      return listed.find((row) => row.endsWith(`\t${ref}`))?.split("\t")[0];
+    },
+  );
+  if (!commit) throw new Error(`git named no commit for ${ref}`);
+  await writeRef(repoDir, into, commit);
+  return commit;
+}
+
+/** Writes `ref`, once more where the lock it failed on was left by a stopped git (`removeLeftOverLocks`). */
+async function writeRef(repoDir: string, ref: string, commit: string): Promise<void> {
+  const write = () => git(repoDir, ["update-ref", ref, commit]);
+  await write().catch(async (caught: unknown) => {
+    const removed = await removeLeftOverLocks(await gitFolderOf(repoDir));
+    if (removed.length === 0) throw caught;
+    console.warn(
+      `[batches] writing ${ref} in ${repoDir}: removed ${removed.join(", ")}, left by a stopped git; writing again`,
+    );
+    await write();
+  });
+}
+
+/** The default branch's version where the project lives, fetched into `ref` (`fetchInto`). */
+export function fetchDefault(input: {
   repoDir: string;
   defaultBranch: string;
   ref: string;
-  remote?: string;
-  timeoutMs?: number;
+  remote?: string | undefined;
+  timeoutMs?: number | undefined;
   /** As `readRemote`'s. */
-  belowUi?: boolean;
+  belowUi?: boolean | undefined;
 }): Promise<string> {
-  await readRemote(
-    input.repoDir,
-    [
-      "fetch",
-      "--quiet",
-      "--no-tags",
-      input.remote ?? "origin",
-      `+refs/heads/${input.defaultBranch}:${input.ref}`,
-    ],
-    input.timeoutMs,
-    input.belowUi,
-  );
-  return git(input.repoDir, ["rev-parse", "--verify", `${input.ref}^{commit}`]);
+  return fetchInto({ ...input, ref: `refs/heads/${input.defaultBranch}`, into: input.ref });
 }
 
 /** Names no commit: a ref read at two commits in one combine stands at neither. */
@@ -339,26 +390,9 @@ export function noteRef(refs: Map<string, string | null>, ref: string, head: str
  * same exit code, so only a listing that leaves the ref out reads it gone: a ref still listed
  * is fetched once more, and a failed listing or second fetch fails the pass.
  */
-export async function fetchedCommit(input: {
-  repoDir: string;
-  remote: string;
-  ref: string;
-  into: string;
-  timeoutMs?: number | undefined;
-  /** As `readRemote`'s. */
-  belowUi?: boolean;
-}): Promise<string | null> {
-  const { repoDir, remote, ref, into, timeoutMs, belowUi } = input;
-  const read = async () => {
-    await readRemote(
-      repoDir,
-      ["fetch", "--quiet", "--no-tags", remote, `+${ref}:${into}`],
-      timeoutMs,
-      belowUi,
-    );
-    return git(repoDir, ["rev-parse", "--verify", `${into}^{commit}`]);
-  };
-  return read().catch(async (caught: unknown) => {
+export async function fetchedCommit(input: FetchInto & { remote: string }): Promise<string | null> {
+  const { repoDir, remote, ref, timeoutMs, belowUi } = input;
+  return fetchInto(input).catch(async (caught: unknown) => {
     unread(caught);
     const listed = await readRemote(
       repoDir,
@@ -366,7 +400,7 @@ export async function fetchedCommit(input: {
       timeoutMs,
       belowUi,
     );
-    return listed ? read() : null;
+    return listed ? fetchInto(input) : null;
   });
 }
 

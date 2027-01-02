@@ -99,7 +99,15 @@ This is a transport lifetime, not the account Pause policy.
   A 4xx among them is a refusal, and it also keeps the server's own reason, read from a JSON error's message or a plain-text body: one line, without control or direction marks, cut to `CUSTOM_API_REASON_MAX` characters, and dropped whole when it or the reason it was cut from carries the key, a token or a secret header value, raw or JSON-escaped (the transport's echo guard).
   A checked model carries the answer's HTTP `status` and that `reason` beside its `category`, never in the error's message (`custom-check-refusal-reason.md`).
   A turn such a refusal fails records "The server refused the request (<status>).", with the status and never the reason, so the crew reads it as a refusal and three alike hold the task as stuck at its provider ([the inbox](inbox.md), "Stuck at its provider"); every other failed turn records its category's words (`customApiStream`).
-  The turn carries that reason beside its words (`customRefusalReason`, `turn_failed`'s `serverReason`): the task's timeline keeps it, the failure's feed line closes with it in the reader's language around it (`feedServerReason`), the first mate's wake quotes it, and the stuck count compares it with the words, so refusals that share a status but not a cause count apart.
+  The turn carries that reason beside its words (`customRefusalReason`,
+  `turn_failed`'s `serverReason`):
+  the task's timeline keeps it,
+  the failure's feed line closes with it in the reader's language around it (`feedServerReason`),
+  as the first mate's failure card does (`firstmateFailureCard`,
+  `firstmateRefusedCard`),
+  the first mate's wake quotes it,
+  and the stuck count compares it with the words,
+  so refusals that share a status but not a cause count apart.
   For a connection whose address is `openrouter.ai`, a 402 or 403 is instead read for OpenRouter's documented fields and named by them ([allowances](quota.md#a-limit-set-at-openrouter)).
   A model-list error is not read.
   Raw network/TLS errors and abort reasons are also discarded, without a raw `cause`.
@@ -256,7 +264,12 @@ A computer that runs work takes several checks of one draft at once only once it
 **Connect with → Token command** replaces the fixed key with a command the person types in the connection form.
 The command may use any syntax the system command interpreter accepts, including pipes and chained commands.
 Save and Fetch from server show the full command and approve running it on the computer that keeps the connection, with the person’s access, as well as sending its token to the displayed address.
-The command runs from that person’s home, not a project, with `hostEnv()`; it is unrestricted code, not a sandbox or protected Secrets recipient.
+The command runs from that person’s home,
+not a project,
+with `hostEnv()`,
+started the way an allowance reader is ([Allowance](quota.md#an-allowance-reader));
+it is unrestricted code,
+not a sandbox or protected Secrets recipient.
 No project file, model reply, discovery list or Claude settings supplies this command.
 Changing it or its interval creates a new candidate and requires the existing checked replacement flow.
 The private connection record keeps command settings, never the produced token, and the view returns those settings for Edit.

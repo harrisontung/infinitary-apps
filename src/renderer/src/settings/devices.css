@@ -10,6 +10,15 @@
   margin: -4px 0 12px;
 }
 
+/* A landing marks the whole section, whose words fill its edges, as in the
+   shared lists (communityLists.css): the accent bar stands beside them. */
+[data-setting="add-first-mate"][data-setting][data-setting-landed] {
+  background: transparent;
+}
+[data-setting="add-first-mate"][data-setting][data-setting-landed]::before {
+  inset-inline-start: calc(-1 * var(--space-2));
+}
+
 .fm-devices-box {
   background: var(--bg-1);
   border: 1px solid var(--line-1);
@@ -36,8 +45,8 @@
   margin-top: 6px;
 }
 
-/* Add another first mate sits under the first mates box, at its left edge: the box's own edge
-   separates them, so the first launch's centered group under a hairline would float beside it. */
+/* The ways to connect to an existing first mate sit under Add another first mate's heading, at its
+   left edge, so the first launch's centered group under a hairline would float beside it. */
 [data-first-mates-add] .fm-join-group {
   width: 100%;
   align-items: flex-start;
@@ -47,6 +56,15 @@
 
 [data-first-mates-add] .fm-join-row {
   justify-content: flex-start;
+}
+
+[data-first-mates-add] .fm-join-aside {
+  margin-inline: 0;
+}
+
+/* The two ways, and a form open under one, stand apart. */
+[data-first-mates-add] > :is(.fm-join-row, .fm-join-aside) + :is(.fm-join-group, .fm-join-aside) {
+  margin-top: var(--space-3);
 }
 
 .fm-devices-box > .fm-devices-row:first-child {

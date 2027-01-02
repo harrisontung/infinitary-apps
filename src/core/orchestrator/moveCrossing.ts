@@ -571,7 +571,7 @@ export const MOVE_CROSSING = {
     },
     home: {
       madeAgain:
-        "cleared at the commit; the next turn's end where it lands brings the branch home again",
+        "cleared at the commit; the branch stays when the old copy goes, and that removal and each turn's end where it lands bring it home again",
     },
     away: {
       madeAgain:

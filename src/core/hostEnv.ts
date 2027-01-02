@@ -259,7 +259,8 @@ function settingsSearchPath(
  *     app has no sign-in to yet; the shipped helper then only says what
  *     passes instead (`gitRefusals.ts`), and git fails at once;
  *   - `core.askPass` empty, which stands where a Windows shell drops the
- *     empty `GIT_ASKPASS` (`NO_PASSWORD_WINDOW`).
+ *     empty `GIT_ASKPASS` (`NO_PASSWORD_WINDOW`);
+ *   - git's own cleanup off (`OWN_CLEANUP_OFF`).
  *   Every other host keeps the person's own helpers; an SSH origin is the
  *   person's own agent, untouched.
  * - `CARGO_NET_GIT_FETCH_WITH_CLI=true`, so Cargo fetches with git, and so
@@ -307,6 +308,14 @@ export type GitRoute = {
   takeCreated?: (taskId: string) => Readonly<Record<string, readonly string[]>>;
 };
 
+/**
+ * No git a child runs starts git's own cleanup after a commit, a merge or a
+ * fetch: beside another repack it can delete the only copy of an object
+ * (`workspace/gitPacking.ts`). The app packs each project itself instead
+ * (`askCleanup` in `workspace/git.ts`).
+ */
+const OWN_CLEANUP_OFF = "'maintenance.auto=false'";
+
 let gitRoute: GitRoute | undefined;
 
 export function configureGitRoute(config: GitRoute | undefined): void {
@@ -320,6 +329,13 @@ export function clearGitRoute(endpoint: string): void {
 
 /** The variable naming a child's key file for the endpoint (`resources/git-credential-infinitary`). */
 export const GIT_KEY_ENV = "INFINITARY_GIT_KEY";
+
+/**
+ * The settings file a crewmate's git reads in the system's place
+ * (`workspace/receiverSettings.ts`), for the app's `git` launcher, which
+ * otherwise names that of the app's own git (`scripts/git-launcher.c`).
+ */
+export const GIT_SETTINGS_ENV = "INFINITARY_GIT_SETTINGS";
 
 /** Variables an app started from another app's shell must not hand on: a route to that app's sign-in or key. */
 const INHERITED_GIT_ROUTE = ["INFINITARY_GIT_SIGNIN_DIR", GIT_KEY_ENV];
@@ -415,6 +431,9 @@ export function environmentGitRoute(
     parameters: [
       ...routeEntries(endpoint, gitRoute.hosts(gitRoute.resetHosts())),
       configEntry(`http.${endpoint}/.proxy`, ""),
+      OWN_CLEANUP_OFF,
+      // An image can hold a git from before 2.29, which reads only this one.
+      configEntry("gc.auto", "0"),
     ],
   };
 }
@@ -554,7 +573,7 @@ export function shellScriptEnv(extra: NodeJS.ProcessEnv = {}): NodeJS.ProcessEnv
 /** The git half of every child's environment (see `configureGitRoute`). */
 export function gitRouteEnv(): NodeJS.ProcessEnv {
   if (!gitRoute) return {};
-  const parameters = [...inheritedParameters(), ...gitRouteParameters()];
+  const parameters = [...inheritedParameters(), OWN_CLEANUP_OFF, ...gitRouteParameters()];
   return { ...gitRouteVariables(), GIT_CONFIG_PARAMETERS: parameters.join(" ") };
 }
 
@@ -729,6 +748,10 @@ export function hostEnv(extra: NodeJS.ProcessEnv = {}): NodeJS.ProcessEnv {
   for (const prefix of SETTING_PREFIXES) delete inherited[`${prefix}${DEV_STARTER_SETTING}`];
   for (const name of REPOSITORY_GIT_VARIABLES) delete inherited[name];
   for (const name of INHERITED_GIT_ROUTE) delete inherited[name];
+  // Another app's settings for its crew's pushes, which this one's own cleanup would read as the computer's.
+  if (inherited[GIT_SETTINGS_ENV] === inherited.GIT_CONFIG_SYSTEM)
+    delete inherited.GIT_CONFIG_SYSTEM;
+  delete inherited[GIT_SETTINGS_ENV];
   // Electron writes this into its own environment on a Linux computer with no session
   // bus. Podman takes any address for a session, and then no container of it starts.
   if (inherited.DBUS_SESSION_BUS_ADDRESS === "disabled:") delete inherited.DBUS_SESSION_BUS_ADDRESS;

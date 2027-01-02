@@ -25,6 +25,21 @@ export async function fromCloudMenu(page: Page, account: string, item: string): 
   await pressKey(items.filter({ hasText: item }), "Enter");
 }
 
+/** Pauses an account from its menu, or turns it on again, and leaves Settings. */
+export async function pauseCloud(
+  app: ElectronApplication,
+  page: Page,
+  account: string,
+): Promise<void> {
+  await runFromSearch(app, page, "settings.integrations");
+  await fromCloudMenu(page, account, m.settingsMenuPaused());
+  // The menu stays open on its checkbox, so the first Escape closes it and the second Settings.
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("menu")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(settingsSection(page, "integrations")).toBeHidden();
+}
+
 /** Where the row of an account whose key was refused takes another. */
 export const cloudNewKey = (page: Page, id: string): Locator =>
   settingsSection(page, "integrations").locator(`[data-integration-cloud-new-key="${id}"]`);

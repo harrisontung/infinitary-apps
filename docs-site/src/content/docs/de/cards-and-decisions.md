@@ -96,6 +96,20 @@ Um deine Antworten zu senden, ohne zu wählen, drück in einer Frage ⌘Enter (C
 - Jede Frage mit Möglichkeiten endet mit **Etwas anderes**.
   Wähl es und schreib deine eigene Antwort in das Feld, das sich öffnet.
 
+## Eine Auswahl zurücknehmen {#taking-back-a-choice}
+
+Eine Auswahl, die ihre Karte schließt, wartet 4 Sekunden, bevor sie gesendet wird.
+Die Karte verschwindet sofort, und dort, wo die Kartennummern standen, steht **Rückgängig** mit dem Namen deiner Auswahl und einem Ring, der sich mit der Zeit leert.
+
+- Drück **Rückgängig** oder ⌘Z (Ctrl+Z unter Linux und Windows), und dieselbe Karte ist wieder da, mit deinen Antworten, deinem Text und deinen Dateien, und nichts wurde gesendet.
+  In einem Feld, in das du seitdem getippt hast, macht ⌘Z stattdessen deine Eingabe rückgängig.
+- Solange der Zeiger auf **Rückgängig** steht, bleibt die Zeit stehen.
+- Deine nächste Auswahl auf einer anderen Karte sendet die wartende sofort, ebenso das Schließen des Fensters oder das Beenden der App.
+
+Auch Zusammenführungen, Erlaubnisse, **Verstanden** und **Ablehnen** warten.
+Sofort gehen: **Beiseitelegen**, eine Auswahl, die etwas öffnet, eine, die dich erst um Bestätigung bittet, und jede Auswahl auf einer Secrets-Karte.
+Ändert sich die Karte oder ist der Computer deines ersten Offiziers außer Reichweite, während eine Auswahl wartet, wird sie nicht gesendet; die Karte kommt zurück und sagt, warum.
+
 ## Alte und neue Formulierung {#old-and-new-wording}
 
 Wenn eine Karte dich bittet, eine neue Formulierung für etwas zu bestätigen, das bereits gilt, etwa eine Vorgabe, die Nachricht einer Automatisierung, einen Leitfaden oder die Anweisungsdatei eines Projekts, zeigt sie die aktuelle Formulierung neben der vorgeschlagenen.
@@ -110,6 +124,10 @@ Eine Antwort unter einer Karte, die erscheint, während dein erster Offizier aus
 
 - Schreib hinein und drück auf **Chat**, um eine Antwort zu senden, ohne zu wählen.
 - Schreib hinein und drück auf eine Möglichkeit, um deine Worte mit dieser Wahl zu senden.
+
+Ein Bild oder eine Datei, die du anhängst, bleibt dort, wo du sie hinzugefügt hast, bis du sie sendest.
+Dieselbe Karte auf deinen anderen Computern oder in einem anderen Fenster sagt über ihrem Feld, wie viele warten und wo.
+Eine Antwort von dort geht ohne diese Anhänge raus.
 
 Eine Antwort geht an den, der die Karte geschrieben hat.
 Auf einer Karte, die Infinitary selbst zeigt, geht eine Antwort an das Crewmitglied, das sie angefragt hat, sonst an deinen ersten Offizier.
@@ -340,6 +358,7 @@ Führt Infinitary die Änderung danach selbst zusammen, verschwinden die Schaltf
 Wenn der Host des Projekts noch das Review einer Person braucht, heißt die Schaltfläche **Zusammenführen, sobald genehmigt**: Dein Klick bleibt bestehen, die Aufgabe wartet auf die genannten Reviewer, und die Änderung wird zusammengeführt, sobald sie zustimmen. Wenn GitHub deiner Anmeldung erlaubt, ohne das Review zusammenzuführen, bleibt die Schaltfläche **Pull Request zusammenführen**, die Zeile **Genehmigung** sagt, dass deine Anmeldung ohne sie zusammenführen darf, und dein Klick führt sofort zusammen.
 Wenn das Zusammenführen in einem Projekt ein Review braucht, öffnet sich sein Pull Request als Entwurf, und die Schaltfläche lautet **Zum Review senden**: Dein Klick markiert ihn als bereit für die Reviewer, die die Karte nennt, oder die Karte sagt, wer zustimmen darf, wenn der Host niemanden fragt, und die Änderung wird zusammengeführt, sobald sie genehmigt ist.
 Das gilt auch, wenn der Host des Projekts keine Genehmigung verlangt; **Ohne Genehmigung zusammenführen** daneben führt sofort zusammen, für alle, die allein arbeiten.
+Startet auf GitHub das Bereitmarkieren weitere Überprüfungen, wartet das Zusammenführen auch, bis diese bestanden sind.
 Unter [Deine erste Aufgabe](/de/your-first-task/) steht, was jede Schaltfläche tut, während die Überprüfungen laufen oder nachdem sie fehlgeschlagen sind.
 
 Besteht der Pull Request der Aufgabe bereits als Entwurf, markiert **Nur zum Review senden** ihn als bereit, ohne das Zusammenführen zu genehmigen. Das gilt auch, wenn Überprüfungen Entwürfe überspringen.
@@ -353,28 +372,30 @@ Der Pfeil öffnet ein Menü der Möglichkeiten, die kürzeste zuerst, jede mit d
 Deine Wahl ändert die Worte auf dem Knopf und die Zeile über den Knöpfen und startet nichts, bis du den Knopf drückst.
 Sie gilt nur auf dieser Karte, und deine anderen Fenster zeigen sie auch.
 Drück Entf auf dem Pfeil, um zu der Wahl zurückzukehren, mit der die Karte kam.
-In den Apps für iPhone, iPad und Android ist jede Möglichkeit ein eigener Knopf.
+In den Apps für iPhone, iPad und Android öffnest du dasselbe Menü, indem du auf den Pfeil tippst oder den Knopf gedrückt hältst.
+Eine Möglichkeit, die das Telefon nicht geben kann, bleibt abgeblendet im Menü und sagt, dass du sie auf einem Computer wählst.
 
 ## Einstellungen beim Freigeben eines Plans wählen {#choose-settings-as-you-approve-a-plan}
 
 Wenn ein Plan die Aufgaben nennt, die seine Freigabe startet, hat sein Hauptknopf neben den Worten einen kleinen Pfeil, der ein Menü mit Einstellungen für diese Aufgaben öffnet.
 Es beginnt bei **Übliche Einstellungen**: Drück den Knopf, ohne das Menü zu öffnen, und die Aufgaben starten wie immer.
 
-- **Computer** wählt, wo sie laufen, wenn du mehr als einen Computer für das Projekt hast.
+- **Computer** wählt, wo sie laufen, wenn du mehr als einen Computer für das Projekt hast. Unter dem Namen jedes Computers siehst du, wie viele aufwendige Läufe dort gerade warten, oder **Wartezeit unbekannt**.
 - **Start** hält sie bis zu einer Uhrzeit zurück, die du festlegst, dem nächsten Mal, wenn deine Uhr sie zeigt. Eine Aufgabe, die auch auf andere Arbeit wartet, startet zum späteren der beiden Zeitpunkte.
 - **Modell** wählt das Modell, auf dem sie laufen.
 - **Priorität** stellt sie vor oder hinter deine anderen Aufgaben.
 - **Zusammenführen** ist **Führt selbst zusammen**, sobald die Prüfungen einer Aufgabe bestanden sind, oder **Fragt vorher**, auch wo eine deiner Regeln das Zusammenführen erlauben würde.
 
 Was du wählst, steht in einer Zeile über den Knöpfen und startet nichts, bis du den Knopf drückst.
+Würden die Aufgaben auf einem anderen Computer laufen als der Plan, nennt eine Zeile über den Knöpfen beide Computer und wie viele aufwendige Läufe auf jedem warten.
 Es gilt nur für diese Karte, und deine anderen Fenster zeigen es auch.
 Was du für eine Aufgabe schreibst, hat für diese Aufgabe Vorrang.
 Wähl **Übliche Einstellungen** oder drück Entf auf dem Pfeil, um alles zu löschen, was du gewählt hast.
-In den Apps für iPhone, iPad und Android hat der Knopf keinen Pfeil und gibt mit den üblichen Einstellungen frei.
+In den Apps für iPhone, iPad und Android öffnest du dasselbe Menü, indem du auf den Pfeil tippst oder den Knopf gedrückt hältst.
 
 ## Einen Plan kritisieren lassen {#critique-a-plan}
 
-Eine Plankarte, die bereit zur Freigabe ist, hat links neben ihrem Hauptknopf einen Knopf **Kritik**.
+Jede Plankarte hat dieselben vier Knöpfe in derselben Reihenfolge: **Sichern und zurückstellen**, **Verwerfen**, **Kritik** und dann ihren Hauptknopf, **Genehmigen und umsetzen**, oder **Nächsten Schritt starten**, wenn nichts, was der Plan aufführt, das Projekt ändert.
 Drück ihn, damit ein unabhängiger Prüfer den Plan liest, bevor du ihn freigibst: Er liest die Karte, deine Worte und den Bericht des Planers, nie das Gespräch des Planers, und prüft, ob Richtung und Zuschnitt des Plans stimmen.
 Nichts wird freigegeben oder geschlossen.
 Die Karte verlässt deinen Stapel sofort, und die nächste Karte kommt nach oben; ihr Verlauf und der Feed sagen, dass die Kritik begonnen hat, und die Zeile des Planers sagt, welches Modell den Plan liest.
@@ -382,7 +403,7 @@ Die Karte kommt zurück, sobald die Kritik da ist und der Planer darauf geantwor
 Der Planer überarbeitet dieselbe Karte: Er ändert den Plan, wo er zustimmt, fragt dich, wo nur deine Wahl entscheidet, und nimmt zusammengeklappt in die Karte auf, was er aus jedem Befund gemacht hat.
 Die Karte beginnt dann mit dem, was die Kritik gefunden hat: wie viele Probleme ernst und wie viele erwähnenswert sind, jedes in einem Satz, und ob der Plan seitdem überarbeitet wurde.
 Was der Prüfer stattdessen tun würde, ist darunter zusammengeklappt, und alles bleibt auf jeder späteren Fassung der Karte, bis du erneut auf „Kritik“ drückst.
-Nachdem sich der Plan geändert hat, heißt der Knopf **Erneut kritisieren**.
+Solange eine Kritik läuft, ist der Knopf abgeblendet und sagt es; sobald eine fertig ist, heißt er **Erneut kritisieren**.
 Automatisch entscheiden und Wischen drücken ihn nie.
 
 **Kritik**, **Beraten** und **Sorgfältig prüfen** haben neben ihren Worten je einen kleinen Pfeil, der das Modell wählt, das prüft.
@@ -434,6 +455,9 @@ Wenn du einen Schritt verschiebst, bis etwas passiert, etwa ein Release, hält d
 Ein Schritt, der Administratorrechte braucht, etwa das Neuerstellen des Systems eines Macs, zeigt seinen genauen Befehl vollständig, mit **Kopieren**.
 Im Infinitary-Fenster auf einem Computer, den der Schritt nennt, öffnet **Im Terminal ausführen** den Befehl dort in deinem eigenen Terminal.
 Dein Terminal zeigt den Befehl noch einmal und führt ihn erst aus, wenn du Return drückst; das Fenster zu schließen führt nichts aus.
+**Hier ausführen** öffnet stattdessen ein Terminal in der Karte selbst, in jedem Infinitary-Fenster auf einem Computer, der deinen First Mate steuert.
+Es zeigt denselben Befehl und führt ihn auf dem Computer, den der Schritt nennt, erst aus, wenn du Return drückst.
+Beantworte dort, was der Befehl fragt, etwa ein Passwort; das Fenster zu schließen beendet nichts.
 Wie er endete, kommt mit dem Ende seiner Ausgabe in den Verlauf der Karte zurück, und ein Schritt, der mit dem Erfolg seines Befehls erledigt ist, wird von selbst erledigt.
 Nennt der Schritt den Mac oder Linux-Computer deines ersten Offiziers, kannst du auch in einem Fenster auf einem anderen Computer **Über SSH ausführen** wählen.
 Prüfe Computer, Konto und Befehl, gib bei Bedarf das Administratorpasswort ein und wähle **Befehl ausführen**.

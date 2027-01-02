@@ -96,6 +96,20 @@ Pour envoyer vos réponses sans choisir, appuyez sur ⌘Enter (Ctrl+Enter sous L
 - Chaque question à options se termine par **Autre chose**.
   Choisissez-la et écrivez votre propre réponse dans le champ qui s’ouvre.
 
+## Annuler un choix {#taking-back-a-choice}
+
+Un choix qui ferme sa carte attend 4 secondes avant d’être envoyé.
+La carte disparaît aussitôt, et **Annuler** prend la place des numéros de cartes, avec le nom de votre choix et un anneau qui se vide à mesure que le temps passe.
+
+- Appuyez sur **Annuler**, ou sur ⌘Z (Ctrl+Z sous Linux et Windows), et la même carte revient avec vos réponses, votre texte et vos fichiers, sans que rien ait été envoyé.
+  Dans un champ où vous avez tapé depuis, ⌘Z annule plutôt votre saisie.
+- Tant que le pointeur est sur **Annuler**, le temps s’arrête.
+- Votre choix suivant, sur une autre carte, envoie aussitôt celui qui attend, tout comme fermer la fenêtre ou quitter l’app.
+
+Les fusions, les autorisations, **Compris** et **Refuser** attendent aussi.
+Partent aussitôt : **Mettre de côté**, un choix qui ouvre quelque chose, un choix qui vous demande d’abord de confirmer, et tous les choix d’une carte Secrets.
+Si la carte change, ou si l’ordinateur de votre second devient hors de portée, pendant qu’un choix attend, le choix n’est pas envoyé ; la carte revient et dit pourquoi.
+
 ## Ancienne et nouvelle formulation {#old-and-new-wording}
 
 Quand une carte vous demande de confirmer une nouvelle formulation pour quelque chose déjà en vigueur, comme une consigne, la consigne d'une automatisation, une procédure ou le fichier d'instructions d'un projet, elle montre la formulation actuelle à côté de la formulation proposée.
@@ -110,6 +124,10 @@ Une réponse sous une carte affichée pendant que votre second est arrêté atte
 
 - Tapez-y et appuyez sur **Discuter** pour envoyer une réponse sans choisir.
 - Tapez-y et appuyez sur un choix pour envoyer vos mots avec ce choix.
+
+Une image ou un fichier que vous joignez reste là où vous l’avez ajouté jusqu’à l’envoi.
+La même carte sur vos autres ordinateurs, ou dans une autre fenêtre, indique au-dessus de son champ combien attendent et où.
+Une réponse envoyée de là part sans ces pièces jointes.
 
 Une réponse va à celui qui a écrit la carte.
 Sur une carte qu’Infinitary affiche lui-même, une réponse va à l’équipier qui l’a demandée, sinon à votre second.
@@ -340,6 +358,7 @@ Si Infinitary fusionne ensuite la modification lui-même, les boutons de la cart
 Quand l’hébergeur du projet attend encore la revue d’une personne, le bouton indique **Fusionner une fois approuvée** : votre clic est conservé, la tâche attend les relecteurs qu’il nomme, et la modification est fusionnée dès qu’ils l’approuvent. Si GitHub laisse votre connexion fusionner sans la revue, le bouton reste **Fusionner la demande de tirage**, la ligne **Approbation** indique que votre connexion peut fusionner sans elle, et votre clic fusionne aussitôt.
 Quand les fusions d’un projet demandent une revue, sa demande de tirage s’ouvre en brouillon, et le bouton indique **Envoyer en revue** : votre clic la marque comme prête pour les personnes que la carte nomme, ou la carte indique qui peut l’approuver quand l’hébergeur ne sollicite personne, et la modification est fusionnée une fois approuvée.
 La fusion attend cette approbation même si l’hébergeur du projet n’en exige aucune ; **Fusionner sans approbation**, à côté, fusionne aussitôt, pour qui travaille seul.
+Sur GitHub, si marquer le brouillon comme prêt lance d’autres vérifications, la fusion attend aussi qu’elles réussissent.
 Voir [Votre première tâche](/fr/your-first-task/) pour ce que fait chaque bouton pendant que les vérifications tournent ou après leur échec.
 
 Si la demande de tirage de la tâche existe déjà à l’état de brouillon, **Envoyer en revue uniquement** la marque comme prête sans approuver sa fusion, même si les vérifications ignorent les brouillons.
@@ -353,28 +372,30 @@ La flèche ouvre un menu des choix, le plus court d’abord, chacun avec ce qu�
 Ton choix change les mots du bouton et la ligne au-dessus des boutons, et ne lance rien tant que tu n’appuies pas sur le bouton.
 Il vaut sur cette carte seulement, et tes autres fenêtres le montrent aussi.
 Appuie sur Suppr sur la flèche pour revenir au choix avec lequel la carte est arrivée.
-Dans les apps pour iPhone, iPad et Android, chaque choix a son propre bouton.
+Dans les apps pour iPhone, iPad et Android, touchez la flèche, ou maintenez le bouton appuyé, pour ouvrir le même menu.
+Un choix que le téléphone ne peut pas donner reste grisé dans le menu et indique de le choisir sur un ordinateur.
 
 ## Choisir des réglages en approuvant un plan {#choose-settings-as-you-approve-a-plan}
 
 Quand un plan énumère les tâches que son approbation lancera, son bouton principal a une petite flèche à côté de ses mots qui ouvre un menu de réglages pour ces tâches.
 Il commence sur **Réglages habituels** : appuie sur le bouton sans ouvrir le menu et les tâches démarrent comme toujours.
 
-- **Ordinateur** choisit où elles tournent, quand tu as plus d’un ordinateur pour le projet.
+- **Ordinateur** choisit où elles tournent, quand tu as plus d’un ordinateur pour le projet. Sous le nom de chaque ordinateur, tu vois combien d’exécutions lourdes y attendent en ce moment, ou **Attente inconnue**.
 - **Démarrage** les retient jusqu’à l’heure que tu fixes, la prochaine fois que ton horloge l’affiche. Une tâche qui attend aussi un autre travail démarre au plus tard des deux moments.
 - **Modèle** choisit le modèle sur lequel elles tournent.
 - **Priorité** les place avant ou après tes autres tâches.
 - **Fusion** est **Fusionne seul**, une fois les vérifications d’une tâche passées, ou **Demande d’abord**, même là où une de tes règles permettrait la fusion.
 
 Ce que tu choisis s’affiche sur une ligne au-dessus des boutons et ne lance rien tant que tu n’appuies pas sur le bouton.
+Quand les tâches tourneraient sur un autre ordinateur que le plan, une ligne au-dessus des boutons nomme les deux ordinateurs et combien d’exécutions lourdes attendent sur chacun.
 Cela ne vaut que pour cette carte, et tes autres fenêtres l’affichent aussi.
 Ce que tu écris pour une tâche l’emporte pour cette tâche.
 Choisis **Réglages habituels**, ou appuie sur Suppr sur la flèche, pour effacer tous tes choix.
-Dans les apps iPhone, iPad et Android, le bouton n’a pas de flèche et approuve avec les réglages habituels.
+Dans les apps iPhone, iPad et Android, touchez la flèche, ou maintenez le bouton appuyé, pour ouvrir le même menu.
 
 ## Faire critiquer un plan {#critique-a-plan}
 
-Une carte de plan prête à approuver a un bouton **Critiquer** à gauche de son bouton principal.
+Chaque carte de plan a les quatre mêmes boutons dans le même ordre : **Enregistrer et différer**, **Abandonner**, **Critiquer**, puis son bouton principal, **Approuver et réaliser**, ou **Commencer l’étape suivante** quand rien de ce que le plan énumère ne change le projet.
 Appuie dessus pour qu’un relecteur indépendant lise le plan avant que tu l’approuves : il lit la carte, tes mots et le rapport du planificateur, jamais la conversation du planificateur, et regarde si la direction et la forme du plan sont justes.
 Rien n’est approuvé ni fermé.
 La carte quitte ta pile tout de suite et la suivante apparaît ; son fil et le flux disent que la critique a commencé, et la ligne du planificateur dit quel modèle lit le plan.
@@ -382,7 +403,7 @@ La carte revient une fois la critique arrivée et le planificateur y a répondu,
 Le planificateur révise la même carte : il change le plan là où il est d’accord, te demande là où seul ton choix tranche, et replie dans la carte ce qu’il a fait de chaque remarque.
 La carte s’ouvre alors sur ce que la critique a trouvé : combien de problèmes sont graves et combien sont à considérer, chacun en une phrase, et si le plan a été révisé depuis.
 Ce que le relecteur ferait à la place est replié en dessous, et tout reste sur chaque version suivante de la carte jusqu’à ce que tu appuies de nouveau sur Critiquer.
-Une fois le plan changé, le bouton devient **Critiquer à nouveau**.
+Pendant qu’une critique est en cours, le bouton est estompé et le dit ; une fois une critique terminée, il devient **Critiquer à nouveau**.
 Décider automatiquement et le balayage ne l’appuient jamais.
 
 **Critiquer**, **Conseiller** et **Revoir minutieusement** ont chacun une petite flèche à côté de leurs mots qui choisit le modèle qui fait la revue.
@@ -434,6 +455,9 @@ Quand vous reportez une étape jusqu'à ce que quelque chose arrive, comme une v
 Une étape qui demande des droits d’administrateur, comme reconstruire le système d’un Mac, affiche sa commande exacte en entier, avec **Copier**.
 Dans la fenêtre d’Infinitary sur un ordinateur que l’étape nomme, **Exécuter dans Terminal** ouvre la commande dans votre propre terminal sur place.
 Votre terminal affiche à nouveau la commande et ne l’exécute que lorsque vous appuyez sur Retour ; fermer la fenêtre n’exécute rien.
+**Exécuter ici** ouvre plutôt un terminal dans la carte elle-même, dans toute fenêtre d’Infinitary sur un ordinateur qui contrôle votre second.
+Il affiche la même commande et ne l’exécute sur l’ordinateur que l’étape nomme que lorsque vous appuyez sur Retour.
+Répondez sur place à ce que demande la commande, comme un mot de passe ; fermer la fenêtre n’arrête rien.
 Son issue revient dans le fil de la carte avec la fin de sa sortie, et une étape terminée par la réussite de sa commande se termine d’elle-même.
 Si l’étape indique le Mac ou l’ordinateur Linux de votre second, vous pouvez aussi choisir **Exécuter via SSH** dans une fenêtre sur un autre ordinateur.
 Vérifiez l’ordinateur, le compte et la commande, saisissez le mot de passe administrateur si nécessaire, puis choisissez **Exécuter la commande**.

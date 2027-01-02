@@ -12,6 +12,9 @@ export function onCardButtons(entry: Element, node: unknown): boolean {
   return node instanceof Element && entry.contains(node) && node.closest(CARD_BUTTONS) !== null;
 }
 
+/** A row of the card's own footer: under the card, or on a phone in the footer its body scrolls. */
+const ownRow = (row: string) => `:scope > ${row}, [data-card-foot] > ${row}`;
+
 /** The least the card's field keeps beside the count and Decline (INF-9039's room for words). */
 export const FIELD_KEEPS = 280;
 
@@ -53,8 +56,8 @@ type Footer = { section: HTMLElement; actions: HTMLElement; comment: HTMLElement
 /** The card around `body` with its buttons' row and its field's, or null while either is not drawn. */
 function footerOf(body: HTMLElement | null): Footer | null {
   const section = body?.closest<HTMLElement>("[data-response-card]");
-  const actions = section?.querySelector<HTMLElement>(":scope > [data-card-actions]");
-  const comment = section?.querySelector<HTMLElement>(":scope > [data-card-comment-row]");
+  const actions = section?.querySelector<HTMLElement>(ownRow("[data-card-actions]"));
+  const comment = section?.querySelector<HTMLElement>(ownRow("[data-card-comment-row]"));
   return section && actions && comment ? { section, actions, comment } : null;
 }
 

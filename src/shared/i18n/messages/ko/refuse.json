@@ -25,6 +25,7 @@
   "refuseNoCardIsShownOrPutAside": "표시된 카드도 치워 둔 카드도 없어요",
   "refuseNoCardThreadIsReadAboveIts": "최신 메시지보다 위를 읽고 있는 카드 스레드가 없어요",
   "refuseNoCardsAreOpen": "열린 카드가 없습니다",
+  "refuseNoChoiceToUndo": "보내기를 기다리는 선택이 없어요",
   "refuseNoMessageToRevert": "되돌릴 메시지가 없어요. 1분이 지났거나 이미 되돌렸어요",
   "refuseNoOtherCardIsNew": "다른 새 카드가 없어요",
   "refuseNoPageToPointAt": "가리킬 페이지가 표시되어 있지 않아요",

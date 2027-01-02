@@ -8,19 +8,15 @@
  * setting is off", while each update or reply is answered "once". "At most 60 reviews a day, rereads
  * included, 3 at once" is counted beside them. By their answer of Dec 30, 2026, "several readers each
  * look for one kind of fault" beside the reviewer, and main's own checks and "who the commits belong
- * to" count too: what any of them holds against a version keeps it from passing. So do its size and
- * its age, above which readers who can run nothing passed faults. Each check runs the shipped scripts over every case up
- * to a bound and works out what may happen from those words.
+ * to" count too: what any of them holds against a version keeps it from passing. So does its age,
+ * above which readers who can run nothing passed a fault; by their answer of Dec 31, 2026, its size no
+ * longer does. By the method's "What earns a yes and what goes back", another open pull request for
+ * the same thing holds back a first yes, and nothing on one already accepted. Each check runs the
+ * shipped scripts over every case up to a bound and works out what may happen from those words.
  */
 
 import { describe, expect, it } from "vitest";
-import {
-  type Look,
-  MOST_BEHIND,
-  MOST_PASSED,
-  type Review,
-  type Second,
-} from "../scripts/intake/review/decide";
+import { type Look, MOST_BEHIND, type Review, type Second } from "../scripts/intake/review/decide";
 import { postReviews, savePulls } from "../scripts/intake/review/post.mjs";
 import { keepRead, owedReviews, type Read, roomFor } from "../scripts/intake/review/queue";
 import { type Comment, readThread, stateOf } from "../scripts/intake/review/thread.mjs";
@@ -98,6 +94,8 @@ const FINDINGS = {
   "the second rejects an ordinary one": ["changed", "ordinary", { verdict: "fails" }],
   "the second rejects a serious one": ["changed", "serious", { verdict: "fails" }],
   "the second cannot tell": ["changed", "ordinary", { verdict: "cannot-tell" }],
+  "the second calls it a small point": ["changed", "ordinary", { verdict: "small" }],
+  "the second calls a serious one a small point": ["changed", "serious", { verdict: "small" }],
 } as const;
 const OPEN_URL = { url: REQUEST_URL };
 
@@ -210,6 +208,7 @@ describe("a decision", () => {
           each.need !== "nobody agreed" &&
           each.finding !== "the second cannot tell" &&
           each.finding !== "the second rejects a serious one" &&
+          each.finding !== "the second calls a serious one a small point" &&
           !(oneCallsItSerious && each.lastRead === "known") &&
           each.finding !== "both hold it, outside the change";
         const asks =
@@ -260,8 +259,8 @@ describe("a decision", () => {
           wrong.push(`${story}: a dispute is not counted`);
       }
     expect(wrong.slice(0, 5), `${wrong.length} of ${cases}`).toEqual([]);
-    // 10 findings x 3 needs x 3 x 3 x 2 x 2 x 2 x 2 is 4,320; an update has 16 pasts, a reply 16 for each of 4 kinds.
-    expect(cases).toBe(4_320 * (1 + 16 + 64));
+    // 12 findings x 3 needs x 3 x 3 x 2 x 2 x 2 x 2 is 5,184; an update has 16 pasts, a reply 16 for each of 4 kinds.
+    expect(cases).toBe(5_184 * (1 + 16 + 64));
     for (const outcome of ["pass", "accept", "request", "answer", "wait"])
       expect(seen[outcome], outcome).toBeGreaterThan(5);
   }, 60_000);
@@ -316,7 +315,8 @@ describe("a decision", () => {
       main: Object.keys(MAIN_SAYS) as (keyof typeof MAIN_SAYS)[],
       unlinked: [false, true],
       accepted: [false, true],
-      large: [false, true],
+      // Another open pull request covers the same thing.
+      twin: [false, true],
       old: [false, true],
     })) {
       cases++;
@@ -335,13 +335,13 @@ describe("a decision", () => {
           accepted: each.accepted,
           agreedIssues: [12],
           unlinked: each.unlinked ? ["d".repeat(40)] : [],
-          code: each.large ? MOST_PASSED + 1 : MOST_PASSED,
           behind: each.old ? MOST_BEHIND + 1 : MOST_BEHIND,
         }),
         checks: MAIN_SAYS[each.main],
         review: review({
           criteria: {
             ...review().criteria,
+            duplicate: each.twin ? 51 : null,
             need: { kind: "issue", issue: 12, where: "", why: "It waits." },
           },
         }),
@@ -364,13 +364,13 @@ describe("a decision", () => {
       const right =
         unread || means.has("no answer")
           ? "unfinished"
-          : means.has("not whole") || means.has("a doubt")
+          : means.has("not whole") || means.has("a doubt") || (each.twin && !each.accepted)
             ? "crew"
             : means.has("stands")
               ? "request"
-              : holds || ((each.large || each.old) && each.accepted)
+              : holds || (each.old && each.accepted)
                 ? "crew"
-                : each.large || each.old
+                : each.old
                   ? "accept"
                   : "pass";
       if (said.outcome !== right)
@@ -379,19 +379,20 @@ describe("a decision", () => {
         wrong.push(`${JSON.stringify(each)}: a mark of a pass`);
     }
     expect(wrong.slice(0, 5), `${wrong.length} of ${cases}`).toEqual([]);
-    // 8 answers for each of 3 readers, 5 of main's checks, linked or not, accepted or not, small or not, new or not.
+    // 8 answers for each of 3 readers, 5 of main's checks, linked or not, accepted or not, alone or not, new or not.
     expect(cases).toBe(8 ** 3 * 5 * 2 * 2 * 2 * 2);
     for (const outcome of ["pass", "accept", "request", "crew", "unfinished"])
       expect(seen[outcome], outcome).toBeGreaterThan(5);
   });
 
   // The plan's words on an update: nothing new is asked about a line already read unless both readers
-  // call it serious, and "nothing left open" is what a pass needs.
+  // call it serious, and "nothing left open" is what a pass needs. By the method's "What earns a yes
+  // and what goes back", a small point never sends a version back by itself.
   it("never passes an update with a fault the last reader holds on a changed line, or one any reader calls serious", () => {
-    const SAID = ["holds", "holds, serious", "fails", "cannot-tell", "repeats"] as const;
+    const SAID = ["holds", "holds, serious", "small", "fails", "cannot-tell", "repeats"] as const;
     const finding = {
       line: ["changed", "already read"] as const,
-      severity: ["ordinary", "serious"] as const,
+      severity: ["small", "ordinary", "serious"] as const,
       said: SAID,
       of: [0, 1, 2],
     };
@@ -422,18 +423,19 @@ describe("a decision", () => {
           const meant = all.map(({ said, of }) => (said === "repeats" ? all[of]!.said : said));
           const clear = all.every(
             ({ line, severity }, at) =>
-              severity === "ordinary" &&
-              (meant[at] === "fails" || (meant[at] === "holds" && line === "already read")),
+              severity !== "serious" &&
+              (["fails", "small"].includes(meant[at]!) ||
+                (meant[at] === "holds" && line === "already read")),
           );
           if (outcome === "pass") passed++;
           if ((outcome === "pass") !== clear)
             wrong.push(`${JSON.stringify(all)}: ${outcome}, ${clear ? "clear" : "not clear"}`);
         }
     expect(wrong.slice(0, 5), `${wrong.length} of ${cases}`).toEqual([]);
-    // 2 lines and 2 severities, each with 4 verdicts or a repeat of any of the 3, for 3 findings.
-    expect(cases).toBe((2 * 2 * 7) ** 3);
+    // 2 lines and 3 severities, each with 5 verdicts or a repeat of any of the 3, for 3 findings.
+    expect(cases).toBe((2 * 3 * 8) ** 3);
     expect(passed).toBeGreaterThan(5);
-  });
+  }, 60_000);
 });
 
 describe("the queue and the posting step", () => {

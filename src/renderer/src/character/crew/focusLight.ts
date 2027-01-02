@@ -79,5 +79,12 @@ export function lightFrame(
     return { ...cm, alpha: cm.alpha * light };
   });
   for (const id of state.keys()) if (!present.has(id)) state.delete(id);
-  return changed ? { ...frame, crew } : frame;
+  if (!changed) return frame;
+  // A crossing crewmate's two halves keep the one light it has.
+  const moves = frame.moves?.map((move) => {
+    const light = state.get(move.id) ?? 1;
+    const lit = (half: typeof move.src) => ({ ...half, alpha: half.alpha * light });
+    return light === 1 ? move : { ...move, src: lit(move.src), dst: lit(move.dst) };
+  });
+  return moves ? { ...frame, crew, moves } : { ...frame, crew };
 }

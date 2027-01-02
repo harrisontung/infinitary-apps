@@ -128,6 +128,7 @@ export function ReviewModelSplit({
   label,
   variant,
   busy,
+  off,
   children,
 }: {
   cardId: string;
@@ -137,6 +138,8 @@ export function ReviewModelSplit({
   variant: NonNullable<CardAction["variant"]>;
   /** The card's press is in flight: the chevron waits with the button. */
   busy: boolean;
+  /** Why the button is off, which its chevron says too. */
+  off?: string;
   children: SplitHalf;
 }) {
   const stored = useShellStore((s) => s.reviewModelPicks[cardId]);
@@ -154,6 +157,7 @@ export function ReviewModelSplit({
       mark="review-model"
       variant={variant}
       busy={busy}
+      off={off}
       words={pick ? pickedWords(label, pick) : label}
       chevronLabel={
         pick

@@ -469,35 +469,40 @@ it.skipIf(process.platform !== "linux" && process.platform !== "darwin")(
     const exited = once(child, "exit");
     const folders = await diskFolders([{ root, temp, evidence: join(root, "evidence"), taskId }]);
     const attribution = new ProcessAttribution();
-    const frame = async (at: number, owned: boolean) => {
+    // Each reading lists every program of the account, so one serves both views of a moment.
+    const frames = async (at: number) => {
       const processes = await readProcesses();
       if (!processes || !child.pid)
         throw new Error("Native process table did not include the fixture");
-      const raw = (await readDiskOpenFiles(processes)).filter((file) => file.pid === child.pid);
-      const working = await readWorkingFolders([child.pid]);
-      const owners =
-        owned && working
-          ? attribution.owners(
-              processes,
-              new Map(),
-              new Map(),
-              await folderOwners(working, [{ taskId, folders: [temp] }]),
-            )
-          : new Map();
-      return { at, entries: ownedDiskFiles(raw, processes, owners, folders) };
+      const [files, working] = await Promise.all([
+        readDiskOpenFiles(processes),
+        readWorkingFolders([child.pid]),
+      ]);
+      const raw = files.filter((file) => file.pid === child.pid);
+      const owners = working
+        ? attribution.owners(
+            processes,
+            new Map(),
+            new Map(),
+            await folderOwners(working, [{ taskId, folders: [temp] }]),
+          )
+        : new Map();
+      const view = (seen: ReadonlyMap<number, string>) => ({
+        at,
+        entries: ownedDiskFiles(raw, processes, seen, folders),
+      });
+      return { owned: view(owners), unowned: view(new Map()) };
     };
     try {
       expect((await opened)[0]).toBe("open");
-      const before = await frame(0, true);
-      const unownedBefore = await frame(0, false);
+      const before = await frames(0);
       const appended = once(child, "message");
       child.send("append");
       expect((await appended)[0]).toBe("appended");
-      const after = await frame(30_000, true);
-      const unownedAfter = await frame(30_000, false);
+      const after = await frames(30_000);
       const device = (await stat(path, { bigint: true })).dev;
       const program = basename(process.execPath);
-      expect(openFileGrowth(before, after)).toEqual([
+      expect(openFileGrowth(before.owned, after.owned)).toEqual([
         {
           device,
           growth: {
@@ -512,7 +517,7 @@ it.skipIf(process.platform !== "linux" && process.platform !== "darwin")(
           },
         },
       ]);
-      expect(openFileGrowth(unownedBefore, unownedAfter)).toEqual([
+      expect(openFileGrowth(before.unowned, after.unowned)).toEqual([
         {
           device,
           growth: {

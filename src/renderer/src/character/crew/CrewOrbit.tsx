@@ -1,4 +1,5 @@
 import { awayWord } from "@shared/devices";
+import { FACT_GAP } from "@shared/factGap";
 import type { CrewWord } from "@shared/firstRun";
 import { formatNumber } from "@shared/i18n/format";
 import * as m from "@shared/i18n/messages.generated";
@@ -118,6 +119,8 @@ export type CrewOrbitProps = {
   labelsInMono?: boolean;
   /** What each crewmate's summary says, by task id. */
   facts?: Readonly<Record<string, CrewFacts>>;
+  /** Where a crewmate is moving, said after its name; nothing for one that is not. */
+  moveWords?: (taskId: string) => string | undefined;
   /** A click on the crewmate being read. */
   onOpen?: (taskId: string) => void;
   /** Where a summary may sit, in window coordinates; anywhere in the window when absent. */
@@ -166,6 +169,7 @@ export function CrewOrbit({
   names,
   labelsInMono = false,
   facts,
+  moveWords,
   onOpen,
   summaryRoom,
   observeSummaryRoom,
@@ -1026,7 +1030,7 @@ export function CrewOrbit({
         </div>
         <div ref={lineRef} className="fm-crew-summary-line" aria-hidden="true" />
         <div ref={panelRef}>
-          <CrewSummary taskId={shown} facts={summary} />
+          <CrewSummary taskId={shown} facts={summary} move={moveWords?.(shown)} />
         </div>
       </div>
     ) : null;
@@ -1116,7 +1120,7 @@ export function CrewOrbit({
                 type="button"
                 className="fm-crew-model-name"
                 data-crew-model-name={id}
-                aria-label={name}
+                aria-label={[name, moveWords?.(id)].filter(Boolean).join(FACT_GAP)}
                 aria-expanded={inspecting === id}
                 tabIndex={interactive ? 0 : -1}
                 style={{ pointerEvents: interactive ? "auto" : "none" }}

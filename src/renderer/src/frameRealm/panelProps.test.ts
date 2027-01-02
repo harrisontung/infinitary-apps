@@ -261,6 +261,27 @@ describe("pointing, moves, the view and the rail in the frame realm", () => {
     await expect(panel.point.aim("t1")).rejects.toThrow("only a card view aims the turn");
   });
 
+  it("rests on a task whose press opens it, never on a part of its key, which opens a record or a project", () => {
+    const restOn = vi.fn();
+    const { point } = framePanelProps(
+      { id: "desk", reads: ["tasks.board"], sql: [] },
+      fakeBridge().api,
+      () => {},
+      restOn,
+    );
+    const box = { top: 1, right: 2, bottom: 3, left: 0 };
+    point.peekTask({ taskId: "t1", box });
+    point.peekTask({ taskId: "t1", box, part: "number" });
+    point.peekTask({ taskId: "t1", box, part: "project" });
+    point.peekTask(null);
+    expect(restOn.mock.calls).toEqual([
+      ["t1", box],
+      [null, box],
+      [null, box],
+      [null, undefined],
+    ]);
+  });
+
   it("moves a task only when the captain agreed, and reads one task in full by its id", async () => {
     const bridge = fakeBridge();
     const action = vi.fn(async () => ({ ok: true }));

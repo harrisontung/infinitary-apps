@@ -1,7 +1,7 @@
 import { englishOf, type SaidPart, said, saidPart, saidPartSchema } from "@shared/i18n/said";
 import { appTool } from "../axi/appToolWords";
 import type { Batches } from "../batches/batches";
-import { type LineLoop, loopNotePlain } from "../batches/line";
+import { type LineLoop, type LinePlace, loopNotePlain } from "../batches/line";
 import { behindNotePlain, type LineBehind } from "../batches/lineBehind";
 import { notStartedCause } from "../batches/words";
 import { BATCH_WAITING_WORDS, type Forge } from "../forge";
@@ -134,6 +134,30 @@ export function batchPlaceAttempt(
       stop: "checks",
     };
   return undefined;
+}
+
+/**
+ * A task holds one place in its project's line (`BatchChange.taskId`), so while another of its
+ * approved changes holds it, this one waits for that batch instead of taking the place. `reviewed`
+ * is the number of the pull request the task reviewed, undefined for the task's own change.
+ */
+export function waitsItsTurn(
+  place: LinePlace | undefined,
+  reviewed: number | undefined,
+): MergeAttempt | undefined {
+  if (!place || place.place === "left-out") return undefined;
+  const same =
+    reviewed === undefined
+      ? place.fork === undefined
+      : place.fork !== undefined && place.number === reviewed;
+  if (same) return undefined;
+  return {
+    ok: false,
+    // i18n-exempt: served to the crewmate in the merge answer, stays English
+    text: "Approved, and it waits its turn: another approved change of this task holds the task's one place in this project's batch. It goes in line once that one merges or leaves.",
+    ...reasonOf(saidPart("settleHoldBatchWaiting")),
+    stop: "queue",
+  };
 }
 
 /**

@@ -1,0 +1,22 @@
+{
+  "entries": [
+    {
+      "id": "crew-task-moves",
+      "kind": "improvement",
+      "area": "crewmates",
+      "title": "Watch a task move between computers",
+      "body": "With the crew animation grouped by computer, a started task's move now shows as it happens. While the move waits, a few of its crewmate's lines reach toward the other computer. As it moves, the crewmate crosses line by line into a seat that opens there. A move that fails or is called off brings it back to its seat. The crewmate's summary says where it is moving, and a task leaving a cloud sandbox crosses the same way. It works the same on the computer, iPhone, iPad and Android.",
+      "picture": {
+        "dark": "crew-task-moves-dark.webp",
+        "light": "crew-task-moves-light.webp",
+        "alt": "The crew animation grouped by computer, with one crewmate drawn half in each of two computers' groups and a stream of short lines crossing between them"
+      },
+      "docsSite": [
+        "your-other-computers"
+      ],
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ]
+}

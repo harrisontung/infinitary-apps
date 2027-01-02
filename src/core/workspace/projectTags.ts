@@ -1,12 +1,11 @@
 import { existsSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { git, REMOTE_TIMEOUT_MS } from "./git";
+import { git, NO_LAZY_FETCH, REMOTE_TIMEOUT_MS } from "./git";
 
 /** A project's tag, by name, with the commit it tags (an annotated tag peeled to its commit). */
 export type ProjectTag = { name: string; commit: string };
 
 const NO_PROMPT = { GIT_TERMINAL_PROMPT: "0" };
-const NO_LAZY_FETCH = { GIT_NO_LAZY_FETCH: "1" };
 
 /**
  * The tags a project's origin holds now, read with `git ls-remote` without

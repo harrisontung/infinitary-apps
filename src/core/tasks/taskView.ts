@@ -1,5 +1,7 @@
 import { isReadyDecision, mergeHeldOn } from "@shared/cardStanding";
 import type { Card } from "@shared/cards";
+import type { TaskSandbox } from "@shared/cloudSandboxes";
+import type { CrewMoveFact } from "@shared/crewMove";
 import type { Slot } from "@shared/modelSlots";
 import { savedPlanTasks } from "@shared/putOff";
 import { captainActionResult } from "@shared/requiredActions";
@@ -30,7 +32,7 @@ import { GraphIndex, type Lookup } from "./graphIndex";
 import { holdingWaits, waitsSince } from "./holdingWaits";
 import { crewFilingStateOf, queueWaitOf } from "./queueWait";
 import { savedStartNotice } from "./roomRetry";
-import { stepWayBack } from "./stepWaits";
+import { openTerminalOf, stepWayBack } from "./stepWaits";
 import { askingDecision, liveGate, liveGates, taskHolds } from "./taskHolds";
 import type { TaskProtocolOptions } from "./taskProtocolOptions";
 import { TaskService } from "./taskService";
@@ -51,6 +53,8 @@ export type LiveFacts = {
   repo: ReturnType<TaskProtocolOptions["repos"]["get"]>;
   posture: WorkPosture | undefined;
   place: TaskPlace | undefined;
+  sandbox?: TaskSandbox | undefined;
+  crewMove?: CrewMoveFact | undefined;
   computerMove:
     | Pick<
         TaskView,
@@ -101,6 +105,8 @@ export function factsKey(facts: LiveFacts): string {
     facts.posture,
     facts.waits,
     facts.place,
+    facts.sandbox,
+    facts.crewMove,
     facts.computerMove,
     facts.startAttempt,
   ]);
@@ -266,7 +272,7 @@ export function viewOf(
       : undefined;
   const waiting = [...(start?.blockers ?? []), ...untagged];
   const liveBlockers = blockers.filter(TaskService.blockerHoldsClose);
-  const { repo, posture, place, startAttempt, computerMove } = facts;
+  const { repo, posture, place, sandbox, crewMove, startAttempt, computerMove } = facts;
   const baseline = TaskService.isClosed(record)
     ? []
     : standingDependencyWaits(graph.byId, record.delivery, options.tasks);
@@ -327,6 +333,7 @@ export function viewOf(
     : null;
   const answerNote = options.cards.answerNoteForTask?.(record.id);
   const awayCard = graph.awayCards.get(record.id);
+  const run = openTerminalOf(record);
   const crewStop =
     record.status === "active" && record.backlogSince != null
       ? options.tasks.starts.crewStopOf(record)
@@ -365,6 +372,8 @@ export function viewOf(
         }
       : {}),
     ...(place ? { place } : {}),
+    ...(sandbox ? { sandbox } : {}),
+    ...(crewMove ? { crewMove } : {}),
     ...computerMove,
     kind: record.kind,
     title: record.title,
@@ -438,6 +447,7 @@ export function viewOf(
             state: record.delivery.captainAction.state,
             result: captainActionResult(record.delivery.captainAction),
             ...(open ? { wayBack: stepWayBack(options.tasks.graph, record) } : {}),
+            ...(run ? { run } : {}),
           },
         }
       : {}),

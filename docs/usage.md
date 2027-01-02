@@ -98,7 +98,23 @@ A custom connection's own usage, price and context size come from its earlier pr
   Every subscription to a session shares the running summary's start and the current request's predecessor (`PiSessionShared`), so a listener that subscribed mid-request (a disposed crewmate's closing listener) records the summary's calls, once, and the turn's pause, as the listener it replaced would have.
   The first listener to read Pi's summary completion ends that summary for all of them, so a later completion with no start of its own, such as an overflow recovery's failure, never takes its calls again.
   A summary Pi makes in several calls (a split turn's history and turn prefix, or a retried call) stays one record of Pi's combined result, the unit Settings counts, and keeps each call's own counts and measured list in `request_calls` (`FmUsage.requests`), which Observe counts as one request each; when a later call fails, Pi leaves no combined result and Settings no record, so the calls that went through are Observe's alone, in `usage_requests`; a failed call counts there only when its provider measured something, a reported zero included.
-  `warm` names a request that only keeps the provider's prompt cache alive; Pi's warm requests reach the ledger only once they are recorded at all.
+  `warm` names a request that only keeps the provider's prompt cache alive:
+  Pi's cache warmer repeats the conversation's last request with a one-token cap before its cache lapses,
+  while a long tool call runs or while the session sits idle,
+  and saves each warm that went through as a `usage` entry it reports only as `entry_appended`.
+  The session turns that entry into a `tool_end` of the `cache_warm` progress tool (`PROGRESS_TOOL_NAMES`) carrying the warm's usage,
+  so the first mate's and each crewmate's warms land on the ledger,
+  in Settings → Usage and in the task's cost limit,
+  beside the turns they keep cheap;
+  the counts its provider measured come from the observed request whose usage the entry holds,
+  and a warm with no counts at all is Observe's alone,
+  in `usage_requests`.
+  Warming follows Pi's own setting for every provider but a custom connection,
+  whose caching is the person's choice (`cacheWarmingSetting`,
+  `src/core/pi/cacheWarming.ts`),
+  GitHub Copilot included:
+  on a plan billed by tokens a warm costs less than reading the conversation again,
+  and on an older plan that counts premium requests a warm may spend one.
   A record with no request kind (Claude's, a native decision call's, a Codex crewmate's web search, or Pi's from before the columns) keeps a null kind, which Observe shows as not recorded.
 - **Pause.**
   A turn's `pause_ms` runs from the end of the conversation's previous request that went through to this request's start.
@@ -170,7 +186,15 @@ Every other provider's work reaches the same collector, and a managed setup's, i
   It prices each call from the logs as before, so cost limits stay live (a batch over 1 MiB is passed on unpriced, up to the collector's default 20 MiB), and posts each batch's bytes unchanged to the collector, over OTLP/HTTP or as one gRPC call on a channel kept between batches (`collectorChannel`, the same one the usage report uses); the collector's answer goes back to the client's exporter, a gRPC status OTLP names retryable or no answer as 503 and any other as 400, so the client's own retries apply and a repeated batch is priced once.
   The setup's other keys, such as `OTEL_RESOURCE_ATTRIBUTES`, an export interval or the switches that put prompts in the logs, reach the client unchanged, so the company receives what Claude's client would have sent; traces stay off.
 - **Headers.**
-  The setup's static headers and what its header command prints (run with the session's environment, at most once each 29 minutes, as Claude Code runs it) ride each post; they are held in memory only, redirects are not followed, and a failed command sends without its headers, leaves one log line without its output and runs again after 10 seconds.
+  The setup's static headers and what its header command prints (run with the session's environment,
+  at most once each 29 minutes,
+  as Claude Code runs it,
+  through `runBoundedCommand`,
+  which stops everything it started at ten seconds) ride each post;
+  they are held in memory only,
+  redirects are not followed,
+  and a failed command sends without its headers,
+  leaves one log line without its output and runs again after 10 seconds.
 - **Certificates.**
   A secure collector is checked as Claude's client checks it: against the file `OTEL_EXPORTER_OTLP_CERTIFICATE` names, which replaces every other authority, or else against Node's own list with any `NODE_EXTRA_CA_CERTS` and the computer's trusted certificates as Node read them when the app started, less those past their end date.
   `OTEL_EXPORTER_OTLP_CLIENT_CERTIFICATE` and `OTEL_EXPORTER_OTLP_CLIENT_KEY` are sent as a pair, over OTLP/HTTP and gRPC alike; each key's signal form (`OTEL_EXPORTER_OTLP_LOGS_CERTIFICATE`) wins over the general one, an empty one reads as unset, and a path resolves against the folder the client runs in.

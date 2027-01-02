@@ -69,6 +69,8 @@ struct CharacterCatalog: Decodable, Sendable {
         let dust: Dust
     }
     let largeFleet: LargeFleet
+    /// A task's move between computers (PhoneCrewMoves).
+    let move: PhoneCrewMoves.Tuning
     /// The massive fleet's crew web (INF-16390's approved plan), from the desktop owner (orbitalPlanes.ts,
     /// MASSIVE_FLEET); PhoneCrewWeb places it and PhoneCrewPainter draws it.
     struct MassiveFleet: Decodable, Sendable {

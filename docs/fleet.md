@@ -319,7 +319,20 @@ Moved verbatim from `AGENTS.md` on 2026-09-24; `docs/README.md` lists this page.
   A chosen folder is refused, with the reason beside the row, when it is not there, sits inside the app's own data or inside a managed project, or cannot be written to; one that has gone missing since (a drive not plugged in) refuses the next clone/init rather than being created anew.
   The person changes it in Settings or asks the first mate to change it on their own words through the action catalog's `projects-folder` line.
   Each repo carries a workspace KIND (`repoKindSchema`: `project` | `personal`, migration 37 - the personal workspace is a kind, never a posture), a delivery posture (`direct-pr` | `local-only`, defaulted by remote presence - new postures extend `repoDeliverySchema` in `src/shared/repos.ts`, the seam a future validation pipeline plugs into) and an autonomy flag (on = the agent may land green work itself).
-  Autonomy has delivery's and rigor's shape since contract v3.9 (captain ruling F7 A, 2026-09-20): the repository column is the default, `spawn_crewmate autonomy_ask` carries the captain's own words for one task, or, while the merge decision use is on, a heard direction naming the task's kind with `direction` and `direction_item` (`docs/delivery-rigor.md`, "Merging set at start from a direction"), and `autonomyFor`/`autonomyForRecord` in `src/shared/repos.ts` is the one derivation - the ask (read by PRESENCE, so `false` is an ask), then the repo; a repo-less task, a personal-workspace task and an answer task are not held at all - no standing answer to enforce, and no merge to hold (v3.8's deliverable refusal speaks first on the last).
+  Autonomy has delivery's and rigor's shape since contract v3.9 (captain ruling F7 A,
+  2026-09-20):
+  the repository column is the default,
+  `spawn_crewmate autonomy_ask` carries the captain's own words for one task, turned on only with those exact words as `quote`,
+  or,
+  while the merge decision use is on,
+  a confirmed direction naming the task's kind with `direction` and `direction_item` (`docs/delivery-rigor.md`,
+  "Merging set at start from a direction"),
+  and `autonomyFor`/`autonomyForRecord` in `src/shared/repos.ts` is the one derivation - the ask (read by PRESENCE,
+  so `false` is an ask),
+  then the repo;
+  a repo-less task,
+  a personal-workspace task and an answer task are not held at all - no standing answer to enforce,
+  and no merge to hold (v3.8's deliverable refusal speaks first on the last).
   The HOST enforces it, not just the prompt: `settleTaskOnce` refuses a first-mate-actor `merge-pr`/`land` on an autonomy-off task with the structured `autonomy-off` `SettleRefusal`, whose one way out is the open merge card's own merge action (a `SettleWay` carrying a `card`, not a `tool`), unless the app holds that card's Merge after its change moved on, when it offers no way and says the card waits for its crewmate, or no card is up because the captain's click already approved the merge and that approval stands, when it offers no way and says the host merges once the gates pass and the click is no override (INF-4525); a captain click (`actor: "captain"`) is never refused.
   The mint stamps `WorkShape.autonomy` as provenance the quiet way rigor is stamped, while every decision derives the effective value live; `SettleFacts.strip`, `crew_status` and the context crew lines carry it per task.
   Removal refuses while tasks are on the repo (naming them by key) and never deletes repo data.

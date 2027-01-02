@@ -24,6 +24,8 @@ import {
   LATER,
   LATER_ANSWER,
   LATER_REPLY,
+  PLAN_ANSWER,
+  PLAN_REPLY,
   PROMISED,
   REVISED_LINES,
   SETTINGS,
@@ -37,8 +39,9 @@ import { focusOn } from "./windowKeys";
  * its press starts, what stays and what waits, when the pointer or the
  * keyboard rests on it, and to a screen reader; the card's body never does.
  * The app words the buttons it carries out itself, and a line left out is
- * refused by the button's name. A card saved before the lines existed still
- * shows and answers.
+ * refused by the button's name. A plan's buttons are all the app's, so each
+ * says the app's line whatever its planner wrote. A card saved before the
+ * lines existed still shows and answers.
  *
  * Real: the app, the emit, the refusal, the card, its footer, labels and the
  * saved record. Stand-in: the model (the mock provider), so the lines are
@@ -126,7 +129,6 @@ test("each button of a card says what follows its press, on the pointer, the key
     await test.step("every button says its own line, the app's own words on its own buttons", async () => {
       await expectLine(page, BUILD.label, FIRST_LINES.build);
       await expectLine(page, KEEP.label, FIRST_LINES.keep);
-      await expectLine(page, m.cardPlanCritique(), CRITIQUE_LINE);
       await expectLine(page, m.cardDecline(), DECLINE_LINE);
     });
 
@@ -159,20 +161,8 @@ test("each button of a card says what follows its press, on the pointer, the key
 
     const body = cardBody(page, BUTTON_LINES_TITLE);
     await test.step("the card's body holds none of the buttons' lines", async () => {
-      for (const line of [...Object.values(FIRST_LINES), CRITIQUE_LINE, DECLINE_LINE])
+      for (const line of [...Object.values(FIRST_LINES), DECLINE_LINE])
         await expect(body.getByText(line)).toHaveCount(0);
-    });
-
-    await test.step("the careful review tick says what it changes once the keyboard is on it", async () => {
-      const tick = body.locator('input[name="careful"]').first();
-      const line = body.getByText(CAREFUL_LINE).first();
-      await expect(line).toBeHidden();
-      await expect(tick).toHaveAccessibleDescription(CAREFUL_LINE);
-      await focusOn(tick, { focusVisible: true });
-      await expect(line).toBeVisible();
-      if (SHOTS) await windowShot(page, `${SHOTS}/after-careful-tick.png`);
-      await focusOn(cardReply(page).field);
-      await expect(line).toBeHidden();
     });
 
     await test.step("a revision's lines replace the first ones, each on its own button", async () => {
@@ -194,6 +184,31 @@ test("each button of a card says what follows its press, on the pointer, the key
       await expect(shownEntry(page).getByText(LATER_ANSWER)).toBeVisible({ timeout: 60_000 });
       await expectLine(page, LATER.label, m.cardFollowsUntilWord());
       await expect(page.getByText(PROMISED.later)).toHaveCount(0);
+    });
+
+    await test.step("the plan drops its planner's buttons for the app's four, each with the app's line", async () => {
+      await cardReply(page).field.fill(PLAN_REPLY);
+      await cardReply(page).send.click();
+      await expect(shownEntry(page).getByText(PLAN_ANSWER)).toBeVisible({ timeout: 60_000 });
+      for (const { label } of [BUILD, KEEP, LATER, SETTINGS])
+        await expect(button(page, label)).toHaveCount(0);
+      await expectLine(page, m.cardPlanSaveAndDefer(), m.cardFollowsPlanSave());
+      await expectLine(page, m.cardPlanAbandon(), m.cardFollowsPlanAbandon());
+      await expectLine(page, m.cardPlanCritique(), CRITIQUE_LINE);
+      await expectLine(page, m.cardPlanApproveAndBuild(), m.cardFollowsPlanApprove());
+      await expect(body.getByText(CRITIQUE_LINE)).toHaveCount(0);
+    });
+
+    await test.step("the careful review tick says what it changes once the keyboard is on it", async () => {
+      const tick = body.locator('input[name="careful"]').first();
+      const line = body.getByText(CAREFUL_LINE).first();
+      await expect(line).toBeHidden();
+      await expect(tick).toHaveAccessibleDescription(CAREFUL_LINE);
+      await focusOn(tick, { focusVisible: true });
+      await expect(line).toBeVisible();
+      if (SHOTS) await windowShot(page, `${SHOTS}/after-careful-tick.png`);
+      await focusOn(cardReply(page).field);
+      await expect(line).toBeHidden();
     });
   } finally {
     await launched.close();

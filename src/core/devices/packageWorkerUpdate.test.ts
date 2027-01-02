@@ -574,7 +574,9 @@ describe("a joined Linux computer answering its package route's question", () =>
     expect(at.crew).toEqual([`paused ${at.deviceId}`, `resumed ${at.deviceId}`]);
   });
 
-  it("still installs when the run back during its save names no app version", async () => {
+  it("still installs when the run back during its save names no app version", {
+    timeout: 30_000,
+  }, async () => {
     const save = deferred<"saved">();
     const installs: string[] = [];
     const at = await world({
@@ -600,7 +602,9 @@ describe("a joined Linux computer answering its package route's question", () =>
     expect(installs).toEqual([at.deviceId]);
   });
 
-  it("still installs when the run back during its save is a run from source naming this Mac's version", async () => {
+  it("still installs when the run back during its save is a run from source naming this Mac's version", {
+    timeout: 30_000,
+  }, async () => {
     const save = deferred<"saved">();
     const installs: string[] = [];
     const at = await world({

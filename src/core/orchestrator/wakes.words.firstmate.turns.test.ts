@@ -158,6 +158,22 @@ const CASES: WordsCases<FirstmateTurnWakeKind> = {
         "[fm-op] the host could not commit the personal workspace at the end of crewmate 61's turn on task 479823ee \"Restructure the wakes file\", so the task stays open and cannot close as finished. What it changed is saved in the workspace but not committed. Its crewmate's next report tries the commit again: steer it to look into the error and report again, or tell the captain. The error: fatal: Unable to create '.git/index.lock': File exists.",
     },
   ],
+  "record-refused": [
+    {
+      name: "a turn whose record the disk refused",
+      wake: {
+        facts: { kind: "record-refused", task: TASK, error: "database or disk is full" },
+      },
+      words:
+        '[fm-op] task 479823ee "Restructure the wakes file" was interrupted: the app could not save its record, so its last turn ended with no report. Its working copy is as that turn left it, and messages that turn had not finished with go to it again by themselves. With none left it waits for you: tell it with infinitary-crew-axi steer to carry on from what it already did, or cancel it. The error: database or disk is full. When that computer\'s disk is full, more writes fail until there is space: tell the captain.',
+    },
+    {
+      name: "a start that had begun nothing",
+      wake: { facts: { kind: "record-refused", task: TASK, returned: true } },
+      words:
+        '[fm-op] task 479823ee "Restructure the wakes file" went back in line: the app could not save the record of its start, and no crewmate had begun. It starts again by itself. When that computer\'s disk is full, more writes fail until there is space: tell the captain.',
+    },
+  ],
   "task-failed": [
     {
       name: "a task that failed",

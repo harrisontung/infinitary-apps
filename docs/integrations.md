@@ -437,7 +437,13 @@ A server can list hundreds of actions, so drawing a connection's actions reads e
 A crewmate's list and show of a connection read its rule files the same way,
 and signing a connection in again ends every yes on it with one write of each rule file and one pushed view (`IntegrationYeses.endAll`).
 Under each action it lists the places Always allow here keeps, each with a Remove button, and under the actions each open task's Allow for this task, by task (`inf:integrations:places`, `inf:integrations:forget-place`, `IntegrationPlaces.tsx`).
-On a forge connection with a `write` action it then lists where directions heard from the captain let a crewmate's write go when it names one: one line per project with how many, then one for Everywhere, each with a Show button opening those directions in Knowledge (`IntegrationPlacesView.directions`, `directionYeses.ts`, `DirectionYeses`); an older view leaves the lines out.
+On a forge connection with a `write` action it then lists where directions the captain confirmed let a crewmate's write go when it names one:
+one line per project with how many,
+then one for Everywhere,
+each with a Show button opening those directions in Knowledge (`IntegrationPlacesView.directions`,
+`directionYeses.ts`,
+`DirectionYeses`);
+an older view leaves the lines out.
 The rule choice and the group press are captain-only catalog actions; the first mate cannot grant itself access by changing Settings.
 An unknown outcome after a request left is never retried (`IntegrationOutcomeUnknown`); a kept ask is consumed even on refusal or failure.
 A paused integration answers nobody.
@@ -1477,10 +1483,16 @@ The kind is addable where the first mate's computer runs macOS or Linux, and a v
   The first mate can change Use on and Runs on on the person's words, and neither counts as that yes.
 - **Paused.**
   Nothing new or stopped starts there, and running sandboxes go on until they stop.
-  Closing a task still deletes its own, except a stopped one whose last work did not come home: bringing it home needs that sandbox started, so it stays until the account is on again.
+  Closing a task still deletes its own,
+  except a stopped one whose last work did not come home,
+  or that did not say whether it holds a repository of its own:
+  either needs that sandbox started,
+  so it stays until the account is on again.
 - **Remove** names the tasks whose work is there and asks.
   Each one's work comes home, the sandboxes this app made are deleted, and then the key, the yeses and the record of cost go.
   Where the provider does not answer or a task's work cannot come home, nothing is forgotten and the row says why (`IntegrationRefusal`, which `remove` in the service lets stop it).
+  When a sandbox holds a git repository or a submodule whose work cannot come home, the row names its task and its folder, up to ten folders.
+  An open task's crew is to save it elsewhere, a closed task is to be discarded, and at E2B and Agent37 the row says that the sandbox is deleted 14 days after it stops.
   When what keeps a stopped sandbox from starting is the pause, Use on or the monthly limit, it names that and the way out.
   A second Remove meanwhile ends as the first one does.
   With a key the provider refuses, Remove goes through only once no task has work there.

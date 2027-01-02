@@ -19,8 +19,9 @@ import { changesOff, changesOffWords, isView } from "../devices/viewWords";
 import { AddressLink, openPage } from "./AddressLink";
 import { Chevron } from "./Chevron";
 import { LINE } from "./CommunityLists";
-import { CopyStory, copyLine } from "./CopyStory";
+import { CopyStory } from "./CopyStory";
 import { bringPress, mineStandsLine, refusalWords } from "./communityWords";
+import { copyLine } from "./copyWords";
 import { crewReachWords } from "./crewReachWords";
 import {
   MORE_SHOWN,

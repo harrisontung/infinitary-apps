@@ -1,7 +1,9 @@
 import { z } from "zod";
 import { linkKey } from "./boardDelta.ts";
 import { checkSnapshotSchema } from "./checkSnapshot";
+import { taskSandboxSchema } from "./cloudSandboxes";
 import { taskCostViewSchema } from "./costLimit";
+import { crewMoveSchema } from "./crewMove";
 import { CREW_STOP_OWNERS } from "./crewStopOwners";
 import { decisionCardsSchema } from "./decisionCards";
 import { recordDeliveryFactSchema } from "./deliveryFacts";
@@ -522,11 +524,19 @@ const taskViewShape = {
   /** Where it runs, in words, when another computer runs it; absent on this Mac. */
   place: taskPlaceSchema.optional(),
   /**
+   * The cloud sandbox an active task works in, from the moment its provider
+   * is picked. Such a task names no computer and no `place`, so a view that
+   * does not read this shows it with the home's own crew.
+   */
+  sandbox: taskSandboxSchema.optional(),
+  /**
    * Started work that may move to another computer now: the record offers
    * Move to a computer. Absent otherwise, and on an older home.
    */
   movable: z.literal(true).optional(),
   computerMove: computerMoveViewSchema.optional(),
+  /** That move's ends by id, for the crew animation. Absent with no move under way, and on an older home. */
+  crewMove: crewMoveSchema.optional(),
   /**
    * A switch of started work to another model that waits for its
    * crewmate's turn to end or runs now (docs/task-record.md, "Switching a

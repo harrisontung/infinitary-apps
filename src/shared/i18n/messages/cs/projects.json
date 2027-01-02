@@ -1,6 +1,22 @@
 {
   "projectsAddressDiffers": "Aplikace našla ve složce tohoto projektu jinou adresu, než jakou má uloženou.",
   "projectsAddressKept": "Dokud změnu nepoužijete, projekt si ponechá uloženou adresu.",
+  "projectsAddressKeyCopies": "Před verzí {version} ukládala aplikace Infinitary takovou adresu i s klíčem a vaše modely si ho mohly přečíst. Klíč už aplikace Infinitary neukládá, ale starší kopie mohou zůstat v minulých konverzacích a zálohách.",
+  "projectsAddressKeyFolder": "Git se ve složce přihlašuje stejným klíčem, proto tam adresu také upravte.",
+  "projectsAddressKeyFolderMany": "Pokud složka svůj klíč stále obsahuje, Git se jím v ní přihlašuje, proto tam adresu také upravte.",
+  "projectsAddressKeyInFolder": "Adresa ve složce projektu {project} obsahuje heslo nebo přístupový token.",
+  "projectsAddressKeyMany": "Adresy těchto projektů obsahovaly heslo nebo přístupový token.",
+  "projectsAddressKeyReplace": "Nahraďte klíč tam, kde je projekt hostovaný ({place}), a tyto kopie budou neškodné.",
+  "projectsAddressKeyReplaceEach": "Nahraďte každý klíč tam, kde je jeho projekt hostovaný, a tyto kopie budou neškodné.",
+  "projectsAddressKeyTitle": "Nahraďte klíč v adrese projektu {project}",
+  "projectsAddressKeyTitleMany": {
+    "plural": "count",
+    "one": "Nahraďte klíč v adrese {count} projektu",
+    "few": "Nahraďte klíče v adresách {count} projektů",
+    "many": "Nahraďte klíče v adresách {count} projektu",
+    "other": "Nahraďte klíče v adresách {count} projektů"
+  },
+  "projectsAddressKeyWasSaved": "Adresa uložená pro projekt {project} obsahovala heslo nebo přístupový token.",
   "projectsContributionBuildLocally": {
     "plural": "count",
     "one": "{count} úkol v projektu {project} se teď zpracuje lokálně, bez pull requestu.",

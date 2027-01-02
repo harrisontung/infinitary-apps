@@ -1,8 +1,10 @@
 import { dirname } from "node:path";
+import { addressHoldsKey } from "@shared/addressKey";
 import { withoutSignIn } from "@shared/forge";
 import type Database from "better-sqlite3";
 import { type FreeBytes, statfsFree } from "../homeMove/space";
 import { escapeCardText } from "../orchestrator/cardText";
+import { addressKeysStatement, addressKeysToTell } from "./addressKeysToTell";
 import { type SqliteStatement, sqliteThread } from "./sqliteThread";
 import { markTaskSearchForRemake } from "./taskSearchFile";
 
@@ -26,29 +28,39 @@ const FILE_DUE = "saved-addresses-file-due";
 /** A text to find and the text that takes its place. */
 type Rewrite = readonly [from: string, to: string];
 
-/** The addresses with a sign-in the record names as a project's: its rows', and its open or past setup and address cards'. */
-function addressesWithSignIn(db: Database.Database): string[] {
+/**
+ * The addresses with a sign-in the record names as a project's: its rows', and
+ * its open or past setup and address cards'. `held` is the projects whose own
+ * row holds a key in one.
+ */
+function addressesWithSignIn(db: Database.Database): { found: string[]; held: string[] } {
   const found = new Set<string>();
+  const held: string[] = [];
   const add = (value: unknown) => {
     if (typeof value === "string" && withoutSignIn(value) !== value) found.add(value);
   };
-  const read = (table: string, column: string, rows = "1") =>
+  const read = (table: string, column: string, { rows = "1", id = "NULL" } = {}) =>
     // A database opened through an older version may not have the column yet.
     // i18n-exempt: SQL, never shown to a person
     db.prepare("SELECT 1 FROM pragma_table_info(?) WHERE name = ?").get(table, column)
-      ? db
-          // i18n-exempt: SQL, never shown to a person
-          .prepare(`SELECT ${column} FROM ${table} WHERE ${rows} AND ${column} LIKE '%://%@%'`)
-          .pluck()
-          .all()
+      ? (db
+          .prepare(
+            // i18n-exempt: SQL, never shown to a person
+            `SELECT ${id} AS id, ${column} AS text FROM ${table}
+             WHERE ${rows} AND ${column} LIKE '%://%@%'`,
+          )
+          .all() as { id: string; text: string }[])
       : [];
-  for (const origin of read("repos", "origin")) add(origin);
-  for (const origin of read("forge_backfill", "origin")) add(origin);
+  for (const { id, text } of read("repos", "origin", { id: "id" })) {
+    add(text);
+    if (addressHoldsKey(text)) held.push(id);
+  }
+  for (const { text } of read("forge_backfill", "origin")) add(text);
   // i18n-exempt: SQL, never shown to a person
   const projectCards = "id >= 'card-project-' AND id < 'card-project.'";
-  for (const actions of read("cards", "actions_json", projectCards))
-    eachOrigin(parsed(actions), add);
-  return [...found];
+  for (const { text } of read("cards", "actions_json", { rows: projectCards }))
+    eachOrigin(parsed(text), add);
+  return { found: [...found], held };
 }
 
 /** Every `origin` a saved value holds; a button's argument is JSON of its own inside a string. */
@@ -103,12 +115,18 @@ const inJson = (text: string) => JSON.stringify(text).slice(1, -1);
  * stops in between finds both still to do.
  */
 function cleaning(db: Database.Database): SqliteStatement[] {
-  const rewrites = addressesWithSignIn(db)
+  const { found, held } = addressesWithSignIn(db);
+  const rewrites = found
     .flatMap((address) => spellings(upToHost(address)))
     // A longer text may hold a shorter one, which would leave part of it behind.
     .sort((a, b) => b[0].length - a[0].length);
   if (rewrites.length === 0) return [];
   markTaskSearchForRemake(db);
+  // Each id as the rewrite leaves it in its row: no text of the record is spared.
+  const ids = held.map((id) =>
+    rewrites.reduce((kept, [from, to]) => kept.replaceAll(from, to), id),
+  );
+  const toTell = addressKeysToTell(db);
   const columns = db
     .prepare(
       // i18n-exempt: SQL, never shown to a person
@@ -136,6 +154,10 @@ function cleaning(db: Database.Database): SqliteStatement[] {
     ),
     // i18n-exempt: SQL, never shown to a person
     ["INSERT OR REPLACE INTO settings (key, value) VALUES (?, 'true')", FILE_DUE],
+    // The rewrite leaves no other trace of which projects to tell the person about.
+    ...(ids.length > 0
+      ? [addressKeysStatement({ ...toTell, cleaned: [...new Set([...toTell.cleaned, ...ids])] })]
+      : []),
   ];
 }
 

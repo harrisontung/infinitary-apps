@@ -590,6 +590,7 @@ export const readCatalog = {
         transcriptAfter(current as CrewTranscript, answer as CrewTranscriptRead),
     },
     invalidate: {
+      presentation: true,
       events: (event, args) => CREWMATE_EVENTS.has(event.type) && taskIdOf(event) === args.id,
       pollMs: 1_000,
       sameValue: (current, next) =>

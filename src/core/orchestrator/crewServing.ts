@@ -215,7 +215,7 @@ export class CrewServing {
     const accountId = this.usageAccount(task);
     const wokenBy = wakeTakenBy(usage.request, task.wokenBy);
     if (wokenBy !== undefined) task.wokenBy = undefined;
-    this.core.options.recordUsage?.({
+    const spent = {
       taskId: task.id,
       ...(accountId ? { accountId } : {}),
       ...(model ? { model } : {}),
@@ -227,9 +227,13 @@ export class CrewServing {
         : {}),
       ...(task.quietLook !== undefined ? { quietLook: task.quietLook } : {}),
       ...(task.session ? { sessionId: task.session.sessionId } : {}),
-    });
+    };
+    this.core.unsaved.attempt(task.id, "usage", () => this.core.options.recordUsage?.(spent));
     // Each recorded response is where a task meets its cost limit.
-    if (!observed) this.core.costLimits.recorded(task.id);
+    if (!observed)
+      this.core.unsaved.attempt(task.id, "cost-limit", () =>
+        this.core.costLimits.recorded(task.id),
+      );
   }
 
   /**

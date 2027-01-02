@@ -1,5 +1,6 @@
 import { useCallback } from "react";
 import { leadGaveWay, leadHeight } from "../design/cards/cardLead";
+import { moveWords } from "../design/cards/phoneCard";
 
 /**
  * In-session reading places, like reply drafts; never saved across a restart.
@@ -18,6 +19,8 @@ function layoutTop(element: HTMLElement): number {
 
 /** How much of its card stands above the body's words: the head, and the title's rows, which scroll with them. */
 function headHeight(body: HTMLElement): number {
+  // A phone's body holds the whole card, its head included.
+  if (body.hasAttribute("data-card-whole")) return leadHeight(body);
   const card = body.closest<HTMLElement>("[data-response-card]");
   return (card ? layoutTop(body) - layoutTop(card) : 0) + leadHeight(body);
 }
@@ -25,7 +28,7 @@ function headHeight(body: HTMLElement): number {
 /**
  * A remounted card waits for its body to draw before restoring the saved
  * reading place. Only a `shown` copy is where the captain reads: the stage
- * prepares a live card's successor unseen and bare, with less room to
+ * prepares a live card unseen and bare, with less room to
  * scroll, so a prepared or leaving copy saves nothing and its restore stays
  * pending - a restore its final height cuts short is not the captain's place
  * (INF-2043). Showing the copy restores the place again.
@@ -72,7 +75,7 @@ export function useCardReadingPlace(id: string, shown = true) {
           return;
         }
         const top = wanted();
-        body.scrollTop = top;
+        moveWords(body, top);
         left = body.scrollTop;
         stood = left;
         if (!shown || left < top - 1) return;
@@ -96,7 +99,7 @@ export function useCardReadingPlace(id: string, shown = true) {
         head += grown;
         width = body.clientWidth;
         if (grown && shown && restored && !rewrapped && stood > 0 && !leadGaveWay(body)) {
-          body.scrollTop = stood + grown;
+          moveWords(body, stood + grown);
           stood = body.scrollTop;
         }
       };

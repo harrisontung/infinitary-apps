@@ -1,6 +1,19 @@
 {
   "projectsAddressDiffers": "このプロジェクトのフォルダに、保存済みとは異なるアドレスが見つかりました。",
   "projectsAddressKept": "変更を適用するまで、プロジェクトは保存済みのアドレスのままです。",
+  "projectsAddressKeyCopies": "バージョン {version} より前の Infinitary は、このようなアドレスをキーごと保存しており、モデルがキーを読める状態でした。現在の Infinitary はキーを保存しませんが、過去の会話やバックアップに古いコピーが残っていることがあります。",
+  "projectsAddressKeyFolder": "フォルダの Git も同じキーでサインインするため、そこのアドレスも更新してください。",
+  "projectsAddressKeyFolderMany": "フォルダにキーが残っている場合、Git はそのキーでサインインするため、そこのアドレスも更新してください。",
+  "projectsAddressKeyInFolder": "{project} のフォルダにあるアドレスに、パスワードまたはアクセストークンが含まれています。",
+  "projectsAddressKeyMany": "次のプロジェクトのアドレスに、パスワードまたはアクセストークンが含まれていました。",
+  "projectsAddressKeyReplace": "{place} でキーを置き換えれば、それらのコピーは無害になります。",
+  "projectsAddressKeyReplaceEach": "それぞれのキーをプロジェクトのホスト先で置き換えれば、それらのコピーは無害になります。",
+  "projectsAddressKeyTitle": "{project} のアドレスにあるキーを置き換えてください",
+  "projectsAddressKeyTitleMany": {
+    "plural": "count",
+    "other": "{count}件のプロジェクトのアドレスにあるキーを置き換えてください"
+  },
+  "projectsAddressKeyWasSaved": "{project} の保存済みのアドレスに、パスワードまたはアクセストークンが含まれていました。",
   "projectsContributionBuildLocally": {
     "plural": "count",
     "other": "{project} のタスク{count}件は、プルリクエストを作らずにローカルで作業するようになりました。"

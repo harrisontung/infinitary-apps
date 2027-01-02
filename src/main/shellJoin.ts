@@ -28,6 +28,11 @@ export function runsWorkHere(): boolean {
   return systemRunsWork(hostPlatformProfile().system ?? undefined);
 }
 
+/** A join's answer; `firstMate` names one kept and not shown, as only a setup from here keeps one. */
+export type SetUpJoinOutcome =
+  | { ok: true; firstMate?: string }
+  | Exclude<JoinOutcome, { ok: true }>;
+
 /** What joining reads and changes of the shell it belongs to (`Shell`). */
 export type ShellJoinsHost = {
   readonly mode: HomeMode | ViewMode | BesideMode | null;
@@ -45,8 +50,12 @@ export type ShellJoinsHost = {
     rawArgs: unknown[],
   ) => Promise<InvokeResponse<C>>;
   showsAnother: () => boolean;
+  /** The first mate this computer keeps whose home has this public pin, or its own, by name; null for one it does not keep. */
+  nameOfHome: (pin: string, own: boolean) => string | null;
   switchToView: (owned?: OwnedRun | null) => Promise<void>;
   showNow: (id: string) => Promise<void>;
+  /** Opens the link to each kept first mate that has none, and tells the windows the list. */
+  openLinks: () => void;
 };
 
 /**
@@ -91,10 +100,19 @@ export class ShellJoins {
     return effective ? remoteRefusal(effective) : REMOTE_ACCESS_DISABLED;
   }
 
-  async join(
+  join(
     text: string,
     signal = this.options.policy?.remoteAccessSignal(["computer-windows"]),
   ): Promise<JoinOutcome> {
+    return this.joinWith(text, signal, false);
+  }
+
+  /** `join`, or with `setUp` the join of a first mate set up from here (`joinSetUp`). */
+  private async joinWith(
+    text: string,
+    signal: AbortSignal | undefined,
+    setUp: boolean,
+  ): Promise<SetUpJoinOutcome> {
     signal?.throwIfAborted();
     if (this.remoteOff()) throw new Error(this.refusal());
     // Beside a command, the run this window's starter owns now: only it stops.
@@ -103,7 +121,8 @@ export class ShellJoins {
     const mode = this.host.mode;
     const view = mode?.kind === "view" || (mode?.kind === "beside" && mode.shown !== null);
     const target = view ? null : this.joinTarget();
-    if ((!view && !target) || this.host.switching) return { ok: false, refused: "other" };
+    // One set up from here is kept beside a command this window does not own, which stops nothing.
+    if ((!view && !target && !setUp) || this.host.switching) return { ok: false, refused: "other" };
     let kind: string;
     try {
       kind = parsePairingLink(text).kind;
@@ -112,9 +131,10 @@ export class ShellJoins {
     }
     // A link for another user on that Mac is not for Firstmate here.
     if (kind !== "mac" && kind !== "view") return { ok: false, refused: "kind" };
-    const keeps = await this.keepsOthers();
+    const keeps = setUp ? !(await this.startsHere()) : await this.keepsOthers();
     signal?.throwIfAborted();
-    if (keeps) return this.joinKeeping(text, kind, signal);
+    if (keeps && this.host.switching) return { ok: false, refused: "other" };
+    if (keeps) return this.joinKeeping(text, kind, signal, !setUp);
     if (!target || this.host.switching) return { ok: false, refused: "other" };
     // The claim begins the switch, so a second join asked meanwhile is
     // refused, never run beside this one into a second view.
@@ -161,7 +181,8 @@ export class ShellJoins {
   }
 
   /**
-   * Joins one more first mate and shows it, keeping every other kept first
+   * Joins one more first mate and shows it, or with `shows` false keeps it
+   * unshown and names it, keeping every other kept first
    * mate and this computer's own running (docs/view.md, "Several first
    * mates"). This computer only controls it: it hosts its own first mate or
    * runs work for another, and an account runs work for at most one.
@@ -170,12 +191,18 @@ export class ShellJoins {
     text: string,
     kind: "mac" | "view",
     signal?: AbortSignal,
-  ): Promise<JoinOutcome> {
+    shows = true,
+  ): Promise<SetUpJoinOutcome> {
     const claimed = this.claimKeeping(text, kind, signal);
     this.host.switching = claimed.then(() => undefined);
     const grant = await claimed;
     this.host.switching = null;
     if ("refused" in grant) return { ok: false, refused: grant.refused };
+    if (!shows) {
+      const firstMate = this.host.firstMates.add(grant, this.host.now(), null, false);
+      this.host.openLinks();
+      return { ok: true, firstMate };
+    }
     const id = this.host.firstMates.add(grant, this.host.now());
     void this.host
       .showNow(id)
@@ -183,6 +210,37 @@ export class ShellJoins {
         console.warn(`[shell] could not show the first mate joined: ${String(error)}`),
       );
     return { ok: true };
+  }
+
+  /**
+   * Joins the first mate just set up on another computer from here
+   * (docs/first-launch.md, "Setting it up from here"), with the link it gave
+   * and the host the person's SSH reached: kept and not shown, whatever the
+   * window shows, so only the person's press shows it. A new install, with
+   * nothing done here and no other kept, goes straight on to it as `join`
+   * does, and names none. A switch under way ends first.
+   */
+  async joinSetUp(
+    link: string,
+    at: string | null,
+    signal?: AbortSignal,
+  ): Promise<SetUpJoinOutcome> {
+    // A switch that settled and was not let go is never waited for twice: the join is refused below.
+    for (let under = this.host.switching; under; ) {
+      await under.catch(() => undefined);
+      under = this.host.switching === under ? null : this.host.switching;
+    }
+    if (signal?.aborted || this.remoteOff() || !this.host.mode)
+      return { ok: false, refused: "other" };
+    return this.joinWith(linkDialingFirst(link, at), signal, true);
+  }
+
+  /** Whether nothing was done here yet and nothing else is kept, so a first mate set up elsewhere takes this one's place. */
+  private async startsHere(): Promise<boolean> {
+    if (this.host.showsAnother() || !this.joinable()) return false;
+    if (this.host.firstMates.kept().length > 0) return false;
+    const firstRun = await this.host.dispatch("inf:app:first-run", []).catch(() => null);
+    return firstRun?.untouched === true && !this.host.showsAnother() && this.joinable();
   }
 
   /**
@@ -292,14 +350,15 @@ export class ShellJoins {
     const mode = this.host.mode;
     if (!mode || this.host.switching || this.signingIn) return { refused: "failed" };
     const signIn = mode.kind === "view" ? (this.options.signIn?.() ?? null) : null;
+    const asks: JoinAtOptions = { ...options, reach: true, finds: true };
     const ask =
       mode.kind === "home" && this.joinable()
-        ? () => mode.core.services.remoteLogin.linkAt(address, { ...options, reach: true })
+        ? () => mode.core.services.remoteLogin.linkAt(address, asks)
         : mode.kind === "beside" && this.joinable()
           ? () => mode.beside.linkAt(address, options)
           : signIn
             ? // With no first mate here, no link this computer made can come back.
-              () => signIn.linkAt(address, { ...options, reach: true }, null)
+              () => signIn.linkAt(address, asks, null)
             : null;
     if (!ask) return { refused: "failed" };
     this.signingIn = true;
@@ -307,6 +366,11 @@ export class ShellJoins {
       this.signingIn = false;
     });
     if (signal?.aborted) return { refused: "failed" };
+    if ("refused" in answer) {
+      const { home, own, ...refused } = answer;
+      const worksFor = home ? this.host.nameOfHome(home, own === true) : null;
+      return { ...refused, ...(worksFor ? { worksFor } : {}) };
+    }
     if (!("link" in answer)) return answer;
     const link = parsePairingLink(answer.link);
     // A link for another user there is not for Firstmate here.

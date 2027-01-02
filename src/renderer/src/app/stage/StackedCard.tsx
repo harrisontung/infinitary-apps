@@ -1,5 +1,6 @@
 import { allowMenu, allowReachWords } from "@shared/allowMenu";
-import { hasBuildMenu } from "@shared/buildMenu";
+import { showsBuildMenu } from "@shared/buildMenu";
+import { buildsElsewhereWords } from "@shared/buildWaits";
 import { mergeEffectOf } from "@shared/cardActionEffects";
 import { followsWords } from "@shared/cardFollows";
 import { NOTE_DONE_ACTION_ID, wordedNoteDone } from "@shared/cardLeave";
@@ -20,6 +21,7 @@ import {
   splitMergeClosesLine,
 } from "@shared/cards";
 import { carriedWithChoiceWords } from "@shared/choiceCarried";
+import { FACT_GAP } from "@shared/factGap";
 import { FSEVENTSD_RESTART_OP } from "@shared/hostOps";
 import { formatList } from "@shared/i18n/format";
 import * as m from "@shared/i18n/messages.generated";
@@ -60,6 +62,7 @@ import { CardNewVersions } from "../../cards/CardNewVersions";
 import { CardRefusedLink } from "../../cards/CardRefusedLink";
 import { CardSound } from "../../cards/CardSound";
 import { ChatButton, LiveMessageList, ThreadSegments } from "../../cards/CardThread";
+import { bringIntoView } from "../../cards/cardFind";
 import { useCardReadingPlace } from "../../cards/cardReadingPlace";
 import { useCardTask } from "../../cards/cardTask";
 import {
@@ -88,6 +91,7 @@ import { useBodyEntrance } from "../../cards/SurfaceReveal";
 import { LinkButtonVotes } from "../../cards/share/LinkInputPanel";
 import { CardProjectParts, CardTaskKey, KeyedText } from "../../cards/TaskKey";
 import { useChoiceAttachmentsHome } from "../../cards/useAnnotationHome";
+import { useBuildWaits } from "../../cards/useBuildWaits";
 import { Button, ResponseCard } from "../../design";
 import { RiskChart, riskBodyInset, riskChartBox } from "../../design/cards/RiskChart";
 import { RISK_CHART_GAP } from "../../design/cards/riskRadar";
@@ -97,12 +101,16 @@ import { AdminStep, terminalSource } from "../../devices/AdminStep";
 import { useConnectionNoticeCovers } from "../../devices/RemoteControl";
 import { changesOff, changesOffWords, doneThereWords, isView } from "../../devices/viewWords";
 import { isCardOverlayPage } from "../../overlay/overlayPage";
+import { CardCount } from "../../phone/PhonePager";
 import { PhoneRisk } from "../../phone/PhoneRisk";
 import { usePhoneLayout } from "../../phone/phoneLayout";
 import type { CardKindContribution } from "../../plugins/contributions";
 import { startFirstmateMove } from "../../settings/firstmateMove";
 import { settingsPlaceWords } from "../../settings/placeWords";
-import { homeTakesBuildMenu } from "../buildSettings";
+import { updatedComputer, useOpenTerminalWords } from "../../terminals/openTerminals";
+import { StepTerminalPane, useStepTerminal } from "../../terminals/StepTerminalPane";
+import { runsInCardWords, runsStep } from "../../terminals/stepTerminals";
+import { homeTakesBuildMenu, homeTakesBuildWaits } from "../buildSettings";
 import type { CardMount } from "../cardActions";
 import { endedUnsent } from "../cardDrafts";
 import { mainMessageRefusal } from "../composer";
@@ -117,6 +125,7 @@ import {
 import { homeTakesReviewModels } from "../reviewModelPicks";
 import { withoutKey } from "../stack";
 import { useShellStore } from "../store";
+import { useTaskChange } from "../useTaskChange";
 import { drawnBody, factStripOf } from "./entryView";
 
 /**
@@ -368,8 +377,11 @@ export function StackedCard({
     if (!threadLoaded) return;
     const before = belowCount.current;
     belowCount.current = messages.length;
-    if (threadBelow && before !== null && messages.length > before)
-      belowRef.current?.scrollIntoView({ block: "end" });
+    if (!threadBelow || before === null || messages.length <= before) return;
+    // An answer never takes away the reply being typed.
+    const at = document.activeElement;
+    if (at instanceof HTMLTextAreaElement && at.value && at.closest("[data-card-foot]")) return;
+    belowRef.current?.scrollIntoView({ block: "end" });
   }, [threadLoaded, messages.length, threadBelow]);
   useLayoutEffect(() => {
     if (!bodyPending && showThread) {
@@ -377,8 +389,8 @@ export function StackedCard({
       onDrawn?.();
     }
   }, [bodyPending, showThread, noteBodyDrawn, onDrawn]);
-  // A settle card's fact strip stands above its buttons, in view however
-  // long the body is, and the body shows the rest (`factStripOf`); so
+  // A settle card's fact strip stands with its buttons in the card's foot,
+  // and the body shows the rest (`factStripOf`); so
   // does the strip on the note of a task that merges on its own. The stage's
   // draw key names the same body (`drawnBody`).
   const split = useMemo(() => factStripOf(card), [card]);
@@ -428,6 +440,13 @@ export function StackedCard({
     },
     [placeRef],
   );
+  // A phone's footer scrolls with the words, so a key pressed over them can fail out of sight.
+  useEffect(() => {
+    const words = bodyElement.current?.querySelector("[data-card-foot] [data-card-action-error]");
+    if (!phone || !error || !words) return;
+    const { top, bottom } = words.getBoundingClientRect();
+    bringIntoView(words, top, bottom);
+  }, [phone, error]);
   // Past the last question a key goes on to the card's buttons: its
   // default, else its first that can be pressed. It presses nothing.
   const toButtons = useCallback(() => {
@@ -478,6 +497,15 @@ export function StackedCard({
   const meta = cardMetaWords(card.meta);
   const found = useCardTask(card);
   const task = firstmate ? null : found;
+  // The terminal open in a step's card (docs/terminals.md, "A step in its card").
+  const stepTerminal = useStepTerminal(card, found?.requiredAction?.run);
+  const runsInCard = runsInCardWords(card, stepTerminal, found?.requiredAction?.run);
+  // A computer's update card names the terminals its button ends (docs/terminals.md).
+  const updates = card.actions.find(updatedComputer);
+  const endsTerminals = useOpenTerminalWords(
+    updates !== undefined,
+    updates && updatedComputer(updates),
+  );
   const groups = footerGroups(footerActions);
   const [discardOffer, askDiscard] = useState<string | null>(null);
   const offer = JSON.stringify([card.id, card.lifecycleId, card.offerId, card.currentUpdateId]);
@@ -535,7 +563,7 @@ export function StackedCard({
   const menuOf = (action: CardAction): "review-model" | "build" | "allow" | undefined =>
     hasModelMenu(action) && homeTakesReviewModels(thisMac)
       ? "review-model"
-      : hasBuildMenu(action) && homeTakesBuildMenu(thisMac)
+      : showsBuildMenu(action) && homeTakesBuildMenu(thisMac)
         ? "build"
         : action.id === allow?.drawn.id
           ? "allow"
@@ -543,6 +571,14 @@ export function StackedCard({
   // What the approval's menu holds now, named above the buttons while anything is picked.
   const builds = card.actions.find((action) => menuOf(action) === "build");
   const buildPicks = builds && picked?.actionId === builds.id ? buildPickWords(picked) : undefined;
+  const { waits: buildWaits, menuOpened } = useBuildWaits(
+    card.id,
+    active && !bare && homeTakesBuildWaits(thisMac) ? builds?.id : undefined,
+  );
+  // Said while the builds would run on another computer than the plan did, picked or not.
+  const buildsElsewhere = builds
+    ? buildsElsewhereWords(buildWaits, buildPicks && picked?.settings.computer)
+    : [];
   // Chat ends the choices wherever the card's field is drawn: under the card's
   // own field, or in the thread's slot under its field (INF-924, INF-9039).
   const chat =
@@ -621,7 +657,12 @@ export function StackedCard({
       {group.key === "choices" && terminal && (
         <AdminStep
           source={terminal}
-          button={{ variant: "primary", disabled: !!pending || filesFirst || !!offWords }}
+          button={{
+            variant: runsInCard ? "secondary" : "primary",
+            disabled: !!pending || filesFirst || !!offWords,
+            off: runsInCard !== null,
+            note: runsInCard ?? undefined,
+          }}
         />
       )}
       {withChat(index === all.length - 1, group.actions.at(-1), [
@@ -632,7 +673,12 @@ export function StackedCard({
             action.effect?.kind === "host" &&
             action.effect.op === "confirm-required-action" &&
             card.awaiting === "answer";
-          const actionOff = answering ? m.shellCardMateAnswering() : offWords;
+          // The command runs in the card, so nothing starts it again meanwhile.
+          const runs = runsStep(action) ? runsInCard : null;
+          const running = action.off === "critique-running";
+          const actionOff = answering
+            ? m.shellCardMateAnswering()
+            : (offWords ?? runs ?? (running ? m.cardCritiqueOffRunning() : null));
           const lit = armed === action.id;
           const words = action.confirmDiscard
             ? m.cardMergeDiscard()
@@ -650,7 +696,7 @@ export function StackedCard({
               data-key-command={choiceKey?.["data-key-command"]}
               // The key sits inside the button at the size its label gives it.
               keys={choiceKey?.keys}
-              variant={footerVariant(action)}
+              variant={runs ? "secondary" : footerVariant(action)}
               style={{
                 minWidth: choicesIn ? undefined : 0,
                 maxWidth: "100%",
@@ -677,6 +723,7 @@ export function StackedCard({
                     (lit ? m.uiCallArmed() : undefined) ??
                     (filesFirst ? pendingReplyWords : thereWords(action)) ??
                     (mergeEffectOf(action) ? closesWords : undefined) ??
+                    (updatedComputer(action) ? (endsTerminals ?? undefined) : undefined) ??
                     // Where in Settings it opens, named before the press.
                     settingsPlaceWords(action) ??
                     followsWords(action))
@@ -691,8 +738,10 @@ export function StackedCard({
               }
               // Heard after the button's own line, which the tooltip shows alone.
               alsoDescribed={
-                actionOff === null && buildPicks && action.id === builds?.id
-                  ? formatList(buildPicks)
+                actionOff === null && action.id === builds?.id
+                  ? [...(buildPicks ? [formatList(buildPicks)] : []), ...buildsElsewhere].join(
+                      FACT_GAP,
+                    ) || undefined
                   : undefined
               }
               aria-disabled={unanswered && action.default ? true : undefined}
@@ -733,11 +782,12 @@ export function StackedCard({
                 label={words}
                 variant={footerVariant(action)}
                 busy={Boolean(pending)}
+                off={running ? m.cardCritiqueOffRunning() : undefined}
               >
                 {button}
               </ReviewModelSplit>
             );
-          // A ready plan's approval carries the settings of the builds it files.
+          // A plan's approval carries the settings of the builds it files, its arrow off where it files none.
           if (menuOf(action) === "build")
             return (
               <BuildSplit
@@ -747,6 +797,8 @@ export function StackedCard({
                 label={words}
                 variant={footerVariant(action)}
                 busy={Boolean(pending)}
+                waits={buildWaits}
+                onOpen={menuOpened}
               >
                 {button}
               </BuildSplit>
@@ -988,6 +1040,23 @@ export function StackedCard({
             ))}
           </span>
         )}
+        {buildsElsewhere.length > 0 && !confirming && (
+          <span
+            data-builds-elsewhere=""
+            style={{
+              flexBasis: "100%",
+              textAlign: "end",
+              fontSize: "var(--text-sm)",
+              color: "var(--fg-2)",
+            }}
+          >
+            {buildsElsewhere.map((words) => (
+              <span key={words} style={{ display: "block" }}>
+                {words}
+              </span>
+            ))}
+          </span>
+        )}
         {!confirming && foot?.words && !foot.closes && (
           <span
             {...{ [MERGE_CLOSES_MARK]: "" }}
@@ -1115,6 +1184,15 @@ export function StackedCard({
           ) : undefined
         }
         unsafeData={card.unsafeData}
+        phone={phone}
+        count={phone ? <CardCount /> : undefined}
+        thread={
+          threadBelow && !bodyPending && !bare ? (
+            <div ref={belowRef} data-card-thread-below="">
+              <LiveMessageList card={card} messages={messages} working={threadWorking} />
+            </div>
+          ) : undefined
+        }
         width="100%"
         // One column of the pair's single container (`CardSurface`), which
         // holds the surface and the floor.
@@ -1158,7 +1236,8 @@ export function StackedCard({
             card.newVersions?.length ||
             sound ||
             secretAsk ||
-            secretBring) ? (
+            secretBring ||
+            stepTerminal) ? (
             <>
               {error && <ActionError text={error} />}
               {refusedLink !== null && (
@@ -1183,6 +1262,14 @@ export function StackedCard({
                   onBring={() =>
                     void onAction(secretBring.pass, "chrome", undefined, undefined, card)
                   }
+                />
+              )}
+              {stepTerminal && (
+                <StepTerminalPane
+                  card={card}
+                  open={stepTerminal}
+                  theme={theme}
+                  maximized={maximized}
                 />
               )}
               {card.files?.length ? (
@@ -1309,11 +1396,6 @@ export function StackedCard({
             onQuestionEnd={toButtons}
           />
         )}
-        {threadBelow && !bodyPending && !bare && (
-          <div ref={belowRef} data-card-thread-below="">
-            <LiveMessageList card={card} messages={messages} working={threadWorking} />
-          </div>
-        )}
       </ResponseCard>
     </>
   );
@@ -1357,9 +1439,9 @@ async function draftPickedFirstmateFolder(cardId: string): Promise<void> {
 }
 
 /**
- * Why the card's press was refused, in the strip above the action row: it
- * stays in view however far the body is scrolled, where the top of the body
- * may not be (#1135).
+ * Why the card's press was refused, in the strip above the action row,
+ * beside the buttons the person is at, where the top of the body may be out
+ * of view (#1135). A phone's page scrolls to it.
  */
 function ActionError({ text }: { text: string }) {
   return (
@@ -1377,6 +1459,7 @@ function AnswerDone({ done }: { done: NonNullable<Card["answerDone"]> }) {
   const doneKeys = useCommandKeys("cards.done");
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
+  const change = useTaskChange();
   return (
     <div
       data-answer-done=""
@@ -1396,12 +1479,13 @@ function AnswerDone({ done }: { done: NonNullable<Card["answerDone"]> }) {
         note={done.restWords || undefined}
         onClick={() => {
           setBusy(true);
-          void window.infinitary.task
-            .run(done.taskId, "answer-done")
+          void change(done.taskId, () => window.infinitary.task.run(done.taskId, "answer-done"))
             .then((result) => {
               if (!result.ok) setError(result.text);
             })
-            .catch((error) => setError(String(error)))
+            .catch((caught: unknown) =>
+              setError(caught instanceof Error ? caught.message : String(caught)),
+            )
             .finally(() => setBusy(false));
         }}
       >

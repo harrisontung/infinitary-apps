@@ -48,6 +48,10 @@
   },
   "taskChecksIncomplete": "đọc chưa đầy đủ",
   "taskChecksMergedOutside": "đã gộp bên ngoài ứng dụng",
+  "taskChecksNamedStartOnReady": {
+    "plural": "count",
+    "other": "{names} bắt đầu khi được đánh dấu sẵn sàng"
+  },
   "taskChecksNeedsDecision": "cần quyết định",
   "taskChecksNeedsDecisionCount": {
     "plural": "count",
@@ -86,6 +90,11 @@
   "taskChecksSkippedCount": {
     "plural": "count",
     "other": "{count} đã bỏ qua"
+  },
+  "taskChecksStartOnReady": "bắt đầu khi được đánh dấu sẵn sàng",
+  "taskChecksStartOnReadyCount": {
+    "plural": "count",
+    "other": "{count} bắt đầu khi được đánh dấu sẵn sàng"
   },
   "taskChecksTimedOut": "hết thời gian chờ",
   "taskChecksTimedOutCount": {
@@ -167,6 +176,7 @@
   "taskNoteStepPutOff": "Bạn đã hoãn bước này bằng “Để sau”. {back}.",
   "taskNoteStepPutOffNothing": "Bạn đã hoãn bước này bằng “Để sau”. Chưa đặt gì để đưa thẻ trở lại; “Hiện thẻ” trong nhiệm vụ này sẽ hiện lại thẻ.",
   "taskOverrideDirectionGone": "Chỉ dẫn d:{direction} của bạn không còn hiệu lực, nên nó ngừng vượt qua {holds} trên tác vụ này.",
+  "taskOverrideDirectionPaused": "Chỉ dẫn d:{direction} của bạn đang tạm dừng hoặc chưa được bạn nhấp xác nhận, nên nó ngừng vượt qua {holds} trên tác vụ này.",
   "taskOverrideDirectionRevised": "Chỉ dẫn d:{direction} của bạn có phiên bản mới, nên nó ngừng vượt qua {holds} trên tác vụ này.",
   "taskOverrideDirectionTask": "Chỉ dẫn d:{direction} của bạn vượt qua {holds} trong phần còn lại của tác vụ này, cho đến khi được sửa đổi hoặc ngừng dùng: “{words}”",
   "taskOverrideDirectionVersion": "Chỉ dẫn d:{direction} của bạn vượt qua {holds} cho phiên bản này, cho đến khi được sửa đổi hoặc ngừng dùng: “{words}”",

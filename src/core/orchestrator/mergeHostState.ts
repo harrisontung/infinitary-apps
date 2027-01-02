@@ -199,6 +199,8 @@ export function readinessStop(
   guard: Pick<MergeGuard, "head" | "withoutApproval">,
   /** The review the task keeps for its pull request (`delivery.pullReview`). */
   kept?: KeptPullReview,
+  /** The merge runs on a click that carries past an approval still owed (`clickPassesReview`). */
+  passesReview = false,
 ): PrOutcome | undefined {
   const label = numberLabel(forge, pull.number);
   const place = forge.place ?? "the project's host";
@@ -237,6 +239,16 @@ export function readinessStop(
       stop: "review",
     };
   }
+  // Only this read's own answer passes it: a changes request, a read that
+  // cannot say, or a sign-in no longer let past holds as before.
+  if (
+    passesReview &&
+    pull.readiness === "blocked" &&
+    pull.review?.state === "required" &&
+    pull.review.signInMaySkip &&
+    !pull.review.projectRule
+  )
+    return undefined;
   const { stop, plain, plainSaid } = readinessStops(place)[pull.readiness];
   // A blocked pull request whose review still holds it waits for the
   // reviewers (docs/forge.md, "A review the host requires"); the captain

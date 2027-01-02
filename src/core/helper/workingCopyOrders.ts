@@ -42,6 +42,8 @@ export type WorkingCopyHost<H extends CopyingConversation> = {
   busy(held: H): boolean;
   /** Lets go of the open conversation without closing it, so it can open again. */
   releaseConversation(held: H): Promise<void>;
+  /** Ends the container a task's commands ran in here, if it still has one. */
+  endContainer(task: string): Promise<void>;
 };
 
 /**
@@ -240,6 +242,9 @@ export async function workingCopyOrder<H extends CopyingConversation>(
             return { ok: true, mounts: mountsAsked(retire, caught) };
           }
         }
+        // One its close left for what the copy held holds nothing anybody waits for now. It stays
+        // when another folder stands in its clone's place, unless this was the person's discard.
+        await host.endContainer(held.task);
         answer = { ok: true, ...(left ? { left: true } : {}) };
         break;
       }

@@ -272,6 +272,26 @@ export class CrewTurn {
     return steers.filter((steer) => found.has(steer)).flatMap((steer) => steer.ids);
   }
 
+  /** The phase and its batch as they stand, to put back when the commit that ends the turn is refused. */
+  keep(): () => void {
+    const { phase } = this;
+    if (isRest(phase))
+      return () => {
+        this.phase = phase;
+      };
+    const kept = { ...phase };
+    const { batch } = phase;
+    // Copies: what ends the turn adds to the rows it took (`takeRows`).
+    const ids = batch.ids.slice();
+    const steers = batch.steers.slice();
+    const prompt = batch.prompt.slice();
+    return () => {
+      // The same batch object: a steer whose rejection comes late still leaves it (`carrySteer`).
+      Object.assign(batch, { ids, steers, prompt });
+      this.phase = { ...kept, batch };
+    };
+  }
+
   /** Every exit takes the carried batch once, before releasing or acknowledging it. */
   takeRows(): number[] {
     if (isRest(this.phase)) return [];

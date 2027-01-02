@@ -58,6 +58,8 @@ export type PromptParts = {
   folders?: string;
   /** A Persistent turn's time budget, on every such turn (`timeBudgetNoteFor`). */
   timeBudget?: string;
+  /** What the working copy's install left undone, once (`recordInstall`). */
+  installLeft?: string;
   assignment?: string;
   /**
    * Whether the conversation already holds this pending-requests snapshot, named by its requests'
@@ -84,6 +86,7 @@ export function composePrompt(
   // A captain question someone else answered while this steer waited is
   // told now, so its answerer does not answer it twice ("Shared cards").
   for (const answered of answeredWhileQueued(core, parts.laneIds)) served += `\n\n${answered}`;
+  if (parts.installLeft) served += `\n\n${parts.installLeft}`;
   if (parts.directions) served += `\n\n${parts.directions}`;
   if (parts.folders) served += `\n\n${parts.folders}`;
   if (parts.computers) served += `\n\n${parts.computers}`;
@@ -194,6 +197,7 @@ export function candidateFrameBytes(
       timeZone: timeZoneNoteFor(core, taskId, task),
       folders: foldersNoteFor(core, taskId, task),
       timeBudget: timeBudgetNoteFor(core, taskId, task),
+      installLeft: task?.installLeft,
       assignment: task?.servedAssignment,
     },
     true,

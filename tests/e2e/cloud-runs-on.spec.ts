@@ -4,7 +4,7 @@ import * as m from "../../src/shared/i18n/messages.generated";
 import type { TaskView } from "../../src/shared/tasks";
 import { type KeyedService, keyedService } from "../helpers/keyedServices";
 import { scratchDir } from "../helpers/scratchDirs";
-import { cloudRow, fromCloudMenu, openE2bForm, typeE2bKey } from "./cloudAccounts";
+import { cloudRow, openE2bForm, pauseCloud, typeE2bKey } from "./cloudAccounts";
 import { seedRepo } from "./githubStub";
 import type { LaunchedApp } from "./launch";
 import { seedProject } from "./projectSeed";
@@ -19,9 +19,7 @@ import {
   PLAN_CRITIQUE_PARTS,
 } from "./scenarios/planCritique";
 import { launchSecrets } from "./secretsHarness";
-import { settingsSection } from "./settings";
 import { expectNoCard, shownCard, shownCardFrame } from "./stack";
-import { runFromSearch } from "./windowKeys";
 
 /**
  * One task sent to a cloud sandbox by Runs on (docs/helper.md, "A task's own
@@ -88,15 +86,7 @@ const connect = async ({ app, page }: LaunchedApp) => {
   await expect(cloudRow(page, "e2b")).toBeVisible();
   await page.keyboard.press("Escape");
 };
-const pause = async ({ app, page }: LaunchedApp) => {
-  await runFromSearch(app, page, "settings.integrations");
-  await fromCloudMenu(page, "E2B", m.settingsMenuPaused());
-  // The menu stays open on its checkbox, so the first Escape closes it and the second Settings.
-  await page.keyboard.press("Escape");
-  await expect(page.getByRole("menu")).toHaveCount(0);
-  await page.keyboard.press("Escape");
-  await expect(settingsSection(page, "integrations")).toBeHidden();
-};
+const pause = ({ app, page }: LaunchedApp) => pauseCloud(app, page, "E2B");
 /** Every request but the reads the app makes to see that a key works. */
 const changesAtProvider = () => stand.asked.filter(({ method }) => method !== "GET");
 

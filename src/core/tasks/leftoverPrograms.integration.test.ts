@@ -748,6 +748,30 @@ describe("the leftovers of a task whose commands ran in a container", () => {
     expect(ran()).toEqual(["server inside", "destroyed"]);
     expect(readStops(taskFolder).stops.map((stop) => stop.label)).toEqual(["machine"]);
   });
+
+  // INF-24289's review: "end the task's environment right after the forced removal".
+  it("ends the container of a closed task whose copy was discarded, and says it when it cannot", async () => {
+    const { crewmatesDir, environment, ran } = contained();
+    let has = environment(() => Promise.reject(new Error("no engine")));
+    const notes: string[] = [];
+    const sweeps = new LeftoverPrograms({
+      crewmatesDir,
+      environments: { closing: async (id) => (id === "task-first" ? has : undefined) },
+      tasks: {
+        get: () => undefined,
+        note: (_id, line) => notes.push(words(line)),
+        graph: { carrierOf: () => undefined, escalatedTo: () => [] },
+      },
+    });
+    await sweeps.discarded("task-none");
+    expect(notes).toEqual([]);
+    await sweeps.discarded("task-first");
+    expect(notes).toEqual(['Leftovers at close: stop "Docker" failed.']);
+    has = environment();
+    await sweeps.discarded("task-first");
+    expect(ran()).toEqual(["destroyed"]);
+    expect(notes).toHaveLength(1);
+  });
 });
 
 describe("what a close leaves, and a look clearing it", () => {

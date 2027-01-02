@@ -412,7 +412,7 @@ export type ScenarioAnswer = (
   | {
       refusal: {
         status: number;
-        error: { type: string; message: string };
+        error: { type: string; message: string; code?: string };
         headers?: Record<string, string>;
       };
     }
@@ -1363,7 +1363,7 @@ export async function startMockProvider(
                   // that asks first with a heard direction requires
                   // (START_DIRECTION_UNSET, src/core/prompts/startDirection.ts).
                   ...(title.includes(AUTONOMY_ASK_MARKER)
-                    ? {}
+                    ? { quote: AUTONOMY_ASK_MARKER }
                     : { leave_merging_to_project: true }),
                   // A task that only answers, in its project (FI3-1571 piece 4).
                   ...(title.includes(LOOKUP_ASK_MARKER) ||

@@ -1196,6 +1196,7 @@ describe("parent tasks with planned children", () => {
       id: card.id,
       title: "Task cards",
       body: "<p>Make task popovers normal cards.</p><p>Proposal default: one record.</p>",
+      asking: true,
       actions: [
         { id: "abandon", label: "Abandon" },
         { id: "defer", label: "Save and defer" },

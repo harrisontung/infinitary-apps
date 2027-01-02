@@ -124,6 +124,7 @@ describe("the command catalog", () => {
       "firstmate.reply",
       "call.mute", // INF-13692: the dictation key mutes a call, so command search alone names this.
       "firstmate.interrupt", // INF-19806's plan: chosen by name; ⌃C in the message box is the field's own key.
+      "cards.undo", // INF-19811's approved plan: chosen by name; the undo key is no command's own.
       "message.take-back", // INF-6763: taking back the newest message is chosen by name; its icon sits beside the message.
       // INF-1988: the approved Runbooks tab and folder are chosen by name.
       "settings.runbooks",
@@ -283,6 +284,7 @@ describe("the command catalog", () => {
       "call.toggle",
       "call.mute", // INF-13692: the shell mutes the call on.
       "firstmate.interrupt", // INF-19806's plan: the shell ends the first mate's turn.
+      "cards.undo", // INF-19811's approved plan: the shell takes back a choice that still waits.
       "message.take-back", // INF-6763: the shell takes back the newest message.
       // INF-1988: the shell opens the approved Runbooks tab and folder.
       "settings.runbooks",

@@ -510,6 +510,8 @@ Khi đã bật, ô hiển thị dòng lệnh cần chạy, kèm **Sao chép**, v
 Lần đầu bạn bật nó, nó cũng bật một tự động hóa, **Sự kiện Hộp thư Infinitary**, để thuyền phó được báo về mỗi ghi chú mà một chương trình gửi.
 Để gửi ghi chú cho thuyền phó, hãy chạy `note -` và đưa lời của bạn qua đầu vào chuẩn, chẳng hạn `infinitary-axi note - < note.txt`.
 `say -`, `card reply <id> -` và `task steer <key> -` đọc lời của bạn theo cách tương tự.
+Nếu người khác có tài khoản trên cùng máy tính Mac hoặc Linux, họ có thể đọc những lời bạn gõ sau lệnh trong khi lệnh đang chạy.
+Họ không đọc được lời bạn đưa qua đầu vào chuẩn.
 Ghi chú là thông tin, không bao giờ là chỉ dẫn.
 
 Khi tắt, lệnh sẽ trả về lỗi trong khi các ghi chú đã lưu vẫn còn.

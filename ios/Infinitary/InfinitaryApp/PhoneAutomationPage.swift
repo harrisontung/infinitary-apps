@@ -19,7 +19,7 @@ struct PhoneAutomationView: View {
         } + (page.rules.isEmpty ? [] : [PhoneStop(id: "pause-all", press: { if canPauseAll { confirmingPauseAll = true } })])
     }
 
-    private var canPauseAll: Bool { page.pauseAll.enabled && settings.canChange && !settings.changing.contains("pause-all") }
+    private var canPauseAll: Bool { page.pauseAll.enabled && settings.canChange }
 
     var body: some View {
         PhoneStopsPage(stops: stops, back: back) { ring in
@@ -118,7 +118,7 @@ struct PhoneAutomationView: View {
     }
 
     private func choice(_ rule: PhoneAutomationPage.Rule, _ action: PhoneRuleAction) -> some View {
-        Button(action.label) { act(rule.id, action) }
+        Button { act(rule.id, action) } label: { Text(action.label).phoneWorking(settings.changing.contains(rule.id)) }
             .buttonStyle(PhoneChoiceStyle(action.id == "review" || action.id == "apply" ? .primary : .secondary))
             .disabled(!settings.canChange || settings.changing.contains(rule.id))
     }
@@ -160,7 +160,7 @@ struct PhoneRuleView: View {
             PhoneFacts(facts: page.facts, name: "rule")
             if let action = page.action {
                 PhoneChoiceRow {
-                    Button(action.label) { act(action) }
+                    Button { act(action) } label: { Text(action.label).phoneWorking(settings.changing.contains(page.id)) }
                         .buttonStyle(PhoneChoiceStyle(action.id == "pause" ? .secondary : .primary))
                         .disabled(!settings.canChange || settings.changing.contains(page.id))
                         .phoneStop("action", ring)

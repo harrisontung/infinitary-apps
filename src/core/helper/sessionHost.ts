@@ -168,6 +168,14 @@ export class SessionHost {
       remember: (held, orderId, answer) => this.remember(held, orderId, answer),
       busy: (held) => conversationBusy(this.facts(held)),
       releaseConversation: (held) => this.releaseConversation(held),
+      // One that cannot go yet never stops a discard, and this computer's next start tries again.
+      endContainer: async (task) =>
+        options.environments?.close(task).catch((error: unknown) =>
+          this.log(
+            // i18n-exempt: a log line
+            `could not end what ${task} ran in: ${error instanceof Error ? error.message : String(error)}`,
+          ),
+        ),
     };
     this.opens = new SessionHostOpen(options, {
       now: this.now,

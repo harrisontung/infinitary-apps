@@ -84,6 +84,7 @@ Each message field keeps its own undo history (`composerHistory.ts`), and Cmd+Z 
 - Cmd+Z restores the words and the selection from before the step; Cmd+Shift+Z goes forward again until the next edit.
 - A draft replaced from outside (sent, recalled, a transcript) starts a new history, so a sent message never comes back through Cmd+Z; Up brings it back.
 - A held field (recording, or a reply that is sending) takes no step.
+- While a choice on a card waits to be sent, Cmd+Z (Ctrl+Z elsewhere) takes that choice back instead, unless the field was typed in since (`docs/keyboard.md`, "The undo key").
 
 The field records every edit from its `beforeinput` and `input` events, and the edits it makes itself (`asOwnEdit`) with their own kind.
 It answers ⌘Z and ⇧⌘Z on keydown (`historyKey`), and the Edit menu's Undo through its `historyUndo` event, never letting the platform's own undo run.
@@ -127,6 +128,7 @@ The Edit menu's Redo item reaches the page only when the platform has something 
   The notices hang in their own container under the input's pinned bottom, keeping it in place while they fit below it.
   `usePromptFoot` (`promptFoot.ts`) writes their height as `--prompt-notices`, and the input's foot stays high enough for the whole notice even when a refused save needs more room.
   The first-launch gate's scrolling band ends above that foot and keeps a minimum band of room, so setup remains reachable while a notice is open.
+  The stage greeting's band ends there too, but lifts its top and the first mate by what it lacks instead of scrolling (`docs/first-launch.md`, "The stage greeting").
 - Motion: per-line growth is instant; the lift eases over `--stage-lift-duration` (`--dur-fast`, `0ms` under the shared reduced-motion rule in `design/tokens/effects.css`; alias in `design/styles.css`).
 
 ## The last turn
@@ -230,7 +232,14 @@ A round is one thing the captain did and what came back: a message and the reply
   A round from a core without the change carries no `askId` or `sentAt`, and draws no revert icon.
   The iPhone and iPad app offers the same take back and replacement: the revert icon beside the newest bubble, and a long press on it for Revert your last message and Edit your last message, which recalls the words as Up does (`docs/ios.md`, "Talk and tasks").
 - **What stays.**
-  A message sent becomes the newest round at once (`user_turn`, which carries its `askId` and `sentAt`, so a message sent from a card, the command or the phone can be taken back too), the round it follows becomes the older one, and the round before that leaves; one sent while the first mate is busy keeps the spinning mark.
+  A message sent becomes the newest round at the press,
+  marked Sending… until the home has it (`primitives/predicted-changes.md`;
+  the home's `user_turn` carries its `askId` and `sentAt`,
+  so a message sent from a card,
+  the command or the phone can be taken back too),
+  the round it follows becomes the older one,
+  and the round before that leaves;
+  one sent while the first mate is busy keeps the spinning mark.
   After a spoken message the window reads the last turn again, since a call's request may have replaced the round it follows (`docs/live-voice.md`, "The bridge").
   A new card round does the same once the strip reads it.
   When a line of the first mate's arrives while such a read is out, the window asks again instead of drawing that read (`loadLastTurn`, `store.ts`),
@@ -399,6 +408,7 @@ The task prompt, a card's reply row (both layouts) and a task's Crewmate tab box
   Other drafts are never touched.
 - **Where bytes live.**
   Preparation is local and in renderer memory: nothing is copied before the captain sends, so there is no staging to clean, and drafts (words, paths, chips, recall) stay session-only.
+  Pictures and files in a card's reply field are counted for the card's other screens, never copied there (`docs/card-authoring.md`, "Files that wait elsewhere").
   On acceptance the core gives the message its own copies of its pictures (`src/core/attachments.ts`: `<userData>/attachments/<message id>/`, 0700 folders, 0600 files, digest and type recorded, written through a temporary file) and its inbox row names them, so a parked, queued or retried message still has its bytes after a restart (`docs/inbox.md`).
   Its ask row names them too, so they stay with every task the message attaches to and reach the crewmate that takes it (`docs/task-capture.md`, "Pictures stay with the task").
   Originals are never edited, moved or deleted.
@@ -587,8 +597,11 @@ What the press does to the turn is `docs/firstmate-runaway-hardening.md`, "The p
   It goes by itself at the first mate's next sign of life, and any other notice keeps its place above it.
   It never says the app will end the turn, since only a press does.
 - **A press** asks nothing first, names the turn the window showed and puts the cursor in the message box; the draft, its files and its Replaces your last message mark stay.
-  Until the turn ends, the button is at rest and the first mate's line reads Interrupting…
+  From the press until the turn ends, the button is at rest and the first mate's line reads Interrupting…
 - **Try again** stands beside Interrupted on the round above the box and in the conversation (`TryAgain`), and puts that message back to the first mate; a press in one window takes it from the others.
+  In the conversation each round names its message (`askId`); a page from an older home names none, so there it stands only on the messages the last turn names.
+  From the press until its answer, the round reads Sending…
+- **A press that was not made** goes back, and the line below the message box says why (`primitives/predicted-changes.md`).
 
 A window that may change nothing on its first mate's computer shows none of these.
 
@@ -598,6 +611,12 @@ The iPhone, iPad and Android apps offer the same three in their own message box 
 
 The window opens with the main message enabled and focused in its first frame, unless a card is in front (`docs/keyboard.md`, "Where focus lands"), so a person can type at once, in every preset.
 Until the window's first read of the first-launch gate settles, the field takes words, pictures, files and hold-to-talk as always, and only a send waits (`firstRunUnread`, `src/renderer/src/app/composer.ts`): Enter keeps the words in the field and marks the send (`sendWaiting`).
+A read refused because this computer's own first mate is still out of reach settles nothing:
+the send stays marked through the start notice,
+however long the start takes,
+and the gate is read again once the first mate is back (`loadFirstRun`,
+`src/renderer/src/app/store.ts`).
+The page that holds the words stays too, so its pictures and files go with them (`docs/run.md`, "Drawn before the first welcome").
 Once the read settles with the input open, the marked send goes with the words the field then holds; when the read says the gate is up, the mark is dropped, the words stay in the held field and first-run setup goes on as its own flow (`docs/first-launch.md`).
 
 ## A draft started with words
@@ -663,6 +682,7 @@ Thread messages render with `white-space: pre-wrap`, so a multi-line reply keeps
   `tests/browser/interrupt-first-mate.test.tsx` (the Interrupt button's place in the box,
   its key,
   the quiet line and Try again),
+  `tests/browser/conversation-try-again.test.tsx` (Try again in the open conversation),
   `tests/browser/card-overlay-interrupt.test.tsx` (the same in the overlay's box),
   `tests/e2e/interrupt-first-mate.spec.ts` (a turn that hangs is ended,
   then Try again has the message answered),

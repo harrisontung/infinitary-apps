@@ -1,6 +1,11 @@
+import type { TemplateQuote } from "../axi/appToolCommands";
 import { type AppToolCommandDef, appCommandForTool } from "../axi/appToolRegistry";
 import { appTool } from "../axi/appToolWords";
-import type { AppCommandsCarrier, HeldAppTool } from "../axi/servedAppCommands";
+import {
+  type AppCommandsCarrier,
+  type HeldAppTool,
+  SHELL_TEXT_LINE,
+} from "../axi/servedAppCommands";
 import { crewGuideCommand, crewPassage } from "./crewGuides";
 import {
   ASK_COVERS_STEPS,
@@ -82,21 +87,21 @@ export function builderFolders(): string {
 }
 
 /** The calls a builder makes without reading help, each where the session holds its tool. */
-const BUILDER_CALLS: readonly { tool: string; line: () => string }[] = [
+const BUILDER_CALLS: readonly { tool: string; line: (quote: TemplateQuote) => string }[] = [
   {
     tool: "report",
-    line: () =>
-      `- \`${appTool("report")} --text "<The report: outcome first>" --summary "<one sentence>"\` reports a blocker, or work that ends without a story.`,
+    line: (q) =>
+      `- \`${appTool("report")} --text ${q}<The report: outcome first>${q} --summary ${q}<one sentence>${q}\` reports a blocker, or work that ends without a story.`,
   },
   {
     tool: "note_progress",
-    line: () =>
-      `- \`${appTool("note_progress")} --text "<One line, sentence case, factual>"\` puts one line on your task's timeline: one when you start and one when the change works, each in the same command as other work.`,
+    line: (q) =>
+      `- \`${appTool("note_progress")} --text ${q}<One line, sentence case, factual>${q}\` puts one line on your task's timeline: one when you start and one when the change works, each in the same command as other work.`,
   },
   {
     tool: "emit_card",
-    line: () =>
-      `- \`${appTool("emit_card")} --title "<title>" --id "<kebab-case id>" --body-file "<file>" --actions <json>\` asks the captain a question.`,
+    line: (q) =>
+      `- \`${appTool("emit_card")} --title ${q}<title>${q} --id ${q}<kebab-case id>${q} --body-file ${q}<file>${q} --actions <json>\` asks the captain a question.`,
   },
 ];
 
@@ -109,6 +114,7 @@ export function builderCommandsNote(
   carrier: AppCommandsCarrier = { kind: "shell" },
 ): string | undefined {
   const names = new Set(held.map((tool) => tool.name));
+  const shell = carrier.kind === "shell";
   const calls = BUILDER_CALLS.filter(({ tool }) => names.has(tool));
   const shown = new Set(calls.flatMap(({ tool }) => commandOf(tool) ?? []));
   const others = [...new Set(held.flatMap((tool) => commandOf(tool.name) ?? []))].filter(
@@ -121,7 +127,8 @@ export function builderCommandsNote(
       : `are commands you run with your \`${carrier.name}\` tool, never a shell`;
   return [
     `The app's tools for this task ${where}; read \`<command> --help\` for the rest:`,
-    ...calls.map(({ line }) => line()),
+    ...calls.map(({ line }) => line(shell ? "'" : '"')),
+    ...(shell && calls.length > 0 ? [SHELL_TEXT_LINE] : []),
     ...(others.length > 0
       ? [`- You also hold ${others.map((command) => `\`${command}\``).join(", ")}.`]
       : []),

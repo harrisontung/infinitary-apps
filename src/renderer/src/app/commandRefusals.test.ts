@@ -68,6 +68,7 @@ const HOME: RefusalState = {
   callsShown: true,
   pendingCardActions: {},
   lastTurn: { you: "Is it done?", reply: { text: "Not yet." } },
+  waitingPress: null,
 };
 const CLEAR: WindowFacts = { dialogOpen: false };
 

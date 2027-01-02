@@ -12,7 +12,9 @@ import {
   useState,
 } from "react";
 import { useShellStore } from "../app/store";
+import { coveredEdges, moveWords } from "../design/cards/phoneCard";
 import { focusWithRing } from "../design/focus";
+import { bringIntoView } from "./cardFind";
 
 export type RevealBody = (offer: string, start: number, keyboard: boolean) => Promise<boolean>;
 type Navigation = {
@@ -44,7 +46,7 @@ function scrollRevision(
   const from = scroller.scrollTop;
   const to = Math.max(0, Math.min(top, scroller.scrollHeight - scroller.clientHeight));
   if (!duration) {
-    scroller.scrollTop = to;
+    moveWords(scroller, to);
     settled();
     return;
   }
@@ -64,7 +66,7 @@ function scrollRevision(
       return;
     }
     const t = Math.min(1, (now - began) / duration);
-    scroller.scrollTop = from + (to - from) * (1 - (1 - t) ** 3);
+    moveWords(scroller, from + (to - from) * (1 - (1 - t) ** 3));
     if (t < 1) frame = requestAnimationFrame(move);
     else stop();
   };
@@ -86,7 +88,11 @@ export function revealInCard(
   const scale = element.offsetWidth ? rect.width / element.offsetWidth : 1;
   const context = Number.parseFloat(getComputedStyle(scroll).getPropertyValue("--space-6")) || 24;
   const y =
-    scroll.scrollTop + rect.top - scroll.getBoundingClientRect().top + top * scale - context;
+    scroll.scrollTop +
+    rect.top -
+    (scroll.getBoundingClientRect().top + coveredEdges(scroll).above) +
+    top * scale -
+    context;
   scrollRevision(scroll, y, admitted, settled);
   if (keyboard && !(element instanceof HTMLIFrameElement)) {
     element.tabIndex = -1;
@@ -165,7 +171,10 @@ export function RevisionNavigation({
               );
             } else if (current.region === "title") {
               const body = place.closest<HTMLElement>("[data-card-body]");
-              if (body) body.scrollTop = 0;
+              if (body) moveWords(body, 0);
+            } else {
+              const { top, bottom } = place.getBoundingClientRect();
+              bringIntoView(place, top, bottom);
             }
             if (keyboard) {
               place.tabIndex = -1;

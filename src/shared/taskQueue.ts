@@ -64,8 +64,12 @@ export function crewStopActivity(stop: CrewStop): { text: string; said: Said } {
   );
 }
 
-/** What a start from the backlog rested on: the captain's words the first mate cited, or the reason that cleared. */
-export type BacklogStart = { words: string } | { reason: string };
+/**
+ * What a start from the backlog rested on: the captain's words the first mate
+ * cited, with the card whose own words they are where they pressed its button
+ * (`HoldOverride.card`), or the reason that cleared.
+ */
+export type BacklogStart = { words: string; card?: string } | { reason: string };
 
 /** The record's Activity line when Start picks a started task up from the backlog. */
 export function leftBacklogActivity(actor: "captain" | "firstmate"): string {

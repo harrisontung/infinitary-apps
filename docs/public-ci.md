@@ -105,7 +105,10 @@ the phone check and TestFlight meet it at the next phone release (`docs/ios.md`)
    filing no follow-up;
    the first mate starts it under the intake rules' standing yes as a fresh review task naming the pull request's number,
    with up to three reviews still reading at once ("The review" in `docs/outside-intake.md`).
-   A crewmate reads its whole change against `main`, never runs it, and either asks for changes or passes that exact version in a comment whose hidden last line names it.
+   A crewmate reads its whole change against `main`,
+   never runs it,
+   has GitHub run `main`'s own checks over it as data ("Intake"),
+   and either asks for changes or passes that exact version in a comment whose hidden last line names it.
    `outside-start.yml` then starts the runs waiting on that version with no click ("Starting a reviewed version").
    A version that changes anything in `.github/` gets a run card instead:
    what the review found,
@@ -136,8 +139,12 @@ the phone check and TestFlight meet it at the next phone release (`docs/ios.md`)
    An author's later push needs a new review and a new click; the crew's own update after the click keeps it, once the crew declares that the update changed nothing reviewed.
 
 The crew's safety rule: a crewmate reviewing an outside pull request runs nothing from it on the project's own machines or the captain's computers before the click; it reads the change and GitHub's runs, and starts nothing on the project's own runners for it.
+The one run it asks for, `outside-checks.yml`, takes GitHub's hosted Ubuntu and loads nothing of the change as code ("Intake").
 The fork guard on the project's own runners refuses a job whose pull request comes from another copy of the project in any case.
-A check requested by hand carries no pull request, so that guard never sees it; the request itself refuses a version no branch of the project holds ("A check requested by hand").
+A check requested by hand carries no pull request,
+so that guard never sees it;
+the request itself refuses a version no branch of the project holds,
+except in the two workflows that run nothing of it ("A check requested by hand").
 
 Routing is not the guard: a pull request runs the check files it carries, so it can send itself to the project's own machines by editing them.
 The guards are GitHub's approval of each outside run and the fork guard on the project's own runners.
@@ -190,6 +197,10 @@ The conditions it reads again before each start, and its limits, are in `docs/ou
 - It has no model.
   It checks out only its own scripts, never the pull request's code, reads what a contributor wrote as data and uses no secret beyond its own token.
 - It passes over a version that conflicts with `main`, which spends no start and keeps its place in line until `main` is brought in.
+  Once fewer than three versions stand before such a version, it hands it over to the crew, which then brings `main` in ("A version that conflicts with main" in `docs/outside-intake.md`).
+  It does so by starting `outside-conflict.yml`, whose run holds the pull request's number and the version in its name, and it reads those names to hand no version over twice.
+  That workflow runs no model, checks out nothing, and its token can read and write nothing: its success is the event the app's rule waits for.
+  It looks for such versions in every look, also while every place is taken, and reads nothing more for them while none conflicts.
 - It starts a version only when its files are certain ("The files a pull request changes"), none is in `.github/`, and git's own id of that folder is the same as in the `main` the version holds.
   A version whose files GitHub cannot give waits alone, and the line goes on.
 - Its token's only write is Actions runs, so it cannot merge, push, approve a review, comment or label; the note it starts can comment and label.
@@ -226,7 +237,9 @@ The conditions it reads again before each start, and its limits, are in `docs/ou
 
 `GITHUB_STARTS` in `scripts/intake/sending.mjs`, read from `main` just before each version is started or rerun, turns it off.
 Started by hand with a pull request number, it is a dry run that says what it would start or rerun, and why not; with none, it looks at every pull request as the timer does.
-`tests/outside-start.test.ts` runs the workflow's own step, and `tests/outside-start.bounded.test.ts` checks the rule in every combination of its facts and every order of six events.
+`tests/outside-start.test.ts` runs the workflow's own step,
+and `tests/outside-start.bounded.test.ts` checks the rule in every combination of its facts and every order of six events,
+hand-overs among them.
 
 ### The failed-check note
 
@@ -293,7 +306,7 @@ GitHub runs a `workflow_run` workflow from the default branch, so it checks out 
 
 ### A check requested by hand
 
-A check requested by hand (`workflow_dispatch`) runs only a version a branch of this project holds.
+A check requested by hand (`workflow_dispatch`) runs only a version a branch of this project holds, with one exception below.
 GitHub hands out any commit a pull request holds, another copy's included, at this project's own address, so a request naming an outside pull request's commit or `refs/pull/<number>/head` would otherwise check out and run the contributor's code on the project's own machines.
 `verify.yml`, `source-journeys.yml`, `windows.yml` and `linux-packages.yml`, the workflows whose request names the version it checks (`ref`), open with the same step, "Check a branch of this project holds the requested version":
 
@@ -308,7 +321,14 @@ whose version is its `focused_version` (`docs/testing/first-repair.md`):
 it runs before that job's checkout,
 and the job runs only on GitHub's hosted Linux with a token that reads.
 
-In `verify.yml` it is a step of the `request` job, which every other job needs, so no other job of a refused request starts.
+The exception is `outside-checks.yml`, and `outside-review.yml`, whose checks job takes the same steps:
+each is requested for a version only an outside pull request holds.
+Neither checks that version out to run it:
+the job runs on GitHub's hosted Ubuntu with a token that only reads and no key,
+and lays the version over `main` as data,
+where `scripts/intake/review/load-guard.mjs` refuses to load any of it as code ("Intake").
+
+In `verify.yml` that step is part of the `request` job, which every other job needs, so no other job of a refused request starts.
 In the other three it runs before the checkout of each job that starts the run, every group of `source-journeys.yml` and the build of `windows.yml` and `linux-packages.yml`, and their later jobs need the build, so a refused version never reaches the clean Windows machine and no job checks it out.
 Under the routing variables above, those first jobs run on GitHub's hosted machines; on one of the project's own places the step still runs nothing of the version, since it reads commits alone.
 A call from another workflow (`main.yml`,
@@ -460,6 +480,10 @@ GitHub sorts each new outside issue and pull request with no model, and a mainta
   "Reviewed on GitHub").
   While that is so it starts by hand alone, never on a pull request event, and every job checks out `main` alone: a list with no model writes the change as text from git.
   A job with no key lays the change over `main` as data and runs `main`'s own checks there, loading none of it as code (`scripts/intake/review/load-guard.mjs`).
+  Another job with no key runs what the reviewer asks to try on `main`'s own code,
+  as an account with no network, no rights and none of this machine's folders (`scripts/intake/review/try-fence.sh`).
+  That job is handed the tries alone,
+  and a script on the reviewer's machine refuses a try that holds a line the change adds.
   Five readers run Claude Code with file reads inside that checkout,
   or a trial's folder of `main` as it was,
   and no shell,
@@ -476,6 +500,18 @@ GitHub sorts each new outside issue and pull request with no model, and a mainta
   for scoring;
   it never reaches the posting job and records none as read (`docs/outside-intake.md`,
   "Reviewed on GitHub").
+- **Main's checks of one version, asked for by a crew reviewer.**
+  `outside-checks.yml` runs the checks job of `outside-review.yml` alone,
+  through the steps both share (`.github/actions/outside-checks`),
+  started by hand on `main` with a pull request's number and a full commit id (`docs/outside-intake.md`,
+  "Main's checks from GitHub").
+  The version's files are data there too and none is loaded as code.
+  It runs on GitHub's hosted Ubuntu with a token that only reads,
+  no key and no model,
+  one run at a time for each version,
+  and says in an artifact what passed,
+  what refused the version and what did not run.
+  It starts none of the contributor's own checks, which wait for a review's pass ("Starting a reviewed version").
 - **Fixed and repeated issues found on GitHub.**
   `intake-closing.yml` looks for welcomed issues that a release already fixed or an older open issue covers,
   every hour and by hand,

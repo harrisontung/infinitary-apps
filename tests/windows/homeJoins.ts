@@ -153,11 +153,7 @@ export async function checkHomeJoins(on: HomeJoinsOn): Promise<void> {
       expect(task?.execute.toLowerCase()).toBe(executable.toLowerCase());
       expect(task?.arguments).toBe("work run --background");
       expect(task?.logonType).toBe("Interactive");
-      const again = ps<string>(
-        "@((Get-ScheduledTask -TaskPath '\\' -TaskName $env:WORK_TASK).Triggers | ForEach-Object { $_.Repetition.Interval } | Where-Object { $_ }) -join ' '",
-        { WORK_TASK: label },
-      );
-      expect(again).toBe(WORK_TASK_AGAIN);
+      expect(task?.repeats).toBe(WORK_TASK_AGAIN);
       await expect.poll(() => home.reached, { timeout: 120_000 }).toContain(device?.id);
 
       // It keeps a copy of the home's record, and puts a newer full copy in

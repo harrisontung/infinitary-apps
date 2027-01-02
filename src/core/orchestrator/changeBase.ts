@@ -6,6 +6,28 @@ import { branchProjectMergesInto, type HostDefaultBranch } from "./projectBranch
 const REREAD_MS = 60_000;
 
 /**
+ * The branch a change goes into, for the merge card's strip and for the
+ * question whether a direction permits the merge, so both name one branch.
+ *
+ * The request's own base first, since a request can be moved where the
+ * project lives, then the branch the task's work goes into. A `local` merge
+ * puts the work in itself, so a request left from before the task moved to
+ * it says nothing. A request in another project (`elsewhere`) with no base
+ * read names none, never this project's.
+ */
+export function changeMergesInto<T>(
+  record: TaskRecord,
+  repo: RepoView | undefined,
+  requestBase: string | undefined,
+  { elsewhere, local }: { elsewhere: boolean; local: boolean },
+  ofProject: (repo: RepoView) => T,
+): string | T | undefined {
+  const base = local ? undefined : requestBase;
+  if (base || elsewhere || !repo) return base;
+  return branchWorkGoesInto(record, repo) ?? ofProject(repo);
+}
+
+/**
  * The branch a merge card's change goes into, which its fact strip names on
  * every one (docs/forge.md, "A task's own branch").
  */
@@ -20,22 +42,14 @@ export class ChangeBase {
     private readonly hostDefault?: HostDefaultBranch,
   ) {}
 
-  /**
-   * The request's own base first, since a request can be moved where the
-   * project lives, then the branch the task's work goes into. A `local`
-   * merge puts the work in itself, so a request left from before the task
-   * moved to it says nothing. A request in another project (`elsewhere`)
-   * with no base read names none, never this project's.
-   */
   of(
     record: TaskRecord,
     repo: RepoView | undefined,
     delivery: TaskDelivery | null | undefined,
-    { elsewhere, local }: { elsewhere: boolean; local: boolean },
+    kind: { elsewhere: boolean; local: boolean },
   ): string | undefined {
-    const base = local ? undefined : (delivery?.checkTarget?.base ?? delivery?.prBase);
-    if (base || elsewhere || !repo) return base;
-    return branchWorkGoesInto(record, repo) ?? this.ofProject(repo, local);
+    const base = delivery?.checkTarget?.base ?? delivery?.prBase;
+    return changeMergesInto(record, repo, base, kind, (at) => this.ofProject(at, kind.local));
   }
 
   /**

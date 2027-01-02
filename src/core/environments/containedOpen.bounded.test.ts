@@ -10,6 +10,7 @@ import {
 } from "@shared/runsIn";
 import { describe, expect, it, vi } from "vitest";
 import { codingSpec } from "../../../tests/helpers/codingSession";
+import { runInLimit } from "../../../tests/helpers/runInLimit";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { AXI_ADDRESS_ENV, AXI_KEY_ENV } from "../axi/channel";
 import { withCrewShell } from "../claude/claudeCrewShell";
@@ -37,6 +38,8 @@ import { runtimeRefusal } from "./runtimeFacts";
 vi.setConfig({ testTimeout: 30_000 });
 
 const RUNS_IN: RunsIn[] = [null, ...CONTAINER_RUNTIMES, "cloud"];
+/** Where Claude works on no task: "Claude and Antigravity take no tasks there" (the release note of WSL and Hyper-V). */
+const NOT_CLAUDE: RunsIn[] = ["wsl", "hyperv"];
 const BINDINGS: SessionBinding[] = [
   { backend: "pi", runtime: {} as never },
   { backend: "claude", accountId: "acct-1" },
@@ -86,7 +89,7 @@ async function runCommand(spec: SessionSpec, persons: string | undefined): Promi
   const { shell, cwd } = spec;
   if (spec.binding.backend === "pi") {
     const jobs = new JobManager({ onExit: () => {}, belowUi: false });
-    const done = await jobs.run({
+    const done = await runInLimit(jobs, {
       ownerId: spec.owner,
       command: "echo ran",
       cwd,
@@ -131,7 +134,10 @@ describe("a crewmate's session on a task that may have a container", () => {
             const opened = await containedOpen(computer(kind, at.enter), spec, []).catch(
               (error: unknown) => error as Error,
             );
-            const opens = !runsIn || (kind === "opens" && binding.backend !== "antigravity");
+            const works =
+              binding.backend === "pi" ||
+              (binding.backend === "claude" && !(runsIn && NOT_CLAUDE.includes(runsIn)));
+            const opens = !runsIn || (kind === "opens" && works);
             expect(opened instanceof Error, label).toBe(!opens);
             const outcome = !opens ? "refused" : runsIn ? "in the container" : "on the computer";
             outcomes[outcome] = (outcomes[outcome] ?? 0) + 1;
@@ -142,8 +148,8 @@ describe("a crewmate's session on a task that may have a container", () => {
           }
     expect(outcomes).toEqual({
       "on the computer": 24,
-      "in the container": 24,
-      refused: 120,
+      "in the container": 28,
+      refused: 164,
     });
   });
 
@@ -160,11 +166,12 @@ describe("a crewmate's session on a task that may have a container", () => {
         (error: Error) => error.message,
       );
     };
-    const [pi, , antigravity] = BINDINGS as [SessionBinding, SessionBinding, SessionBinding];
+    const [pi, claude, antigravity] = BINDINGS as [SessionBinding, SessionBinding, SessionBinding];
     expect(await said("runtime stopped", pi)).toMatch(/Podman/);
     expect(await said("start failed", pi)).toBe("the start said no");
     expect(await said("opens", antigravity)).toMatch(/Antigravity/);
     expect(await said("opens", antigravity, "tart-linux")).toMatch(/Antigravity.*virtual machine/);
+    expect(await said("opens", claude, "wsl")).toMatch(/Claude.*WSL/);
     expect(await said("opens", antigravity, "cloud")).toMatch(/Antigravity.*cloud sandbox/);
   });
 

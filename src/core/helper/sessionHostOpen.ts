@@ -320,9 +320,11 @@ export class SessionHostOpen {
           : undefined;
       // Its git reaches a code host only through this computer's endpoint,
       // with this task's own key (docs/forge.md, "Crew git through the app").
-      const baseShell = spec.fenced
+      let baseShell = spec.fenced
         ? (appShell ?? granted?.shell)
         : withTaskGitKey(appShell ?? granted?.shell, held.task);
+      const folderRemotes = this.options.folderRemotes;
+      if (folderRemotes && !spec.fenced) baseShell = await folderRemotes(baseShell, folders.work);
       const sessionSpec: SessionSpec = {
         machine: LOCAL_MACHINE_ID,
         owner: held.task,

@@ -736,7 +736,7 @@ export const integrationPlacesViewSchema = z
       )
       .max(1024),
     /**
-     * Each project whose directions heard from the captain can let a
+     * Each project whose directions the captain confirmed can let a
      * crewmate's outside write go when it names one, and `everywhere` for
      * those said for every project, with how many (INF-8232 part 3). Absent
      * from a home without them (`integration-places-directions.md`).

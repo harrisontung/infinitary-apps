@@ -102,13 +102,16 @@ export function keptWorkSaid(kept: KeptWork): SaidPart {
   return kept.dirty ? saidPart("recordNoteHostKeptEdits") : saidPart("recordNoteHostKeptWork");
 }
 
+/** Every task's `cloneRefPrefix` is under it. */
+export const CLONE_REFS = "refs/infinitary/clone/";
+
 /**
  * Where the commits only a task's own clone holds are in the project's
  * repository (`syncTaskClone`), one ref per commit named by its id, until
  * the clone goes.
  */
 export function cloneRefPrefix(taskId: string): string {
-  return `refs/infinitary/clone/${taskId}/`;
+  return `${CLONE_REFS}${taskId}/`;
 }
 
 /**

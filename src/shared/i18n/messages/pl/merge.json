@@ -83,6 +83,7 @@
   "mergeSetByFirstMate": "Ustawione przez twojego pierwszego oficera dla tego zadania.",
   "mergeSetInProject": "Ustawione w ustawieniach tego projektu.",
   "mergeStartHoldChanged": "Twoja wytyczna {id} zmieniła się lub została wycofana po starcie tego zadania, więc to scalenie pyta ciebie.",
+  "mergeStartHoldElsewhere": "Twoja wytyczna {id} pozwala scalać zmiany bez ciebie tylko do gałęzi innej niż główna. Każde scalenie na jej podstawie aplikacja zostawia tobie.",
   "mergeStartHoldRisk": "Oceny ryzyka tej zmiany nie spełniają reguły ryzyka z twojej wytycznej {id}, więc to scalenie pyta ciebie.",
   "mergeStartHoldUnpermitted": "Twoja wytyczna {id} nie mówi, że zmiany można scalać bez ciebie, więc to scalenie pyta ciebie.",
   "mergeStartHoldUnread": "Model decyzji nie ma jasnego odczytu tego, co twoja wytyczna {id} mówi o scalaniu, więc to scalenie pyta ciebie.",
@@ -90,9 +91,10 @@
   "mergeStartSetItem": "Ustawione przez twojego pierwszego oficera przy starcie tego zadania, zgodnie z punktem {item} twojej wytycznej {id}.",
   "mergeWaitsForReview": "To scalenie czeka, aż odpowiesz na recenzję:",
   "mergeWordsAsks": "Wytyczna zostawia scalanie tobie.",
-  "mergeWordsBansAll": "Wytyczna zabrania aplikacji wszystkich scaleń.",
+  "mergeWordsBansAll": "Wytyczna zabrania aplikacji wszystkich scaleń do głównej gałęzi.",
   "mergeWordsBansSome": "Wytyczna zabrania aplikacji niektórych scaleń.",
   "mergeWordsNothing": "Wytyczna nie mówi, kto scala.",
   "mergeWordsPermits": "Wytyczna pozwala scalać niektóre zmiany bez pytania ciebie.",
-  "mergeWordsPermitsBansSome": "Wytyczna pozwala scalać niektóre zmiany bez pytania ciebie, a innych zabrania."
+  "mergeWordsPermitsBansSome": "Wytyczna pozwala scalać niektóre zmiany bez pytania ciebie, a innych zabrania.",
+  "mergeWordsPermitsElsewhere": "Wytyczna pozwala scalać zmiany bez pytania ciebie tylko do gałęzi innej niż główna."
 }

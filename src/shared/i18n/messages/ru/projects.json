@@ -1,6 +1,22 @@
 {
   "projectsAddressDiffers": "Приложение нашло в папке этого проекта адрес, отличный от сохранённого.",
   "projectsAddressKept": "Пока вы не примените изменение, у проекта остаётся сохранённый адрес.",
+  "projectsAddressKeyCopies": "До версии {version} приложение Infinitary сохраняло такой адрес вместе с ключом, и ваши модели могли его прочитать. Infinitary больше не сохраняет ключ, но старые копии могли остаться в прошлых разговорах и резервных копиях.",
+  "projectsAddressKeyFolder": "Git в папке входит с тем же ключом, поэтому обновите адрес и там.",
+  "projectsAddressKeyFolderMany": "Если в папке ещё остаётся ключ, Git входит с ним, поэтому обновите адрес и там.",
+  "projectsAddressKeyInFolder": "Адрес в папке проекта {project} содержит пароль или токен доступа.",
+  "projectsAddressKeyMany": "Адреса этих проектов содержали пароль или токен доступа.",
+  "projectsAddressKeyReplace": "Замените ключ на сайте {place}, и эти копии станут безвредными.",
+  "projectsAddressKeyReplaceEach": "Замените каждый ключ на сайте, где размещён его проект, и эти копии станут безвредными.",
+  "projectsAddressKeyTitle": "Замените ключ в адресе проекта {project}",
+  "projectsAddressKeyTitleMany": {
+    "plural": "count",
+    "one": "Замените ключ в адресе {count} проекта",
+    "few": "Замените ключи в адресах {count} проектов",
+    "many": "Замените ключи в адресах {count} проектов",
+    "other": "Замените ключи в адресах {count} проекта"
+  },
+  "projectsAddressKeyWasSaved": "Сохранённый адрес проекта {project} содержал пароль или токен доступа.",
   "projectsContributionBuildLocally": {
     "plural": "count",
     "one": "{count} задача в проекте {project} теперь собирается локально, без пул-реквеста.",

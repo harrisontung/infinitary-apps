@@ -67,6 +67,7 @@ export function cloudCrew(extras: SetupExtras = {}) {
     },
     open: async ({ taskId, runtime }) => {
       if (runtime !== CLOUD) throw new Error(`A ${runtime} was opened.`);
+      accounts().clouds.choose(taskId);
       opened.push(taskId);
       return { name: "boat.dev", enter: "/enter", size: { cpus: 2, memoryMiB: 4096 } };
     },

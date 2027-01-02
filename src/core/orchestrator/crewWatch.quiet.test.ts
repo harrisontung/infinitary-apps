@@ -29,6 +29,7 @@ import { pngImage } from "../../../tests/helpers/images";
 import { FolderHoldsMount } from "../folderMounts";
 import { FIRSTMATE_RECIPIENT } from "../storage/inboxStore";
 import { legacyStateOf, seedTask } from "../tasks/seedTask";
+import { CopyHoldsRepositories } from "../workspace/taskClone";
 import { THREAD_STEER_PREAMBLE } from "./captainWakes";
 import type { CrewmateSpec } from "./crewSession";
 import { UNHEARD_END_NOTE } from "./crewTurns";
@@ -444,36 +445,49 @@ describe("fleet hygiene (interaction P0, WI-7)", () => {
     });
   });
 
-  it("a cancel keeps a worktree whose work could not be saved, says so in the feed, and a confirmed discard clears it", async () => {
-    const { supervisor, tasks, workspace, taskId } = await idleCommissioned(({ workspace }) => {
-      vi.mocked(workspace.taskWorkStatus).mockResolvedValue({ dirty: false, unlandedCommits: 2 });
-      vi.mocked(workspace.retireTaskWorktree).mockResolvedValue({
-        outcome: "kept",
-        reason: "fatal: unable to write new index file",
+  // The ask: "the container or sandbox stays and the reason names the path."
+  const holdsKit = new CopyHoldsRepositories(["tools/kit"]);
+  it.each([
+    {
+      what: "work could not be saved",
+      kept: { reason: "fatal: unable to write new index file" },
+      line: "working copy kept - its work could not be saved first; discard to remove it",
+    },
+    {
+      what: "container holds a repository of its own",
+      kept: { reason: holdsKit.message, refusal: holdsKit.said },
+      line: `working copy kept - discard to remove it. ${holdsKit.message}`,
+    },
+  ])(
+    "a cancel keeps a worktree whose $what, says so in the feed, and a confirmed discard clears it",
+    async ({ kept, line }) => {
+      const { supervisor, tasks, workspace, taskId } = await idleCommissioned(({ workspace }) => {
+        vi.mocked(workspace.taskWorkStatus).mockResolvedValue({ dirty: false, unlandedCommits: 2 });
+        vi.mocked(workspace.retireTaskWorktree).mockResolvedValue({ outcome: "kept", ...kept });
       });
-    });
-    await supervisor.sessions.interruptCrewmate(taskId, "cancel");
-    await tick();
+      await supervisor.sessions.interruptCrewmate(taskId, "cancel");
+      await tick();
 
-    expect(tasks.get(taskId)).toMatchObject({ status: "dropped", workspaceState: "present" });
-    expect(workspace.removeTaskWorktree).not.toHaveBeenCalled();
-    expect(tasks.timeline(taskId).find((event) => event.data?.kept)).toMatchObject({
-      feed: true,
-      text: "working copy kept - its work could not be saved first; discard to remove it",
-      data: { reason: "fatal: unable to write new index file" },
-    });
+      expect(tasks.get(taskId)).toMatchObject({ status: "dropped", workspaceState: "present" });
+      expect(workspace.removeTaskWorktree).not.toHaveBeenCalled();
+      expect(tasks.timeline(taskId).find((event) => event.data?.kept)).toMatchObject({
+        feed: true,
+        text: line,
+        data: { reason: kept.reason },
+      });
 
-    expect(await supervisor.settling.settle.settleTask(taskId, "discard")).toContain("2 commits");
-    expect(await supervisor.settling.settle.settleTask(taskId, "discard", true)).toBe(
-      discardedText(),
-    );
-    // The close stands as cancelled; only the worktree it kept is gone.
-    expect(tasks.get(taskId)).toMatchObject({
-      status: "dropped",
-      closedReason: "cancelled",
-      workspaceState: "removed",
-    });
-  });
+      expect(await supervisor.settling.settle.settleTask(taskId, "discard")).toContain("2 commits");
+      expect(await supervisor.settling.settle.settleTask(taskId, "discard", true)).toBe(
+        discardedText(),
+      );
+      // The close stands as cancelled; only the worktree it kept is gone.
+      expect(tasks.get(taskId)).toMatchObject({
+        status: "dropped",
+        closedReason: "cancelled",
+        workspaceState: "removed",
+      });
+    },
+  );
 
   it("an idle crewmate with unlanded work stays active and resumable until settled (WI-11)", async () => {
     const { supervisor, tasks, workspace, taskId } = await idleCommissioned(({ workspace }) => {

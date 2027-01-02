@@ -1,7 +1,6 @@
 package com.getinfinitary.app
 
 import android.app.Activity
-import android.app.KeyguardManager
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
@@ -156,15 +155,7 @@ data class PhoneBrowserOpening(
     }
 }
 
-/** A fingerprint, a face or the screen lock, asked afresh each time: no earlier answer is reused. */
-internal fun browserGate(context: Context): PhoneBrowserGate {
-    val app = context.applicationContext
-    return PhoneBrowserGate {
-        if (app.getSystemService(KeyguardManager::class.java)?.isDeviceSecure != true) return@PhoneBrowserGate PhoneBrowserGate.Answer.NoLock
-        val yes = (app as? PhoneApp)?.approvalPrompt?.confirm(PhoneMessages.phoneApprovalPromptTitle(), PhoneMessages.phoneBrowserConfirm(), anyStrength = true)
-        if (yes == true) PhoneBrowserGate.Answer.Yes else PhoneBrowserGate.Answer.No
-    }
-}
+internal fun browserGate(context: Context) = PhoneBrowserGate { askTheOwner(context, PhoneMessages.phoneBrowserConfirm()) }
 
 /**
  * A press made by a card's body itself. One that opens the task's browser takes control as the card's own button does, so

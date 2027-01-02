@@ -510,6 +510,8 @@ Cuando está activado, el recuadro muestra la línea que hay que ejecutar, con *
 La primera vez que lo activas, también activa una automatización, **Eventos de la bandeja de Infinitary**, para que tu primer oficial reciba aviso de cada nota que envía un programa.
 Para enviar una nota a tu primer oficial, ejecuta `note -` con tus palabras en la entrada estándar, por ejemplo `infinitary-axi note - < note.txt`.
 `say -`, `card reply <id> -` y `task steer <key> -` leen tus palabras de la misma forma.
+Si otras personas tienen cuentas en la misma computadora Mac o Linux, pueden leer las palabras que escribes después del comando mientras se ejecuta.
+No pueden leer las palabras de la entrada estándar.
 Una nota es información, nunca una instrucción.
 
 Desactívalo, y el comando responde con un error mientras las notas guardadas se quedan.

@@ -1,4 +1,5 @@
 import { type RefObject, useLayoutEffect, useState } from "react";
+import { coveredEdges, headStands, moveWords } from "./phoneCard";
 
 /**
  * The rows that open a card's scroller - its title and the lines under it
@@ -18,9 +19,14 @@ export function leadGaveWay(body: HTMLElement): boolean {
   return at > 0 && Math.abs(body.scrollTop - at) < 1;
 }
 
-/** How much of what a body scrolls is the title and the lines under it. */
+/**
+ * How much of what a body scrolls is the title and the lines under it, and a
+ * phone's top line while that scrolls away with them.
+ */
 export function leadHeight(body: HTMLElement): number {
-  return body.querySelector<HTMLElement>(":scope > [data-card-lead]")?.offsetHeight ?? 0;
+  const height = (row: string) =>
+    body.querySelector<HTMLElement>(`:scope > ${row}`)?.offsetHeight ?? 0;
+  return height("[data-card-lead]") + (headStands(body) ? 0 : height("[data-card-head]"));
 }
 
 /**
@@ -43,13 +49,14 @@ export function useTitleAway(leadRef: RefObject<HTMLElement | null>): boolean {
       setAway(
         title !== undefined &&
           title.height > 0 &&
-          title.bottom <= body.getBoundingClientRect().top + 0.5,
+          title.bottom <= body.getBoundingClientRect().top + coveredEdges(body).above + 0.5,
       );
     };
     const giveWay = () => {
       if (Math.abs(body.scrollTop - (placed.get(body) ?? 0)) < 1) {
-        const top = Math.max(0, lead.offsetHeight + BODY_KEEPS_PX - body.clientHeight);
-        if (Math.abs(body.scrollTop - top) >= 1) body.scrollTop = top;
+        const seen = body.clientHeight - coveredEdges(body).below;
+        const top = Math.max(0, lead.offsetTop + lead.offsetHeight + BODY_KEEPS_PX - seen);
+        if (Math.abs(body.scrollTop - top) >= 1) moveWords(body, top);
         placed.set(body, body.scrollTop);
       }
       read();

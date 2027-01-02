@@ -1,4 +1,8 @@
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { type ElectronApplication, expect, test } from "@playwright/test";
+import { RUN_MARKER, RunMarkerSchema } from "../../src/main/runCommand";
+import { runLabelOf } from "../../src/shared/codeNames";
 import { scratchDir } from "../helpers/scratchDirs";
 import { bubbleWords, yourBubble } from "./lastTurn";
 import { type LaunchedApp, launchApp } from "./launch";
@@ -72,5 +76,65 @@ test("a cold launch takes the first letters in the main message, and sends them 
     await typeAtWindow(app, ["Enter"]);
     await expect(bubbleWords(yourBubble(page))).toHaveText("gs", { timeout: 30_000 });
     await expect(prompt).toHaveValue("");
+  });
+});
+
+test("a message sent at launch goes once the first mate is ready, though its start outlasted the window's wait", async () => {
+  test.setTimeout(180_000);
+  const label = runLabelOf("dev");
+  const homeDir = scratchDir("infinitary-type-at-launch-slow-home-");
+  const userDataDir = scratchDir("infinitary-type-at-launch-slow-");
+  const manager = serviceManagerStandIn(homeDir);
+  standIn = manager;
+  // Holds the run from the moment it notes its first step, before its door opens.
+  const held = (async () => {
+    const marker = join(userDataDir, RUN_MARKER);
+    for (const until = Date.now() + 60_000; Date.now() < until; ) {
+      const pid = manager.runs(label).at(-1);
+      const noted = existsSync(marker)
+        ? RunMarkerSchema.safeParse(JSON.parse(readFileSync(marker, "utf8")))
+        : null;
+      if (pid !== undefined && noted?.success && noted.data.pid === pid && noted.data.progress) {
+        expect(await manager.signal(label, "SIGSTOP", pid)).toBe("sent");
+        return pid;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+    throw new Error("the run never noted its start");
+  })();
+  const launching = launchApp({
+    homeDir,
+    userDataDir,
+    withMockProvider: true,
+    keys: "new-profile",
+    env: { ...manager.env, INFINITARY_WINDOW_STARTS_RUN: "1" },
+  });
+  const [pid, opened] = await Promise.all([held, launching]);
+  launched = opened;
+  const { app, page } = opened;
+  const prompt = promptInput(page);
+  const notice = page.locator("[data-command-stopped]");
+
+  await test.step("Enter pressed while the run is held keeps the words", async () => {
+    await typeAtWindow(app, ["g", "s", "Enter"]);
+    await expect(prompt).toHaveValue("gs");
+  });
+
+  await test.step("the start notice goes up once the window's wait is over, with nothing sent", async () => {
+    await expect(notice).toHaveAttribute("data-command-stopped", "waiting", { timeout: 30_000 });
+    await expect(prompt).toHaveValue("gs");
+    await expect(yourBubble(page)).toHaveCount(0);
+  });
+
+  await test.step("the run goes on, and the message goes once, with no second Enter", async () => {
+    expect(await manager.signal(label, "SIGCONT", pid)).toBe("sent");
+    await expect(notice).toHaveCount(0, { timeout: 60_000 });
+    await expect(bubbleWords(yourBubble(page))).toHaveText("gs", { timeout: 30_000 });
+    await expect(prompt).toHaveValue("");
+    await expect(prompt).toBeFocused();
+    const { rounds } = await page.evaluate(() =>
+      window.infinitary.conversation.thread({ limit: 10 }),
+    );
+    expect(rounds).toHaveLength(1);
   });
 });

@@ -145,6 +145,19 @@ export const planPartSchema = z.object({
 export type PlanPart = z.infer<typeof planPartSchema>;
 
 /**
+ * Whether what a card declares reads as a plan, before its task is asked
+ * (`isPlanCard` in `src/core/orchestrator/planCards.ts`): parts, or steps its
+ * approval files. A design-only preview files nothing, so it never does.
+ */
+export function declaresPlan(declared: {
+  parts: readonly unknown[];
+  steps: readonly unknown[];
+  designOnly: boolean;
+}): boolean {
+  return !declared.designOnly && (declared.parts.length > 0 || declared.steps.length > 0);
+}
+
+/**
  * No fact bounds how many parts a plan files: its planner judges the plan's
  * size and the captain approves it on the plan card (docs/agents-reach.md,
  * "The limits ledger").

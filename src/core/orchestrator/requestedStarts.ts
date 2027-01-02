@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { said } from "@shared/i18n/said";
 import { TASK_CARD_VIA } from "@shared/provenance";
-import { assignedToFirstmate } from "@shared/routingPolicy";
+import { assignedToFirstmate, startsAgainInFolder } from "@shared/routingPolicy";
 import type { BacklogStart } from "@shared/taskQueue";
 import type { TaskRecord } from "../storage/taskRecords";
 import { liveGate } from "../tasks/taskHolds";
@@ -126,17 +126,28 @@ export class RequestedStarts {
     // shared board's copy of that attempt.
     if (!this.core.options.tasks.starts.startAttemptOf(record.id))
       this.core.options.tasks.starts.beginStartAttempt(record.id);
-    if (liveGate(record))
-      this.core.options.tasks.placement.setGate(
-        record.id,
-        null,
-        said("recordStatusStartedOnRequest"),
-      );
-    // The first mate's answer waits for nothing more: the task shows
-    // Starting, and then its wait or its crewmate, on its tile; a wait the
-    // tile does not name reaches the first mate as an [fm-op] (INF-3060).
-    if (audience === "tool" && !record.shape?.program) {
-      void this.starts.startBehind(record.id, {
+    try {
+      if (liveGate(record))
+        this.core.options.tasks.placement.setGate(
+          record.id,
+          null,
+          said("recordStatusStartedOnRequest"),
+        );
+      // The first mate's answer waits for nothing more: the task shows
+      // Starting, and then its wait or its crewmate, on its tile; a wait the
+      // tile does not name reaches the first mate as an [fm-op] (INF-3060).
+      if (audience === "tool" && !record.shape?.program) {
+        void this.starts.startBehind(record.id, {
+          ignoreAsk: true,
+          requested: {
+            by: asCaptain ? "captain" : "firstmate",
+            ...(from ? { from } : {}),
+            ...(panel ? { panel } : {}),
+          },
+        });
+        return `${handle} is starting. Its tile shows any wait, such as for room on its computer; you hear an [fm-op] if it cannot start or waits for something its tile does not name.`;
+      }
+      await this.starts.dispatchQueuedTask(record.id, {
         ignoreAsk: true,
         requested: {
           by: asCaptain ? "captain" : "firstmate",
@@ -144,32 +155,26 @@ export class RequestedStarts {
           ...(panel ? { panel } : {}),
         },
       });
-      return `${handle} is starting. Its tile shows any wait, such as for room on its computer; you hear an [fm-op] if it cannot start or waits for something its tile does not name.`;
+      // A start the quit cut did not fail: queued, it runs at the next launch.
+      if (this.core.disposed()) {
+        this.core.options.tasks.starts.queueForStart(record.id);
+        return "";
+      }
+      // A program stays open while the runner holds it; its first run is recorded on its timeline.
+      const program = this.core.options.tasks.get(record.id);
+      if (program?.shape?.program) {
+        if (this.core.options.tasks.starts.startAttemptOf(record.id))
+          this.core.options.tasks.starts.clearStartAttempt(record.id);
+        return this.core.options.tasks.starts.programStarted(record.id)
+          ? `Started ${handle}.`
+          : `${handle} could not start.`;
+      }
+      await this.settle.settleStartAttempt(record, asCaptain ? "captain" : "tool");
+      return (await this.settle.startOutcome(record.id, handle, audience)).text;
+    } catch (caught) {
+      this.endShown(record.id);
+      throw caught;
     }
-    await this.starts.dispatchQueuedTask(record.id, {
-      ignoreAsk: true,
-      requested: {
-        by: asCaptain ? "captain" : "firstmate",
-        ...(from ? { from } : {}),
-        ...(panel ? { panel } : {}),
-      },
-    });
-    // A start the quit cut did not fail: queued, it runs at the next launch.
-    if (this.core.disposed()) {
-      this.core.options.tasks.starts.queueForStart(record.id);
-      return "";
-    }
-    // A program stays open while the runner holds it; its first run is recorded on its timeline.
-    const program = this.core.options.tasks.get(record.id);
-    if (program?.shape?.program) {
-      if (this.core.options.tasks.starts.startAttemptOf(record.id))
-        this.core.options.tasks.starts.clearStartAttempt(record.id);
-      return this.core.options.tasks.starts.programStarted(record.id)
-        ? `Started ${handle}.`
-        : `${handle} could not start.`;
-    }
-    await this.settle.settleStartAttempt(record, asCaptain ? "captain" : "tool");
-    return (await this.settle.startOutcome(record.id, handle, audience)).text;
   }
 
   /**
@@ -184,13 +189,26 @@ export class RequestedStarts {
   ): Promise<string> {
     if (!this.core.options.tasks.starts.startAttemptOf(record.id))
       this.core.options.tasks.starts.beginStartAttempt(record.id);
-    await this.starts.dispatchQueuedTask(record.id, {
-      anyway: true,
-      requested: { by: "captain", ...from },
-    });
-    await this.settle.settleStartAttempt(record, "captain");
-    const handle = `${record.key || record.id} "${record.title}"`;
-    return (await this.settle.startOutcome(record.id, handle, "captain")).text;
+    try {
+      await this.starts.dispatchQueuedTask(record.id, {
+        anyway: true,
+        requested: { by: "captain", ...from },
+      });
+      await this.settle.settleStartAttempt(record, "captain");
+      const handle = `${record.key || record.id} "${record.title}"`;
+      return (await this.settle.startOutcome(record.id, handle, "captain")).text;
+    } catch (caught) {
+      this.endShown(record.id);
+      throw caught;
+    }
+  }
+
+  /** A start that threw has begun nothing, so what showed its task as Starting goes with it. */
+  private endShown(taskId: string): void {
+    if (this.core.disposed()) return;
+    this.core.unsaved.attempt(taskId, "start-shown", () =>
+      this.core.options.tasks.starts.clearStartAttempt(taskId),
+    );
   }
 
   /** Captain-requested dropped work starts as a fresh record, never an escalation. */
@@ -221,6 +239,13 @@ export class RequestedStarts {
       shape.kind_source = old.shape.kind_source;
       if (old.shape.deliverable) shape.deliverable = old.shape.deliverable;
       if (old.shape.result_schema) shape.result_schema = old.shape.result_schema;
+    }
+    // The host's facts for the folder, which no ask restates.
+    if (old.shape && startsAgainInFolder(old.shape.in_place)) {
+      shape.kind = old.shape.kind;
+      shape.kind_source = old.shape.kind_source;
+      shape.deliverable = old.shape.deliverable;
+      shape.in_place = old.shape.in_place;
     }
     const fresh = this.core.options.tasks.starts.startAgain(old.id, {
       id: randomUUID().slice(0, 8),

@@ -15,6 +15,11 @@ Use it for anything a person would do on a website's own pages.
 Do not build a feature-specific scraper, headless browser, cookie jar or booking runner beside it: a booking, a sign-up or a game's play-test is the crewmate's knowledge composed on this primitive, and there is no booking runner and no card kind for one.
 Do not use it to reach a service that has an API the person has connected: that is an [Integration](integrations.md), with declared actions and approval.
 Do not use it as the person's own browser: it never reads the person's Safari or Chrome profile or the app's subscription sign-ins.
+A task's pages open in the person's own Chrome only through `TaskBrowsers` and its one rule,
+as tabs the task opened there ([`../docs/task-browser.md`](../docs/task-browser.md),
+"The person's own Chrome"),
+and even there it reads no cookie,
+storage or other tab.
 Do not add a second store of website sign-ins: each computer's signed-in sites live in its one kept browser profile, listed by one owner, reached only through `TaskBrowsers`.
 
 ## Owner and entry points

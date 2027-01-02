@@ -346,9 +346,33 @@ describe("a task's own clone", () => {
     expect(await workspace.installDependencies(copy.cwd, true)).toMatchObject({
       outcome: "offline",
     });
-    expect(readFileSync(join(copy.cwd, "installed"), "utf8")).toBe(
-      "install --frozen-lockfile --offline\n",
+    // workspaceService.test.ts owns the install's whole words, and the question asked before it.
+    const asked = readFileSync(join(copy.cwd, "installed"), "utf8").trim().split("\n");
+    expect(asked.filter((words) => words.startsWith("install "))).toEqual([
+      expect.stringMatching(/^install --frozen-lockfile .*--offline$/),
+    ]);
+  });
+
+  // The review of #2875's fix: read by the settings the app keeps for a clone, hooks its install
+  // had just set up came back as missing.
+  it.each([
+    ["the folder its settings name", ".hooks", "git config core.hooksPath .hooks"],
+    ["git's own folder", ".git/hooks", ":"],
+  ])("answers the hooks an install set up in %s of a clone", async (_where, folder, set) => {
+    const { paths, copy } = await cloned();
+    const pnpm = join(scratchDir("infinitary-pnpm-"), "pnpm");
+    const hook = `${folder}/pre-commit`;
+    writeFileSync(
+      pnpm,
+      `#!/bin/sh\n[ "$1" = install ] || exit 0\nmkdir -p ${folder}\necho '#!/bin/sh' >${hook}\nchmod +x ${hook}\n${set}\n`,
+      { mode: 0o755 },
     );
+    writeFileSync(join(copy.cwd, "pnpm-lock.yaml"), "lockfileVersion: '9.0'\n");
+    const workspace = new WorkspaceService(paths, { pnpm });
+    expect(await workspace.installDependencies(copy.cwd, true)).toMatchObject({
+      outcome: "offline",
+      hooks: { names: ["pre-commit"] },
+    });
   });
 
   it("saves its commits, its other branches, a stash and its edits when it closes, then leaves nothing", async () => {

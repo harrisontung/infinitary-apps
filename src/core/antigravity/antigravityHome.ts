@@ -6,7 +6,12 @@ import type { QuotaSnapshotView } from "@shared/quota";
 import type { AntigravityMoved } from "@shared/signIns";
 import type { ServedModels } from "../models/servedModels";
 import type { AccountVault } from "../pi/accountVault";
-import type { PushedQuotaStore } from "../quota/pushedQuota";
+import { quotaEntryForPiProvider } from "../quota/auth";
+import {
+  type PushedQuotaStore,
+  type PushedWindow,
+  pushedProviderViews,
+} from "../quota/pushedQuota";
 import type { QuotaService } from "../quota/quotaService";
 import type { SessionFactory } from "../session/session";
 import type { OfferedModel } from "./acpReading";
@@ -51,6 +56,10 @@ export class AntigravityHome {
         refresh: Pick<QuotaService, "refresh">["refresh"];
       }
     | undefined;
+  /** The schedule's read of the allowance running now. */
+  private idleRead: Promise<void> | undefined;
+  /** The offer check's run of the program now. */
+  private offerRun: Promise<void> | undefined;
   private noteCutOff: ((accountId: string, cutOff: CutOff) => void) | undefined;
   private vault:
     | Pick<
@@ -119,10 +128,12 @@ export class AntigravityHome {
 
   connect(
     vault: AccountVault,
-    pushed: Pick<PushedQuotaStore, "replace">,
+    pushed: Pick<PushedQuotaStore, "replace" | "windowsFor">,
     quota: {
       latest: () => QuotaSnapshotView | undefined;
       refresh: Pick<QuotaService, "refresh">["refresh"];
+      scheduledListeners?: QuotaService["scheduledListeners"];
+      lay?: Pick<QuotaService, "lay">["lay"];
     },
     noteCutOff: (accountId: string, cutOff: CutOff) => void,
     offers: { served: Pick<ServedModels, "refresh">; accountsDir: string },
@@ -143,6 +154,7 @@ export class AntigravityHome {
         this.movedNow = { label: settled.label, removed: settled.removed, at: Date.now() };
     });
     this.quota = quota;
+    quota.scheduledListeners?.push(() => void this.scheduled());
     this.noteCutOff = noteCutOff;
     this.allowance = new AntigravityAllowance({
       accounts: antigravityAccounts(
@@ -171,6 +183,17 @@ export class AntigravityHome {
         if (groups) this.endRoomyHolds(accountId, groups);
       },
       onWorkingRead: () => void quota.refresh("pushed"),
+      // Built when laid, from the store: a press may have kept a newer
+      // reading while the lay waited for the sensor.
+      onIdleRead: (accountId) =>
+        void quota.lay?.((now) =>
+          readingRows({
+            account: vault.get(accountId),
+            windows: pushed.windowsFor(accountId),
+            now,
+          }),
+        ),
+      apartFromOfferChecks: (read) => this.apartFromOfferChecks(read),
       onSignedOut: (accountId) => noteCutOff(accountId, { class: "signed_out" }),
       ...(this.standIns.readUsage ? { read: this.standIns.readUsage } : {}),
     });
@@ -213,6 +236,16 @@ export class AntigravityHome {
       },
       onCutOff: (accountId, cutOff) => this.noteCutOff?.(accountId, cutOff),
     });
+  }
+
+  /** The schedule's read, started once no offer check is running; a check waits for it in turn. */
+  private async apartFromOfferChecks<T>(read: () => Promise<T>): Promise<T> {
+    while (this.offerRun) await this.offerRun;
+    const run = read();
+    this.idleRead = Promise.allSettled([run]).then(() => {
+      this.idleRead = undefined;
+    });
+    return run;
   }
 
   /**
@@ -263,6 +296,15 @@ export class AntigravityHome {
   async press(): Promise<boolean> {
     await this.settling;
     return (await this.allowance?.onPress()) ?? false;
+  }
+
+  /**
+   * The quota schedule asked for a reading, as it does of every provider the
+   * sensor reads: read the active account once, with no turn and no press.
+   */
+  async scheduled(): Promise<void> {
+    await this.settling;
+    this.allowance?.onSchedule();
   }
 
   /**
@@ -358,22 +400,19 @@ export class AntigravityHome {
 
   /** One account's check, or `left` when the account is not one to check now. */
   private async checkOne(id: string): Promise<OfferCheck | "left"> {
-    const vault = this.vault;
-    const accountsDir = this.accountsDir;
-    if (!vault || !accountsDir) return "left";
-    // Read again before each check: an earlier one may have taken seconds.
-    const account = vault.get(id);
-    if (account?.providerId !== ANTIGRAVITY_PROVIDER_ID || !account.enabled) return "left";
-    if (vault.cutOff(id)?.class === "signed_out") return { outcome: "failed", why: "signed-out" };
-    const ref = {
-      providerId: ANTIGRAVITY_PROVIDER_ID,
-      accountId: id,
-      dir: join(accountsDir, ANTIGRAVITY_PROVIDER_ID, id),
-    };
+    // Nothing may await between this and the run's start, or a read could slip in.
+    while (this.idleRead) await this.idleRead;
+    const target = this.checkTarget(id);
+    if (typeof target === "string" || "outcome" in target) return target;
+    const { vault, ref } = target;
     this.checkedAt.set(id, this.now());
     let checked: OfferCheck;
     try {
-      checked = await this.backend.checkOffers(ref);
+      const run = this.backend.checkOffers(ref);
+      this.offerRun = Promise.allSettled([run]).then(() => {
+        this.offerRun = undefined;
+      });
+      checked = await run;
     } catch (caught) {
       this.logFailure(id, `other: ${caught instanceof Error ? caught.message : String(caught)}`);
       return { outcome: "failed", why: "other" };
@@ -388,6 +427,23 @@ export class AntigravityHome {
       await this.served?.refresh(id).catch(() => {});
     if (checked.tierChanged) await vault.health(id, { refresh: true }).catch(() => {});
     return checked;
+  }
+
+  /** What a check of the account runs against, or the answer when none runs. */
+  private checkTarget(id: string): CheckTarget | OfferCheck | "left" {
+    const vault = this.vault;
+    const accountsDir = this.accountsDir;
+    if (!vault || !accountsDir) return "left";
+    // Read again before each check: an earlier one may have taken seconds.
+    const account = vault.get(id);
+    if (account?.providerId !== ANTIGRAVITY_PROVIDER_ID || !account.enabled) return "left";
+    if (vault.cutOff(id)?.class === "signed_out") return { outcome: "failed", why: "signed-out" };
+    const ref = {
+      providerId: ANTIGRAVITY_PROVIDER_ID,
+      accountId: id,
+      dir: join(accountsDir, ANTIGRAVITY_PROVIDER_ID, id),
+    };
+    return { vault, ref };
   }
 
   private folderOf(accountId: string): string | undefined {
@@ -414,6 +470,35 @@ export class AntigravityHome {
     // i18n-exempt: a log line for developers
     this.log(`${accountId}: the offer check kept the offers in hand (${why})`);
   }
+}
+
+type CheckTarget = {
+  vault: Pick<AccountVault, "health">;
+  ref: Parameters<AntigravityAuthBackend["checkOffers"]>[0];
+};
+
+type ReadingRow = {
+  account: { id: string; label: string } | undefined;
+  windows: PushedWindow[];
+  now: number;
+};
+
+/** The account's row from its saved reading, as the sensor builds a pushed row. */
+function readingRows({ account, windows, now }: ReadingRow) {
+  const entry = quotaEntryForPiProvider(ANTIGRAVITY_PROVIDER_ID);
+  if (!account || !entry) return [];
+  return pushedProviderViews(
+    [
+      {
+        accountId: account.id,
+        accountLabel: account.label,
+        quotaId: entry.quotaId,
+        providerLabel: entry.label,
+      },
+    ],
+    () => windows,
+    now,
+  );
 }
 
 /** How an offer check reads on the row that asked for it. */

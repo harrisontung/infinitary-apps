@@ -37,7 +37,7 @@ Each finding's pick says in its own words what happens:
 - work to build: Start now, File for later, or Leave it;
 - a Feedback draft: Draft it for me to send, or Leave it.
 
-Each option's label names what it gets and, where there is one, what it gives up. The card's buttons send every pick at once; the recommended one is the step you would take.
+Each option's label names what it gets and, where there is one, what it gives up. The card's approval sends every pick at once; the recommended one is the step you would take. The app draws the buttons of a card that lists tasks to file, so give that card none.
 
 ## Voice
 

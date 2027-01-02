@@ -51,7 +51,13 @@ The corpus export's manifest counts them per hold kind in `rigor.overrides_by_ho
 - `at`: when its row was written, in ISO 8601 UTC.
 - `holds`: the soft holds it named.
 - `until` and `head`: `version` with the version it covers, or `task` with no version.
-- `route`: `merge-anyway` for the captain's Merge anyway click, recorded in the captain's name, `relayed-words` for update_task override, recorded by the first mate relaying the captain's words, or `direction` for update_task override citing a heard direction of the task's project or everywhere; a row anyone else wrote reads null.
+- `route`:
+  `merge-anyway` for the captain's Merge anyway click,
+  recorded in the captain's name,
+  `relayed-words` for update_task override,
+  recorded by the first mate relaying the captain's words,
+  or `direction` for update_task override citing a confirmed direction of the task's project or everywhere;
+  a row anyone else wrote reads null.
 - `direction`: the `d:` id of the direction a `direction` override cites, null for every other.
 - `merge_click`: the words were the captain's click on a merge, an override the app no longer records and that never stands.
 - `replaces`: the time and holds of the override the task's record held when it was written, null when none stood or a take-back came between.
@@ -295,6 +301,25 @@ What it says reaches the first mate between `reader-data` marks (`src/core/orche
   or on any card of a task whose title a reader wrote (`docs/ui-plugins.md`,
   "The agents' form of the views").
   The captain's screens show the words alone.
+- A line that quotes the captain's words quotes the button's label where they pressed one:
+  an override and one taken back,
+  how a task merges,
+  a start while a question was open or after its crew stopped it,
+  a close on their words, a yes on a card and one taken back,
+  and a write sent or a live check rested on a yes that still stands.
+  Each keeps the card whose own words it quotes,
+  or that the captain typed them (`wordsCardFact`, `src/core/storage/choiceLine.ts`),
+  and what a later line rests on carries it along (`HoldOverride.card`, `BacklogStart.card`).
+  When a reader's words reach that card, by the rule of the line above,
+  the `timeline` field marks the label, and what a yes covers, in the line, its summary and what it keeps,
+  such as the override or the yeses as the write saved them (`servedQuote`),
+  and an agents' SQL query holds the line back.
+  The first mate's quote is looked for in what the captain typed first (`quotedFrom`, `src/core/orchestrator/captainQuote.ts`),
+  so a message typed under a reader's card is marked only where the quote is one of that card's settings or excerpts.
+  A line that quotes several yeses at once is marked where any of their cards is such a one (`quotedCard`).
+  An override's or a check's line from before lines kept the card is marked where it reads as a click and its task, or one it is part of, is a reader's;
+  a yes's line where the task is a reader's, since a yes is kept on its card's own task.
+  What the captain typed reads as written, and their screens show the words alone.
 - Its report refuses `recovery_ways`, `work_wait`, `result` and `check_back`, and a reader takes no `result_schema`: each is free text the host would pass on unmarked, so what it would say goes in the report's own words.
 - Its `file_followup` refuses `priority` high,
   and the host keeps each of its follow-ups at normal,

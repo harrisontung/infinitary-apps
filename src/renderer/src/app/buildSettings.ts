@@ -11,3 +11,8 @@ import { isView } from "../devices/viewWords";
 export function homeTakesBuildMenu(mac: ThisMac | null): boolean {
   return !isView(mac) || mac.buildMenu === true;
 }
+
+/** Whether it also says how many heavy runs wait on each computer there; an older home refuses the request every time. */
+export function homeTakesBuildWaits(mac: ThisMac | null): boolean {
+  return !isView(mac) || mac.buildWaits === true;
+}

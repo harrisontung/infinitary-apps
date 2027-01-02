@@ -17,6 +17,7 @@ import { RepoRegistry } from "../../src/core/workspace/repoRegistry";
 import { type ProjectSeed, seedProject } from "../../src/core/workspace/seedProject";
 import type { BatchHoldRow } from "../../src/shared/batches";
 import { BatchHostForge, standInGit } from "./batchHost";
+import { confirmedFirst } from "./confirmedFirst";
 import { freshDatabase } from "./database";
 import { insertTask } from "./prCiHarness";
 import { scratchDir } from "./scratchDirs";
@@ -231,7 +232,7 @@ export function home(
         : {}),
     });
   const open = () => {
-    const run = start();
+    const run = confirmedFirst(start(), confirmedStories);
     if (options.path === undefined) refuseGit(run);
     return run;
   };

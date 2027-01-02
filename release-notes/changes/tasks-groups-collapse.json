@@ -1,0 +1,21 @@
+{
+  "entries": [
+    {
+      "id": "tasks-groups-collapse",
+      "kind": "improvement",
+      "area": "tasks",
+      "title": "Fold Working and Queued",
+      "body": "In Tasks, press Working or Queued to fold the group to its count, as Backlog and Done do, and press it again to open it. Both start open, and a group you fold stays folded after you restart the app. Waiting on you always stays open.",
+      "picture": {
+        "dark": "tasks-groups-collapse-dark.webp",
+        "light": "tasks-groups-collapse-light.webp",
+        "alt": "The Tasks panel with Working and Queued folded to their counts and Waiting on you open with its task."
+      },
+      "noDocsSite": "No page says which status groups fold or what their headers count, so none becomes untrue.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

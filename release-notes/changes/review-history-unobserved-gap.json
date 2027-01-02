@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "review-history-unobserved-gap",
+      "reason": "Internal: the review history served to a change's reviewer and the first mate now says that no run has observed an approved gap's check, before any run or when the latest run did not observe it, instead of saying the gap does not cover the latest run. Nothing a person sees in the app changes."
+    }
+  ]
+}

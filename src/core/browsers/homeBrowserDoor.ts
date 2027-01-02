@@ -449,6 +449,16 @@ export class HomeBrowserDoor {
     this.options.emit(this.view());
   }
 
+  /** A paired browser's name, undefined for one on no list. */
+  nameOf(id: string): string | undefined {
+    return this.pairing.nameOf(id);
+  }
+
+  /** Once the saved list was read: before that it names nobody. */
+  get loaded(): Promise<void> {
+    return this.pairing.loaded;
+  }
+
   subscribe(listener: () => void): () => void {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);

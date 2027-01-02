@@ -54,7 +54,6 @@ import type { TaskRecord } from "../storage/taskRecords";
 import { HANDOVER_IN_DIR_NAME } from "../tasks/handoverFiles";
 import { TaskService } from "../tasks/taskService";
 import { provisionTaskTemp } from "../tasks/taskTemp";
-import { installSaid } from "../workspace/installText";
 import type { LandingRefusal } from "../workspace/landingRehearsal";
 import type { MovedCopyEnd } from "../workspace/ownCopy";
 import { defaultTaskBranch } from "../workspace/taskBranches";
@@ -62,8 +61,14 @@ import { bringTaskBranch } from "../workspace/taskClone";
 import { type MovedFolders, packHomeCopy, packWork, unpackWork } from "../workspace/workMove";
 import type { DependencyInstall } from "../workspace/workspaceService";
 import { pathExists } from "../workspace/worktreeLink";
-import { ANSWER_BOUND, ComputerMoveEligibility, heldHere } from "./computerMoveEligibility";
+import {
+  ANSWER_BOUND,
+  ComputerMoveEligibility,
+  heldHere,
+  type ReadRefusal,
+} from "./computerMoveEligibility";
 import type { CrewSupervisorOptions } from "./crewSupervisorOptions";
+import { recordInstall } from "./installRecord";
 import { type MovePath, outcomeKind } from "./moveCrossing";
 import { ModelWaitError } from "./moveErrors";
 import { tellAwayCopies, tellHandedOver, tellLeftComputer } from "./moveTellings";
@@ -84,6 +89,11 @@ export type ReadMoveOptions =
   | (Omit<Extract<MoveOptions, { ok: true }>, "destinations"> & {
       destinations: ReadDestination[];
     });
+
+/** `requestComputerMove`'s answer: `unanswered` when its refusal is that the destination did not answer. */
+export type ReadMoveAnswer =
+  | Extract<MoveAnswer, { ok: true }>
+  | (Extract<MoveAnswer, { ok: false }> & { unanswered?: true });
 
 /**
  * A started task's moves to another computer (docs/helper.md, "Moving a
@@ -272,7 +282,7 @@ export class ComputerMoves {
      * picked lacks what its crewmate named (`ComputerMove.lacks`).
      */
     own?: AppMoveCause,
-  ): Promise<MoveAnswer> {
+  ): Promise<ReadMoveAnswer> {
     const record = this.options.tasks.get(taskId) ?? this.options.tasks.resolve(taskId);
     if (!record) return { ok: false, text: `Unknown task "${taskId}".` };
     const handle = `${record.key || record.id} "${record.title}"`;
@@ -347,12 +357,15 @@ export class ComputerMoves {
     // Its rehearsal on the computer it moves to: a refusal there asks nothing of the computer it leaves.
     // What it serves is read as it last said: a computer just back may not
     // answer a fresh read yet, and the safe pause reads it fresh before anything is let go.
-    let refusal: LandingRefusal | undefined;
+    let refusal: ReadRefusal | undefined;
     try {
       refusal = await this.eligibility.landingRefusal(record, to, from, away, false);
     } catch (caught) {
       const error = errorText(caught);
-      return cannotMove(handle, saidLine(noAnswer(nameUnlessHome(to, toName), error)));
+      return cannotMove(handle, {
+        ...saidLine(noAnswer(nameUnlessHome(to, toName), error)),
+        unanswered: true,
+      });
     }
     if (refusal) return cannotMove(handle, refusal);
     // The record may have moved on while the destination was read.
@@ -685,7 +698,7 @@ export class ComputerMoves {
     // Held through its rehearsal too, so no other look starts it and no cancel lands mid-read.
     this.computerMoving.add(taskId);
     // Its rehearsal, before anything is let go: a refusal ends the move with nothing changed.
-    let refusal: LandingRefusal | undefined;
+    let refusal: ReadRefusal | undefined;
     let stands: LandingRefusal | "unread" | undefined;
     try {
       refusal = await this.eligibility.landingRefusal(record, move.to, move.from, away);
@@ -707,6 +720,19 @@ export class ComputerMoves {
         taskId,
         move,
         noReadingWaiting(nameUnlessHome(move.to, this.computerName(move.to))),
+      );
+      return false;
+    }
+    // No answer to what it runs is no refusal, as no answer to the rehearsal's order is none.
+    if (refusal?.unanswered) {
+      this.waitsForAnswer(
+        taskId,
+        move,
+        noAnswerWaiting(
+          nameUnlessHome(move.to, this.computerName(move.to)),
+          // i18n-exempt: the detail in brackets, English in every language as an error's words are there
+          "no reading of what it runs",
+        ),
       );
       return false;
     }
@@ -1084,15 +1110,12 @@ export class ComputerMoves {
       const install = await installing?.catch(
         (caught): DependencyInstall => ({ outcome: "failed", ms: 0, error: errorText(caught) }),
       );
-      if (install && install.outcome !== "skipped" && this.options.tasks.get(taskId))
-        this.options.tasks.note(taskId, installSaid(install), {
-          news: install.outcome === "failed",
-          data: {
-            install: install.outcome,
-            ms: install.ms,
-            ...(install.outcome === "failed" ? { error: install.error } : {}),
-          },
-        });
+      if (install)
+        resumed.installLeft = await recordInstall(
+          { options: this.options, disposed: () => this.host.disposed() },
+          taskId,
+          install,
+        );
       const prepared = this.options.tasks.get(taskId)?.shape?.computer_move;
       if (prepared?.preparing) {
         const { preparing: _done, ...rest } = prepared;
@@ -1387,6 +1410,8 @@ export class ComputerMoves {
         const left = await this.options.leftovers?.leave?.(taskId);
         if (left && reportsAnything(left))
           this.tellLeftComputer(taskId, RUNS_ON_THIS_MAC, left, String(move.at));
+        // The branch here is what this Mac holds of the task from now on, and
+        // the first turn there may be bringing it home already: only the tree goes.
         if (move.fromDir)
           end = await this.options.workspace.removeMovedCopy(
             {
@@ -1396,8 +1421,15 @@ export class ComputerMoves {
               repoDir: record.repoDir,
             },
             move.at,
+            { keepBranch: true },
           );
         if (end?.stands) this.noteNotInPlace(taskId, end);
+        // Git refuses to replace a branch the old tree still had checked out, so a turn that
+        // ended before the tree went left its commits there. Beside the move: that computer
+        // may be slow to answer.
+        void Promise.resolve()
+          .then(() => this.options.machines?.bringBranchHome(taskId))
+          .catch(() => undefined);
       } else {
         if (!this.options.machines?.retireMoved)
           throw new Error(`${this.computerName(move.from)} cannot remove it`);
@@ -1523,10 +1555,13 @@ function refusalOf(line: {
 /** A task that cannot move, with why as it was refused. */
 function cannotMove(
   task: string,
-  why: { text: string; said?: SaidPart | undefined },
-): Extract<MoveAnswer, { ok: false }> {
-  return refusalOf({
-    text: `${task} cannot move: ${why.text}`,
-    said: said("crewmateMoveCannot", { task, reason: why.said ?? why.text }),
-  });
+  why: { text: string; said?: SaidPart | undefined; unanswered?: true | undefined },
+): Extract<ReadMoveAnswer, { ok: false }> {
+  return {
+    ...refusalOf({
+      text: `${task} cannot move: ${why.text}`,
+      said: said("crewmateMoveCannot", { task, reason: why.said ?? why.text }),
+    }),
+    ...(why.unanswered ? { unanswered: true } : {}),
+  };
 }

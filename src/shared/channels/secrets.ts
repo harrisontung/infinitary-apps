@@ -15,6 +15,8 @@ import {
   secretEntryInputSchema,
   secretKeepInputSchema,
   secretKeepSchema,
+  secretKeyringInputSchema,
+  secretKeyringSchema,
   secretRehearsalInputSchema,
   secretRehearsalSchema,
   secretsViewSchema,
@@ -81,6 +83,15 @@ export const secretsChannels = {
     reach: "views",
     request: z.tuple([secretKeepInputSchema]),
     response: secretKeepSchema,
+  },
+  // The keyring password typed on a phone (docs/secrets.md, "From a phone"): only a phone
+  // that lists the change is answered (`connection.ts`), and only with what came of it.
+  "inf:secrets:keyring": {
+    effect: "change",
+    surface: "core",
+    reach: "views",
+    request: z.tuple([secretKeyringInputSchema]),
+    response: secretKeyringSchema,
   },
   // Bring into Secrets on a bring card (docs/secrets.md, "Bringing secrets from
   // another tool"): the window that shows it sends the card's one-time pass and

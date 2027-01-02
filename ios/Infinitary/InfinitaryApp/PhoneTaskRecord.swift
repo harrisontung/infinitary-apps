@@ -105,7 +105,7 @@ struct PhoneTaskRecord: View {
             .fullScreenCover(item: $browser) { opening in
                 PhoneBrowserScreen(opening: opening, session: session) { browser = nil }
             }
-            .onAppear { messageContext.taskID = initial.id }
+            .onAppear { messageContext.taskID = initial.id; session.recordOpened(initial.id) }
             // A call's voice opens a tab of the record in front, as the Mac's record tab keys do.
             .onChange(of: messageContext.voiceTab, initial: true) { _, asked in
                 guard let asked, asked.task == task.id, asked.tab == "info" || tabs.contains(where: { $0.id == asked.tab }) else { return }
@@ -113,7 +113,10 @@ struct PhoneTaskRecord: View {
             }
             .onChange(of: PhoneMessageContext.RecordShown(task: task.id, tabs: tabs.isEmpty ? ["info"] : tabs.map(\.id), tab: shown),
                       initial: true) { _, record in messageContext.recordShown = record }
-            .onDisappear { if messageContext.recordShown?.task == task.id { messageContext.recordShown = nil } }
+            .onDisappear {
+                session.recordClosed(initial.id)
+                if messageContext.recordShown?.task == task.id { messageContext.recordShown = nil }
+            }
             .task(id: shown) {
                 await session.follow(poll: .seconds(1)) { await refresh(crewmate: shown == "crewmate") }
             }
@@ -426,11 +429,14 @@ struct PhoneTaskRecord: View {
                         HStack(alignment: .firstTextBaseline, spacing: PhoneTheme.space3) {
                             Text(card.kind == "note" ? PhoneMessages.phoneRecordCardNote() : PhoneMessages.phoneRecordCardDecision()).font(PhoneFont.caption).foregroundStyle(PhoneTheme.muted)
                             Text(card.title).foregroundStyle(PhoneTheme.text).frame(maxWidth: .infinity, alignment: .leading)
+                            if session.bringing.contains(card.id) {
+                                ProgressView().controlSize(.mini).accessibilityLabel(PhoneMessages.phoneComposerWorking())
+                            }
                             Text(card.state == "open" ? (card.minimized == true ? PhoneMessages.phoneRecordCardAside() : PhoneMessages.phoneRecordCardOnStage())
                                  : PhoneMessages.phoneRecordCardEnded(age: PhoneTaskFacts.relativeAge(card.at, now: max(now, card.at)), ending: card.ending ?? PhoneMessages.phoneRecordCardClosed()))
                                 .font(PhoneFont.caption).foregroundStyle(PhoneTheme.muted)
                         }.padding(.vertical, PhoneTheme.space3).frame(minHeight: 44).contentShape(Rectangle())
-                    }.buttonStyle(.plain).disabled(!session.canChange && card.state == "open" && card.minimized == true)
+                    }.buttonStyle(.plain)
                         .accessibilityIdentifier("record-card-\(card.id)")
                         .overlay(alignment: .bottom) { Rectangle().fill(PhoneTheme.line).frame(height: 1) }
                 }
@@ -441,7 +447,6 @@ struct PhoneTaskRecord: View {
     private func show(_ card: PhoneTask.CardRow) {
         // A card away for its critique or advice is open but off the stack: the computer brings it forward first.
         if card.state == "open", session.cards.first(where: { $0.id == card.id })?.comesForward(on: session.board) == true {
-            guard session.canChange else { return }
             Task {
                 guard (try? await session.bringForward(card.id)) != nil else { return }
                 messageContext.restoring = card.id
@@ -451,8 +456,9 @@ struct PhoneTaskRecord: View {
         }
         if card.state == "open" {
             if card.minimized == true {
-                guard session.canChange else { return }
                 Task { try? await session.change(.bringBack(card: card.id), .minimize, [.string(card.id), .bool(false)]) }
+                // Out of reach the session refuses that in words, which show in this record.
+                guard session.canChange else { return }
             }
             messageContext.restoring = card.id
             leave()
@@ -651,7 +657,7 @@ struct PhoneTaskRecord: View {
                 PhoneChoiceRow {
                     choice(PhoneRecord.Next.startAnyway.label, id: "start-anyway-confirm", kind: .primary) {
                         askedStart = nil
-                        change(.start(task: task.id, move: "start-anyway"), .run, args: [task.id, "start-anyway"], from: "start-anyway")
+                        run("start-anyway", from: "start-anyway-confirm")
                     }.layoutValue(key: PhoneChoiceRow.Leading.self, value: true)
                     Button(PhoneRecordWords.dropCancel) { askedStart = nil }.buttonStyle(PhoneChoiceStyle(.secondary))
                         .disabled(busy).keyboardShortcut(.cancelAction).accessibilityIdentifier("start-anyway-cancel")
@@ -666,7 +672,7 @@ struct PhoneTaskRecord: View {
                 switch bar.end {
                 case .dismissQuestion:
                     choice(PhoneCardWords.decline, id: "dismiss-question", kind: .secondary) {
-                        change(.finish(task: task.id, ending: .dismissQuestion), .run, args: [task.id, PhoneTaskEnding.dismissQuestion.rawValue], from: "dismiss-question")
+                        run(PhoneTaskEnding.dismissQuestion.rawValue)
                     }.layoutValue(key: PhoneChoiceRow.Leading.self, value: true)
                 case .dropTask, .stopTask:
                     choice(PhoneRecordWords.dropTask, id: "drop-task", kind: .secondary) { beginDrop(bar.end) }
@@ -687,7 +693,7 @@ struct PhoneTaskRecord: View {
             choice(label, id: "show-card", kind: .primary) { showCard() }
         case .answerDone:
             choice(label, id: "record-answer-done", kind: .primary) {
-                change(.finish(task: task.id, ending: .answerDone), .run, args: [task.id, PhoneTaskEnding.answerDone.rawValue], from: "record-answer-done")
+                run(PhoneTaskEnding.answerDone.rawValue, from: "record-answer-done")
             }.accessibilityHint(PhoneCardWords.doneRest(task.key))
         case .startAgain:
             choice(label, id: "start-again", kind: .primary) { run("start-again") }.disabled(blocked)
@@ -696,15 +702,14 @@ struct PhoneTaskRecord: View {
         case .start, .reopenPlan, .tryAgain, .continue:
             let move = next.move ?? "start-task"
             choice(label, id: move, kind: .primary) {
-                change(.start(task: task.id, move: move), .run, args: [task.id, move], from: move)
+                run(move)
             }.disabled(blocked)
         }
     }
 
     private func choice(_ title: String, id: String, kind: PhoneChoiceStyle.Kind, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Text(title).opacity(busy && pressed == id ? 0 : 1)
-                .overlay { if busy && pressed == id { ProgressView() } }
+            Text(title).phoneWorking(busy && pressed == id)
         }.buttonStyle(PhoneChoiceStyle(kind)).disabled(busy || !session.canChange).accessibilityIdentifier(id)
     }
 
@@ -811,23 +816,28 @@ struct PhoneTaskRecord: View {
 
     /// The Mac's own drop, with what the captain was told: the parts, the tasks waiting and the ones working.
     private func drop(_ end: PhoneRecord.End) {
-        var args: [Any] = [task.id, end.rawValue]
-        if end == .dropTask, let effects = task.dropEffects {
-            args.append(["parts": effects.parts.map(\.key), "waiting": effects.waiting.map(\.key), "underway": effects.underway.map(\.key)])
-        }
-        run(end.rawValue, args: args)
+        let effects = end == .dropTask ? task.dropEffects : nil
+        run(end.rawValue, from: "drop-confirm", review: effects.map {
+            ["parts": $0.parts.map(\.key), "waiting": $0.waiting.map(\.key), "underway": $0.underway.map(\.key)]
+        })
     }
 
-    /// A move the phone draws no intent for - Start again and Drop task: the bar waits on the computer's answer, then
-    /// reads the record again; a refusal stays in the foot, as on the Mac.
-    private func run(_ op: String, args: [Any]? = nil) {
+    /// A move from the bar. The record shows it at the tap; Start again is the computer's to judge, so its button shows it
+    /// working until the answer, then the record is read again and a refusal stays in the foot, as on the Mac.
+    private func run(_ op: String, from control: String? = nil, review: Any? = nil) {
         guard !busy, session.canChange else { return }
-        busy = true; pressed = op == "stop-task" || op == "drop-task" ? "drop-confirm" : op; problem = nil
+        let args: [Any] = [task.id, op] + (review.map { [$0] } ?? [])
+        if let press = session.press(op, on: task) {
+            dropping = false
+            change(press, .run, args: args, from: control ?? op)
+            return
+        }
+        busy = true; pressed = control ?? op; problem = nil
         Task {
             defer { busy = false }
             do {
-                let answer: PhoneAnswer = try await session.request(.run, args: args ?? [task.id, op])
-                if answer.ok { sent += 1; dropping = false } else { problem = answer.text ?? PhoneMessages.phoneTaskChangeRefused(computer: session.mac.name) }
+                let answer: PhoneAnswer = try await session.request(.run, args: args)
+                if answer.ok { sent += 1 } else { problem = answer.text ?? PhoneMessages.phoneTaskChangeRefused(computer: session.mac.name) }
             } catch { problem = error.localizedDescription }
             await refresh(crewmate: false)
         }

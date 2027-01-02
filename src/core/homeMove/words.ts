@@ -147,6 +147,8 @@ export const HOME_MOVE_WORDS = {
     m.devicesMoveSpaceHere({ computer: name, ...spaceFigures(free, needs) }),
   /** The destination stopped answering while each started task was read against it. */
   stoppedAnswering: (name: string) => m.devicesMoveStoppedAnswering({ computer: name }),
+  /** The same while the move asks it again, before it gives up. */
+  askingAgain: (name: string) => m.devicesMoveAskingAgain({ computer: name }),
   /** The destination went out of reach before the stop: the copy waits for it (docs/devices.md, "Out of reach before the stop"). */
   waitingInCopy: (name: string) => m.devicesMoveWaitingInCopy({ computer: name }),
   lookStarted: (name: string) => m.devicesMoveLookStarted({ computer: name }),

@@ -4,7 +4,7 @@ import type { Card } from "@shared/cards";
 import { SECRET_ASK_CARD_WORDS, secretKeepFields } from "@shared/secrets";
 import { placedSecretAskAnswerSchema, placedSecretAskInputSchema } from "@shared/workSecrets";
 import { describe, expect, it } from "vitest";
-import { disposableCustody } from "../../../tests/helpers/disposableCustody";
+import { disposableCustody, standInKeyring } from "../../../tests/helpers/disposableCustody";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { SecretUsesThere } from "../helper/secretUses";
 import { escapeCardText } from "../orchestrator/cardText";
@@ -85,6 +85,7 @@ function fixture(
                 ? options.screen
                 : async () => options.screen === true,
             homeName: () => "Lab server",
+            keyringPassword: standInKeyring(custody, ""),
           }),
       now: () => 1000,
     });

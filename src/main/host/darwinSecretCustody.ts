@@ -7,6 +7,7 @@ import type {
   CustodyWrite,
   SecretCustody,
 } from "../../core/secrets/custody";
+import { saysDamaged } from "./darwinOwnCopy";
 
 /**
  * Secrets custody in the macOS Keychain (docs/secrets.md, "Native custody").
@@ -37,6 +38,13 @@ const SEC_LOCKED = new Set([
   -128, // errSecUserCanceled
   -60008, // errAuthorizationInternal: the dialog could not be shown
 ]);
+
+/**
+ * A damaged copy of the app is refused with its own signature's failure on an
+ * item open to every program, and with errSecAuthFailed on any other. Both are
+ * locked, so every place that asks offers Unlock, which then says why.
+ */
+const saysLocked = (status: number) => SEC_LOCKED.has(status) || saysDamaged(status);
 
 type CustodyLookup = { status: number; bytes?: Buffer };
 
@@ -93,7 +101,7 @@ export function createDarwinSecretCustody(
             return { kind: "value", bytes: decoded };
           }
           if (status === SEC_ITEM_NOT_FOUND) return { kind: "absent" };
-          return { kind: SEC_LOCKED.has(status) ? "locked" : "unavailable", status };
+          return { kind: saysLocked(status) ? "locked" : "unavailable", status };
         } catch {
           return { kind: "unavailable" };
         }
@@ -108,7 +116,7 @@ export function createDarwinSecretCustody(
           attempted = true;
           const status = api.write(options.service, slot, encoded);
           if (status === SEC_SUCCESS) return "stored";
-          return SEC_LOCKED.has(status) ? "locked" : "unavailable";
+          return saysLocked(status) ? "locked" : "unavailable";
         } catch {
           if (attempted) throw new Error("The native Secrets write outcome is unknown.");
           return "unavailable";
@@ -124,7 +132,7 @@ export function createDarwinSecretCustody(
           const status = api.remove(options.service, slot);
           if (status === SEC_SUCCESS) return "removed";
           if (status === SEC_ITEM_NOT_FOUND) return "absent";
-          return SEC_LOCKED.has(status) ? "locked" : "unavailable";
+          return saysLocked(status) ? "locked" : "unavailable";
         } catch {
           return "unavailable";
         }

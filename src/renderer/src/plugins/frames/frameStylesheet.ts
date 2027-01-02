@@ -66,7 +66,7 @@ export const FRAME_BASE_STYLE = `
   p, ul, ol, pre, blockquote, figure, dl, table, details { margin: 0 0 var(--space-2); }
   figcaption { font-size: var(--text-sm); color: var(--fg-3); margin-top: var(--space-1); }
   /* A quote reads as the captain's words do in the task record: a hairline at its start. */
-  blockquote { padding-inline-start: var(--space-3); border-inline-start: 1px solid var(--line-1); }
+  blockquote { padding-inline-start: var(--space-3); border-inline-start: 1px solid var(--line-1); overflow-wrap: anywhere; }
   blockquote > :last-child { margin-bottom: 0; }
   /* The lit quote: the one passage a card asks the reader to notice, such as the captain's own
      message on the app's unanswered-message notice, with an optional micro label above it. */
@@ -88,7 +88,7 @@ export const FRAME_BASE_STYLE = `
      as the author's own quotes. */
   [data-inf-wording]:has(> [data-inf-wording-side]) { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: var(--space-2) var(--space-4); }
   [data-inf-wording-side] { min-width: 0; }
-  [data-inf-wording-side] > blockquote { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+  [data-inf-wording-side] > blockquote { margin: 0; white-space: pre-wrap; }
   [data-inf-wording-side] :is(del, ins) { color: var(--fg-1); border-radius: var(--radius-xs); }
   [data-inf-wording-side] del { background: var(--danger-dim); text-decoration: line-through; }
   [data-inf-wording-side] ins { background: var(--ok-dim); text-decoration: none; }
@@ -670,9 +670,11 @@ export const FRAME_BASE_STYLE = `
   /* An option row is one paragraph with a hanging indent: the box sits in
      the indent, so its words, a linked task key and its tags flow as text and
      a wrapped line starts under the first word. A flex row made each of those
-     pieces a column of its own. */
+     pieces a column of its own. A quote and an option hold words a click may accept, and
+     the card never scrolls sideways, so a run with no break in it, such as a long name, wraps. An
+     option's wrap leaves its smallest width alone, so a crowded table never splits a plain word. */
   label:has(> input:is([type="radio"], [type="checkbox"])) {
-    display: flow-root; padding-inline-start: calc(13px + var(--space-2)); cursor: pointer;
+    display: flow-root; padding-inline-start: calc(13px + var(--space-2)); cursor: pointer; overflow-wrap: break-word;
   }
   label:has(> input:is([type="radio"], [type="checkbox"])) > input:is([type="radio"], [type="checkbox"]) {
     float: inline-start; margin-block-start: calc((1lh - 13px) / 2);
@@ -807,11 +809,13 @@ export const FRAME_BASE_STYLE = `
   [data-inf-tradeoff-axis="across"]::after { content: "\\00a0\\2192"; }
   [data-inf-tradeoff-plane] {
     display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: var(--space-1) 0;
+    /* The rows hold the least height: with a min-height on the cells, WebKit keeps a row's old height as the page widens. */
+    grid-auto-rows: minmax(calc(2lh + var(--space-3)), auto);
     border-inline-start: 1.5px solid var(--fg-3); border-block-end: 1.5px solid var(--fg-3);
   }
   [data-inf-tradeoff-cell] {
     display: flex; flex-direction: column; justify-content: center; gap: var(--space-1);
-    min-height: calc(2lh + var(--space-3)); padding: var(--space-1);
+    padding: var(--space-1);
     border-inline-end: 1px dashed var(--line-1); border-block-start: 1px dashed var(--line-1);
   }
   [data-inf-tradeoff-cell] > [data-inf-tradeoff-pick] {
@@ -821,15 +825,16 @@ export const FRAME_BASE_STYLE = `
     white-space: normal; max-width: 100%;
   }
   /* A narrow plane's cells are too slim for a pill or a ring: a tag becomes
-     small words beside the option's, broken only between words, and a pick
-     shows by its accent border alone. */
+     small words on a line of its own, the option's words take the smallest
+     size so that fewer outgrow a cell, and a pick shows by its accent border
+     alone. */
   [data-inf-tradeoff-plane] { container-type: inline-size; }
   @container (max-width: 480px) {
-    [data-inf-tradeoff-cell] > [data-inf-tradeoff-pick] { padding: var(--space-1); }
+    [data-inf-tradeoff-cell] > [data-inf-tradeoff-pick] { padding: var(--space-1); font-size: var(--text-xs); }
     [data-inf-tradeoff-cell] [data-inf-tradeoff-words]::before, [data-inf-tradeoff-cell] [data-inf-tradeoff-words]::after, [data-inf-tradeoff-cell] [data-inf-advice-tag]::before {
       padding: 0; border: 0; background: none; font-size: 10px;
     }
-    [data-inf-tradeoff-cell] [data-inf-tradeoff-words]::before { display: inline; white-space: nowrap; }
+    [data-inf-tradeoff-cell] [data-inf-tradeoff-words]::before { display: block; margin: 0; }
     [data-inf-tradeoff-cell] [data-inf-tradeoff-ring] { display: none; }
     [data-inf-tradeoff-cell] [data-inf-tradeoff-words]::after, [data-inf-tradeoff-cell] [data-inf-advice-tag]:not([data-inf-advice-tag="recommended"])::before,
     [data-inf-tradeoff-cell] :is([data-inf-tradeoff-recommended], [data-inf-tradeoff-default]) [data-inf-advice-tag="recommended"]::before { display: block; margin: 0; background: none; }

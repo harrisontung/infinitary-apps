@@ -1,6 +1,8 @@
 import type { QuotaSnapshotView } from "@shared/quota";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, test, vi } from "vitest";
 import { openInMemoryDatabase } from "../storage/db";
+import { buildModelsCatalog } from "./catalog";
+import type { QuotaFetchResult } from "./fetchQuota";
 import { claudeAccessOutcome } from "./outcome";
 import { mergeStaleProviders, QuotaService } from "./quotaService";
 
@@ -313,5 +315,84 @@ describe("mergeStaleProviders", () => {
       ],
     };
     expect(mergeStaleProviders(next, previous, 3000).providers[0]?.windows).toEqual([]);
+  });
+});
+
+/**
+ * Intent: issue 855 - Antigravity's allowance reads on the schedule every
+ * other provider reads on (start, every five minutes, focus, wake), and on
+ * no other refresh: a press, a pushed reading or a changed login are not it.
+ */
+describe("QuotaService scheduled listeners", () => {
+  test("tell a listener of each scheduled reason and of no other", async () => {
+    const refresh = vi.fn(async () => ({ snapshot: SNAPSHOT, catalog: CATALOG }));
+    const service = new QuotaService({
+      refresh,
+      db: openInMemoryDatabase(),
+      broadcast: vi.fn(),
+      now: () => 5000,
+    });
+    const heard = vi.fn();
+    service.scheduledListeners.push(heard);
+
+    for (const reason of ["startup", "interval", "focus", "resume"]) await service.refresh(reason);
+    expect(heard).toHaveBeenCalledTimes(4);
+
+    for (const reason of ["demand", "pushed", "account-changed"]) await service.refresh(reason);
+    expect(heard).toHaveBeenCalledTimes(4);
+  });
+});
+
+/**
+ * Intent: the maintainers' review of #1898 - a reading taken outside the
+ * sensor is shown with its catalog, asking no provider, and a sensor read in
+ * flight does not put the older row back.
+ */
+describe("QuotaService rows laid over a reading", () => {
+  const row = (percentRemaining: number) => ({
+    provider: "antigravity",
+    label: "Antigravity",
+    accountId: "acct_agy",
+    status: "ok" as const,
+    stale: false,
+    windows: [{ id: "model:gemini:7d", label: "weekly (Gemini)", percentRemaining }],
+  });
+
+  test("keeps the laid row over the sensor read that was in flight", async () => {
+    let answer = () => {};
+    const refresh = vi.fn(
+      () =>
+        new Promise<QuotaFetchResult>((resolve) => {
+          answer = () =>
+            resolve({ snapshot: { ...SNAPSHOT, providers: [row(10)] }, catalog: CATALOG });
+        }),
+    );
+    const service = new QuotaService({
+      refresh,
+      catalogFor: (snapshot) =>
+        buildModelsCatalog(
+          [
+            {
+              provider: "google-antigravity",
+              id: "gemini-3-pro",
+              name: "Gemini 3 Pro",
+            },
+          ],
+          snapshot.providers,
+          snapshot.generatedAt,
+        ),
+      db: openInMemoryDatabase(),
+      broadcast: vi.fn(),
+    });
+    void service.refresh("interval");
+    const laid = service.lay(() => [row(75)]);
+    answer();
+    await laid;
+
+    expect(service.latest()?.providers).toEqual([row(75)]);
+    expect(service.latestModels()?.models).toMatchObject([
+      { id: "gemini-3-pro", effectivePercentRemaining: 75 },
+    ]);
+    expect(refresh).toHaveBeenCalledTimes(1);
   });
 });

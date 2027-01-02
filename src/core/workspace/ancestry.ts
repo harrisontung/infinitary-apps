@@ -1,4 +1,7 @@
-import { git } from "./git";
+import { git, NO_LAZY_FETCH } from "./git";
+
+/** Reads what this clone holds itself: a commit it lacks is a miss, in a partial clone too. */
+const read = (repoDir: string, args: string[]) => git(repoDir, args, { env: NO_LAZY_FETCH });
 
 /** Those of `commits` that are in this clone. */
 export async function readableCommits(
@@ -6,9 +9,8 @@ export async function readableCommits(
   commits: readonly string[],
 ): Promise<string[]> {
   if (!commits.length) return [];
-  return (await git(repoDir, ["rev-list", "--ignore-missing", "--no-walk", ...commits]))
-    .split("\n")
-    .filter(Boolean);
+  const listed = await read(repoDir, ["rev-list", "--ignore-missing", "--no-walk", ...commits]);
+  return listed.split("\n").filter(Boolean);
 }
 
 /**
@@ -50,7 +52,7 @@ async function heldAmong(
   at: string,
 ): Promise<Set<string>> {
   if (!here.length) return new Set();
-  const listed = await git(repoDir, ["rev-list", ...here, `^${at}`]);
+  const listed = await read(repoDir, ["rev-list", ...here, `^${at}`]);
   const outside = new Set(listed.split("\n"));
   return new Set(here.filter((commit) => !outside.has(commit)));
 }
@@ -59,8 +61,7 @@ async function heldAmong(
  * `heldAmong` for the commits whose history is all here, and the `unread`
  * rest. Git fails a walk over many commits without saying whose history it
  * could not read, so a failed walk is asked again in halves. It takes only
- * commits already found here: in a partial clone git tries to download each
- * missing commit it is given by name, for minutes where the remote is slow.
+ * commits already found here, so a missing one costs no walk.
  */
 async function heldInHalves(
   repoDir: string,
@@ -121,7 +122,7 @@ const isUnreadable = (caught: unknown) => (caught as { code?: unknown }).code ==
 /** Whether `commit` holds `older`, asked of these two alone; false where git cannot read their history. */
 async function holds(repoDir: string, commit: string, older: string): Promise<boolean> {
   try {
-    await git(repoDir, ["merge-base", "--is-ancestor", older, commit]);
+    await read(repoDir, ["merge-base", "--is-ancestor", older, commit]);
     return true;
   } catch (caught) {
     if (isUnreadable(caught) || (caught as { code?: unknown }).code === 1) return false;
@@ -135,14 +136,14 @@ async function buildsOnAmong(
   commits: readonly string[],
 ): Promise<(commit: string, older: string) => boolean> {
   // Every one of them holds `shared`, so the history below it says nothing about their order.
-  const shared = await git(repoDir, ["merge-base", "--octopus", ...commits]).catch(
+  const shared = await read(repoDir, ["merge-base", "--octopus", ...commits]).catch(
     (caught: unknown) => {
       // Git exits 1, with no words, where they share no history.
       if ((caught as { code?: unknown }).code === 1) return undefined;
       throw caught;
     },
   );
-  const listed = await git(repoDir, [
+  const listed = await read(repoDir, [
     "rev-list",
     "--parents",
     ...commits,

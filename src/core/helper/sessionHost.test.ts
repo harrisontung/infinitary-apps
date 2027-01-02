@@ -48,7 +48,7 @@ import type { SecretsCommand } from "../secrets/requests";
 import { answersDir, savedAnswerText } from "../session/answerFiles";
 import { compactionNow, SESSION_COMPACTION } from "../session/compaction";
 import type { ConversationFacts } from "../session/conversationRules";
-import type { ModelSession, SessionEvent, SessionSpec } from "../session/session";
+import type { ModelSession, SessionEvent, SessionSpec, TaskShell } from "../session/session";
 import { keepWorkBelowUi, workStaysBelowUi } from "../workPriority";
 import { PlacedTasks } from "./placedTasks";
 import type { SessionHostOptions } from "./sessionHostOptions";
@@ -109,6 +109,18 @@ describe("a conversation held on a computer that runs work", () => {
       GIT_COMMITTER_NAME: "Ada Lovelace",
       GIT_COMMITTER_EMAIL: "ada@example.com",
     });
+  });
+
+  it("opens a conversation with its shell pushing into folders as its working copy here resolves", async () => {
+    const folderRemotes = async (shell: TaskShell | undefined, cwd: string) => ({
+      env: { ...shell?.env, READ_IN: cwd },
+      path: shell?.path ?? [],
+    });
+    const at = await placed({ folderRemotes });
+    await at.open();
+
+    const opened = at.opened[0];
+    expect(opened?.shell?.env).toMatchObject({ READ_IN: opened?.cwd });
   });
 
   // INF-13003's finding 2, approved: a crewmate's client keeps its own scratch in its task's
@@ -415,12 +427,16 @@ describe("a conversation held on a computer that runs work", () => {
     // after the state the trim carries, which counts the turn's end (INF-17462).
     const outbox = join(placedTaskFolders(join(at.dataDir, "tasks"), TASK).root, "outbox.jsonl");
     const newest = at.home.events.at(-1);
-    await expect
-      .poll(() => readFileSync(outbox, "utf8").split("\n").at(-2))
-      .toBe(JSON.stringify(newest));
-    const [carried, ...rest] = readFileSync(outbox, "utf8").trimEnd().split("\n");
-    expect(rest).toEqual([JSON.stringify(newest)]);
-    expect(JSON.parse(carried ?? "")).toMatchObject({ state: { turn: 1, seq: newest?.seq } });
+    // The trim is a later write than the newest line's, and an earlier trim can leave
+    // that line under an older state, so the wait is for the whole trimmed file.
+    const trimmed = () => {
+      const [carried, ...rest] = readFileSync(outbox, "utf8").trimEnd().split("\n");
+      return { carried: JSON.parse(carried ?? ""), rest };
+    };
+    await expect.poll(trimmed).toMatchObject({
+      carried: { state: { turn: 1, seq: newest?.seq } },
+      rest: [JSON.stringify(newest)],
+    });
   });
 
   // INF-14680, from INF-14670's approved plan: a computer that runs work

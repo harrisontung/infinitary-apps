@@ -112,6 +112,8 @@ export function CardOverlay() {
     if (leaving.current) return;
     leaving.current = true;
     endOwnCall();
+    // Undo goes with the panel, so what it could take back is sent now.
+    void useShellStore.getState().letPressGo();
     void settleOverlayDrafts()
       .catch(() => {})
       .finally(() => void window.infinitary.cardOverlay.hide());

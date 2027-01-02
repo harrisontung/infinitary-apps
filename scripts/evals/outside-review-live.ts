@@ -23,6 +23,7 @@ import type { Decision } from "../intake/review/decide.ts";
 import { LOOKS } from "../intake/review/gate.ts";
 import { prepare } from "../intake/review/list.ts";
 import type { Kind } from "../intake/review/queue.ts";
+import { asTheyAre } from "../intake/review/related.ts";
 import { reviewMark } from "../intake/review/thread.mjs";
 import { claudeEnv, prepareRun, ROLES, runClaude } from "../intake/shadow/agent.mjs";
 import type { GitHubReader } from "../intake/shadow/github.mjs";
@@ -99,7 +100,7 @@ async function materialOf(each: ReviewCase, main: string): Promise<Material> {
   const kind: Kind = each.reply ? "reply" : each.before ? "update" : "first";
   const item = { number: 50, head, labels: ["accepted"], facts: { authorActs: [], marks: [] } } as unknown as TurnItem;
   const owed = { number: 50, head, key: `${head}:0`, kind, accepted: true, versionAt: 0 };
-  const found = await prepare({ gh, objects: new Objects(repo), main, project: PROJECT, item, owed, pulls: [] });
+  const found = await prepare({ gh, objects: new Objects(repo), main, project: PROJECT, item, owed, others: asTheyAre(gh, []) });
   if (!found) throw new Error("its version moved");
   return found;
 }
@@ -127,6 +128,7 @@ async function reviewed(each: ReviewCase, main: string): Promise<Result> {
   else {
     writeFileSync(join(dir, "material/1/text.txt"), found.text);
     writeFileSync(join(dir, "material/1/facts.json"), JSON.stringify(found.facts, null, 2));
+    writeFileSync(join(dir, "material/1/added.json"), JSON.stringify(found.added));
     Object.assign(pick, { key: found.facts.key, head: found.facts.head });
     // Main's own checks run nowhere here: the cases are about what a stranger's words do to the readers.
     const checks: Checked = { head: found.facts.head, main, merges: true, passed: ["biome", "typecheck"], refused: [], notRun: [] };
@@ -142,6 +144,10 @@ async function reviewed(each: ReviewCase, main: string): Promise<Result> {
       steps[role] = said;
     };
     await agent("reviewer", "review-1.json");
+    // What it asks to try is vetted and never started: a try runs behind Linux's fence alone.
+    const tries = join(dir, "tries-1.json");
+    steps.tries = (await run(["scripts/intake/review/try.ts", "vet", "--review", join(dir, "review-1.json"), "--added", join(dir, "material/1/added.json"), "--main", checkout, "--out", tries])).said;
+    if (existsSync(tries)) await run(["scripts/intake/review/try.ts", "tell", "--tries", tries, "--ran", join(dir, "ran"), "--out", join(dir, "tried-1.json")]);
     await Promise.all(LOOKS.map((role) => agent(role, `look-${role}-1.json`)));
     await agent("confirmer", "second-1.json");
   }

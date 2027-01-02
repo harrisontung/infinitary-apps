@@ -273,8 +273,18 @@
 /* The empty-stage greeting (INF-9573; docs/first-launch.md): sits in the
    gate caption's band under the first mate, with four outcome starters and
    the quieter kunchenguid/firstmate line behind a thin divider. No last
-   turn exists while firstTurnAt is null, so the band uses that room too. */
+   turn exists while firstTurnAt is null, so the band uses that room too.
+   Where the band is too short for every row, as while the Diagnostics
+   notice raises the input, StageGreeting writes --stage-greeting-lift and
+   the band's top and the first mate (HomeMate.tsx) rise by it together. */
 .fm-stage-greeting {
+  top: calc(
+    min(
+      calc(50% + 56px),
+      calc(100% - var(--gate-floor) - var(--prompt-height) - var(--space-2) - var(--space-9))
+    ) -
+    var(--stage-greeting-lift, 0px)
+  );
   bottom: calc(var(--prompt-floor) + var(--prompt-height) + var(--space-3));
 }
 

@@ -1,18 +1,37 @@
 import { execFileSync } from "node:child_process";
 import { join } from "node:path";
+import type { DecisionState } from "@shared/decisions";
 import { describe, expect, it, vi } from "vitest";
+import { readingsNone } from "../../../tests/helpers/mergeReadings";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { seedDelivery } from "../../../tests/helpers/taskDelivery";
+import type { ComputerCopiesSide } from "../computers/copies";
+import { nativeServing } from "../decisions/decisionModel";
+import type { MergeDirection } from "../decisions/mergeQuestion";
 import { openInMemoryDatabase } from "../storage/db";
+import { DecisionStore } from "../storage/decisionStore";
 import { seedTask } from "../tasks/seedTask";
 import { TaskService } from "../tasks/taskService";
 import { RepoRegistry } from "../workspace/repoRegistry";
 import { seedProject } from "../workspace/seedProject";
 import type { CrewSupervisorOptions } from "./crewSupervisorOptions";
+import { MergeDirections } from "./mergeDirections";
 import { SettleFacts } from "./settleCardFacts";
+
+const HEAD = "5d41402abc4b2a76b9719d911017c592ae0b7d21";
+const STAGING: MergeDirection = {
+  id: "d-meter-staging",
+  text: "In meter, merge a finished change into staging without asking me.",
+  revision: 1,
+  origin: "captain-turn",
+  heard: { from: "turn" },
+  scope: "repo-meter",
+};
 
 // The person's answer on outside issue #2427: every merge card names the branch
 // its change goes into, so a wrong one shows before they press Merge.
+// INF-24646: a direction that names a branch covers merges into that branch
+// only, so the merge question is told the branch the card names.
 describe("the branch a merge card names", () => {
   const git = (root: string, ...args: string[]) =>
     execFileSync("git", ["-C", root, ...args], { stdio: "pipe" });
@@ -37,8 +56,8 @@ describe("the branch a merge card names", () => {
     git(root, "update-ref", "refs/remotes/origin/main", "HEAD");
     git(root, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main");
     const db = openInMemoryDatabase();
-    const tasks = new TaskService({ db, strict: true });
     const repos = new RepoRegistry(db, join(root, "fleet"));
+    const tasks = new TaskService({ db, repos, strict: true });
     seedProject(db, {
       id: "repo-meter",
       name: "meter",
@@ -80,7 +99,45 @@ describe("the branch a merge card names", () => {
     const minuteOn = () => {
       now += 60_000;
     };
-    return { names, redraw, minuteOn, host };
+    /** What the merge question is told of where the change goes, as the task offers it. */
+    const told = async () => {
+      const states: DecisionState[] = [];
+      const merge = new MergeDirections(
+        {
+          tasks,
+          repos,
+          hostDefaultBranch,
+          copiesOf: () =>
+            ({
+              fileStats: async () => [{ path: "src/meter.ts", status: "M", added: 4, deleted: 1 }],
+            }) as unknown as ComputerCopiesSide,
+        },
+        {
+          ledger: new DecisionStore(db),
+          words: () => "Read the meter.",
+          directions: () => [STAGING],
+          models: {
+            allowsUse: () => true,
+            switchMark: () => 0,
+            decide: async (_caller, state, questions) => {
+              const read = readingsNone(questions);
+              if (read) return read;
+              states.push(state);
+              const version = nativeServing(questions, "meter-decision-model").versions.merge ?? "";
+              return { merge: { value: "none", outcome: "answered", version } };
+            },
+          },
+        },
+      );
+      tasks.delivery.recordChangeEvidence("t1", { headSha: HEAD });
+      const record = tasks.get("t1");
+      if (!record) throw new Error("No task t1");
+      const offered = { title: "The meter is read", body: "<p>The meter is read.</p>" };
+      await merge.offer(record, undefined, offered);
+      expect(states).toHaveLength(1);
+      return states[0]?.facts.merge_goes_into;
+    };
+    return { names, told, redraw, minuteOn, host };
   }
 
   it("is the pull request's own base, over the branch the work was given", () => {
@@ -108,6 +165,43 @@ describe("the branch a merge card names", () => {
     await expect.poll(() => redraw.mock.calls.length).toBe(1);
     expect(names()).toBe("into local");
     expect(host.reads).toBe(0);
+  });
+
+  it.each([
+    [
+      "its pull request's own base",
+      { delivery: "direct-pr", into: "staging", base: "main" },
+      "main",
+    ],
+    ["a branch beside the main line", { delivery: "direct-pr", base: "staging" }, "staging"],
+    ["the branch the work was given", { delivery: "direct-pr", into: "release" }, "release"],
+    ["the project's working branch", { workingBranch: "develop" }, "develop"],
+    ["the default branch the host names", {}, "trunk"],
+    [
+      "the branch a local merge lands in",
+      { delivery: "local-only", into: "release", base: "main" },
+      "release",
+    ],
+    [
+      "the checked-out branch for a local merge, over an earlier pull request's base",
+      { delivery: "local-only", base: "release" },
+      "local",
+    ],
+  ] as const)("is the branch the merge question is told: %s", async (_name, at, branch) => {
+    const { names, told } = card(at);
+    expect(await told()).toBe(
+      `This merge puts the change into the branch "${branch}", and into no other.`,
+    );
+    names();
+    await expect.poll(names).toBe(`into ${branch}`);
+  });
+
+  it("is not guessed for the merge question while the host cannot be read", async () => {
+    const { told, host } = card({});
+    host.down = true;
+    expect(await told()).toBe(
+      "The app does not know which branch this merge puts the change into.",
+    );
   });
 
   // Every record change draws the open cards again, and each read asks the host.

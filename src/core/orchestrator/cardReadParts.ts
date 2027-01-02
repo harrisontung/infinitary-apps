@@ -40,6 +40,7 @@ const DRAWN_FIELDS: ReadonlySet<string> = new Set([
   "variant",
   "keepsOpen",
   "confirmDiscard",
+  "menuOff",
 ] satisfies (keyof CardAction)[]);
 
 /**

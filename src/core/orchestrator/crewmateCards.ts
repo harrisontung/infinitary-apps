@@ -42,7 +42,7 @@ import { type ContractChangeName, contractChange } from "../connection/contractC
 import type { CaptainPlace } from "../devices/captainPlaces";
 import { shareStrip } from "../listings/shareStrip";
 import { crewmateCardPicturesDir } from "../paths";
-import { lintCrewmateCard } from "../pi/cardLint";
+import { leavesFollowsToApp, lintCrewmateCard, refuseMissingFollows } from "../pi/cardLint";
 import {
   emittedAction,
   parseStableCardId,
@@ -95,7 +95,14 @@ import {
 } from "./mergeAuthorization";
 import { type MergeCardShown, type MergeCardWalk, mergeCardShown } from "./mergeCardSteps";
 import { mergeAnswerLine, SupersededMergeOffer } from "./mergeDirections";
-import { keepPlanShown, withPlanCritique } from "./planCritiques";
+import {
+  becomesPlan,
+  PLAN_SHAPE,
+  planDeclaredBy,
+  refusePlanAsks,
+  refuseUndeclaredPlan,
+} from "./planCards";
+import { keepPlanShown, planButtonsFor, withPlanCritique } from "./planCritiques";
 import { planCardBody } from "./planPartsStrip";
 import { checkPlanDeclaration, keepPlanSteps, type PlanEventCheck } from "./planStarts";
 import { skipRulesStrip, writeAskStrip } from "./requestStrips";
@@ -123,6 +130,7 @@ import { deliverableOf, mergesInOwnBatch, taskContributesUpstream } from "./work
 const CARD_ASKS_AGAIN = contractChange("card-asks-again");
 /** Steps that say when they can be done (`step-moment.md`). */
 const STEP_MOMENT = contractChange("step-moment");
+const PLAN_CARD_BUTTONS = contractChange("plan-card-buttons");
 
 /**
  * The tool's answer when a completion card's revision went up while its
@@ -581,6 +589,25 @@ export class CrewmateCards {
     return true;
   }
 
+  /** Put up a card whose checks read its task as a planning task, and keep that kind only if it goes up. */
+  private asPlan(
+    record: TaskRecord,
+    add: () => string | Promise<string>,
+  ): string | Promise<string> {
+    const { placement } = this.options.tasks;
+    const refused = (error: unknown): never => {
+      placement.takeBackShape(record.id, PLAN_SHAPE, record.shape);
+      throw error;
+    };
+    placement.recordShape(record.id, PLAN_SHAPE, record.difficulty);
+    try {
+      const shown = add();
+      return typeof shown === "string" ? shown : shown.catch(refused);
+    } catch (error) {
+      return refused(error);
+    }
+  }
+
   /** Whether the computer a task runs on lists a contract change, such as `card-asks-again.md`. */
   private takesChange(taskId: string, change: ContractChangeName): boolean {
     const machine = this.host.machineOf(taskId);
@@ -860,6 +887,18 @@ export class CrewmateCards {
       );
     const stepsAtMerge =
       mergeOf(input.actions) !== undefined || input.riskDeclaration !== undefined;
+    // Its crewmate says it is a plan, and nothing settled its kind before: only
+    // then do the parts it declares make it a planning task, and only once the
+    // card is up, so a refused one takes the kind back.
+    if (
+      input.planParts?.length &&
+      !settles(input.actions) &&
+      !this.host.isPersonalTask(task.id) &&
+      becomesPlan(record)
+    )
+      return this.asPlan(record, () =>
+        this.addCrewmateCard(task, input, checkedHead, presentationChecked, drawnShare, branches),
+      );
     const unsaidSteps = checkPlanDeclaration(
       this.options,
       task.id,
@@ -1113,6 +1152,7 @@ export class CrewmateCards {
           }
         : card;
       const cardId = input.id ? crewmateCardId(task.id, input.id) : undefined;
+      const dropped = this.host.cards.droppedWords(cardId, withReason.body);
       const id = this.host.cards.emitCrewmateCard(
         task.id,
         withReviewAdvice(
@@ -1254,7 +1294,14 @@ export class CrewmateCards {
       const leftOut = input.validationDecision
         ? leftOutNotice(this.leftOut(task.id, input.validationDecision))
         : "";
-      return `${id}${revisionNotice(this.host.cards.revisionChanges(id))}${since}${leftOut}${stepsWords}`;
+      // i18n-exempt: served only to the crewmate that emitted the card
+      const replaced =
+        input.actions.length > 0 && planButtonsFor(this.options.tasks, task.id, input)
+          ? " This is a plan card, so the app drew its buttons in place of yours; emit it with no actions next time."
+          : "";
+      const shownNow = input.allows ? this.host.cards.get(id) : undefined;
+      const consent = shownNow && this.host.cards.threads.consents.of(shownNow);
+      return `${id}${revisionNotice(this.host.cards.revisionChanges(id))}${dropped}${since}${leftOut}${stepsWords}${replaced}${consent ? ` ${consent.words}` : ""}`;
     };
     const gate = pendingCiGate(this.checksDeps, task.id, card.id, mergeOf(card.actions));
     const advisory =
@@ -1452,6 +1499,17 @@ export class CrewmateCards {
 
   private withCompletionActions(taskId: string, input: DeclaredCardInput): EmittedCardInput {
     const actions = input.actions ?? [];
+    const plan = planButtonsFor(this.options.tasks, taskId, input);
+    if (plan) {
+      refusePlanAsks(input);
+      return { ...input, actions: plan };
+    }
+    // Its tool left the lines to the app's own buttons, which a card that turns out no plan never gets.
+    if (
+      leavesFollowsToApp(planDeclaredBy(input), actions) &&
+      this.takesChange(taskId, PLAN_CARD_BUTTONS)
+    )
+      refuseMissingFollows(actions);
     if (actions.some((action) => requestWriteEffectOf(action))) {
       // The host names the send, after where it goes (FI3-1571 piece 4), or
       // Submit feedback for a /feedback report; the crewmate's own Not now
@@ -1483,7 +1541,10 @@ export class CrewmateCards {
       return { ...input, actions: labeledActions([...labeled, ...standingAction(input, labeled)]) };
     }
     const declaredMerge = mergeOf(actions);
-    if (!declaredMerge) return { ...input, actions: labeledActions(actions) };
+    if (!declaredMerge) {
+      refuseUndeclaredPlan(this.options.tasks.get(taskId), input);
+      return { ...input, actions: labeledActions(actions) };
+    }
     if (this.contributing(taskId))
       throw new Error(
         "This contribution waits for the project's maintainers. Show its published presentation as a note with no actions; never offer a merge or mark their queue.",

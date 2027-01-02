@@ -83,7 +83,11 @@ class CrewScenePainter : SceneRenderer.ScenePainter {
         val moving = PhoneFocusLight.step(members, project, lights, elapsed, duration)
         if (lights.values.all { it == 1.0 }) return frame to moving
         val glyphs = frame.glyphs.map { glyph -> glyph.copy().also { it.alpha *= lights[it.task.id] ?: 1.0 } }
-        return PhoneSceneMotion.Frame(glyphs, frame.marks, frame.packets, frame.links, frame.starJoins, frame.dust, frame.webs) to moving
+        val moves = frame.moves.map { move ->
+            val light = lights[move.id] ?: 1.0
+            PhoneSceneMotion.Move(move.id, move.src.copy().also { it.alpha *= light }, move.dst.copy().also { it.alpha *= light }, move.drawing, move.home)
+        }
+        return PhoneSceneMotion.Frame(glyphs, frame.marks, frame.packets, frame.links, frame.starJoins, frame.dust, frame.webs, moves) to moving
     }
 
     companion object {

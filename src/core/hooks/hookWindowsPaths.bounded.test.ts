@@ -58,6 +58,8 @@ describe("a hook's line a Windows computer is sent", () => {
     ["%NO_SUCH_FOLDER%\\guard.cmd", "%NO_SUCH_FOLDER%\\guard.cmd"],
     ["~\\guard.cmd", "~\\guard.cmd"],
     ["$HOME\\guard.cmd", "$HOME\\guard.cmd"],
+    // cmd.exe reads a full path with a space as a line where no such file is.
+    ['cmd /c "C:\\none\\cmd /c scripts\\guard.cmd"', "C:\\none\\cmd /c scripts\\guard.cmd"],
   ])("stops the call when it names a project file with no kept copy: %s", async (command, word) => {
     const hook = sent(command);
     const before = await beforeCall(on(hook), "claude", "/work", "Bash", { command: "ls" });
@@ -74,6 +76,7 @@ describe("a hook's line a Windows computer is sent", () => {
     ["C:guard.exe", [], "C:guard.exe"],
     ["C:\\tools\\guard.exe", ["--rules", ".\\rules.json"], ".\\rules.json"],
     ["C:\\tools\\bash.exe", ["-c", "scripts/guard.sh --check"], "scripts/guard.sh --check"],
+    ["cmd", ["/c", "C:\\none\\cmd /c scripts\\guard.cmd"], "C:\\none\\cmd /c scripts\\guard.cmd"],
   ])(
     "stops the call when a hook with args names a project file: %s %j",
     async (command, args, word) => {

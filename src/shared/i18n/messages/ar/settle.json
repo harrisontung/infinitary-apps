@@ -37,6 +37,7 @@
   "settleApprovalDraftNoOne": "لن يُطلب من أحد المراجعة تلقائيًا؛ سمِّ مراجِعًا في رد",
   "settleApprovalDraftNoOneWaits": "نقرتك ترسله للمراجعة من دون أن تطلب من أحد، ثم تدمج بعد أن يوافق أحدهم؛ سمِّ مراجِعًا في رد",
   "settleApprovalDraftSignInMaySkip": "نقرتك تجعله جاهزًا وتدمج فورًا؛ يمكن لتسجيل دخولك الدمج من دون مراجعة",
+  "settleApprovalDraftSignInMaySkipChecks": "نقرتك تجعله جاهزًا، ثم تدمج عند نجاح فحوصه؛ يمكن لتسجيل دخولك الدمج من دون مراجعة",
   "settleApprovalDraftSwitchOff": "نقرتك تجعله جاهزًا ثم تدمجه، ما لم يكن مضيف المشروع لا يزال يشترط موافقة",
   "settleApprovalDraftUnknown": "نقرتك ترسله للمراجعة، ثم تدمج بعد الموافقة",
   "settleApprovalLabel": "الموافقة",

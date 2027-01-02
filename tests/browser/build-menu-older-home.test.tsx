@@ -2,8 +2,10 @@ import type { Card } from "@shared/cards";
 import type { ThisMac } from "@shared/devices";
 import { expect, test } from "vitest";
 import { userEvent } from "vitest/browser";
+import { pressesGoAtOnce } from "../../src/renderer/src/app/storeTestKit";
 import { fakeBridge } from "./bridge";
 import { draftStandIn, seededHome, subscribed, untouchedDraft } from "./freshHome";
+import { drawnAgain } from "./slowReads";
 import { bodyDrawn, inShown, stageAtRest } from "./stack";
 import { openSize, openWindow } from "./window";
 
@@ -44,6 +46,7 @@ test("a plan's approval has no arrow and presses as it did, whatever picks are s
   bridge.answer("inf:devices:this-mac", OLDER_HOME);
   await openSize();
   await openWindow(bridge);
+  pressesGoAtOnce();
   await bodyDrawn(TITLE);
   await stageAtRest();
 
@@ -56,4 +59,10 @@ test("a plan's approval has no arrow and presses as it did, whatever picks are s
   const pressed = bridge.requests("inf:cards:act")[0];
   expect(pressed?.slice(0, 2)).toEqual([card.id, "approve"]);
   expect(pressed?.[3] ?? {}).not.toHaveProperty("buildSettings");
+
+  // Section: a home that has the menu but not the waits is never asked for them, over and over in vain.
+  bridge.push("inf:devices:this-mac", { ...OLDER_HOME, buildMenu: true });
+  await expect.poll(() => document.querySelector("[data-build-menu]")).not.toBeNull();
+  await drawnAgain();
+  expect(bridge.requests("inf:cards:build-waits")).toEqual([]);
 });

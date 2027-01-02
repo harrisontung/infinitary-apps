@@ -5,8 +5,10 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as waitForPoll } from "node:timers/promises";
 import { sealedSignInValues, type KeptSignIn } from "@core/forge/signInValues";
+import { asAView } from "@core/askedFromAView";
 import { ProtectedAuthority } from "@core/secrets/authority";
 import { RootKeys, type SecretCustody, sha256 } from "@core/secrets/custody";
+import { KEYRING_FROM_PHONE } from "@core/secrets/fromAWindow";
 import { ProtectedSecrets } from "@core/secrets/protected";
 import { recoverSeal } from "@core/secrets/recoverSeal";
 import { sealRecovery } from "@core/secrets/recoveryArchive";
@@ -257,6 +259,13 @@ if (phase === "no-chip") {
     assert(phase === "locked" || phase === "recovered");
     assert.equal(restartLock, undefined);
     assert.equal((await settings.view()).availability, "available");
+    const phone = await asAView(() => settings.approvals("phone"), {
+      view: "paired-phone",
+      changes: [KEYRING_FROM_PHONE],
+    });
+    assert.equal(phone.availability, "available");
+    assert.equal(phone.store, undefined);
+    console.log("A phone is asked for no keyring password.");
     await checkValues(phase === "recovered");
     assert.equal((await keyring.read("root")).kind, "locked");
     console.log("After reboot Secrets opened and the keyring stayed locked.");

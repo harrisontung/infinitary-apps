@@ -1,4 +1,6 @@
 import type { CanvasBox } from "./crewCanvas";
+import { CREW_MOVE } from "./crewMoves";
+import { moveReach } from "./crewMoveWires";
 import type { OrbitFrame } from "./orbit";
 
 // How large the two crew canvases are: as large as what they draw, never the
@@ -19,6 +21,8 @@ const CALM_MS = 2000;
 
 /** In glyph sizes: a fixed star's long rays at their longest, past the beacon's halo and an unfolded solid. */
 const GLYPH_REACH = 1.5;
+/** A moving crewmate's hopping wire: its way out, then the wire's middle and half its length as it turns. */
+const HOP_REACH = CREW_MOVE.hopReach + 0.85;
 /** A small crewmate's web flash and an arrow's head do not shrink with it, px; the rest is a nudge's shake. */
 const GLYPH_LEAST_PX = 24;
 const NUDGE_PX = 4;
@@ -48,10 +52,16 @@ export function drawnBox(frame: OrbitFrame, stage: CanvasBox, effect: boolean): 
     halfHeight = Math.max(halfHeight, Math.abs(at.y) + by);
   };
   for (const c of frame.crew) {
-    reach(c, Math.max(GLYPH_REACH * c.size, GLYPH_LEAST_PX) + NUDGE_PX);
+    reach(c, Math.max((c.hop ? HOP_REACH : GLYPH_REACH) * c.size, GLYPH_LEAST_PX) + NUDGE_PX);
     const line = c.size * 0.1 + LINE_PX;
     for (const at of c.trail) reach(at, line);
     for (const at of c.streak ?? []) reach(at, line);
+  }
+  for (const move of frame.moves ?? []) {
+    const glyph = Math.max(GLYPH_REACH * Math.max(move.src.size, move.dst.size), GLYPH_LEAST_PX);
+    for (const at of [move.src, move.dst, ...moveReach(move.draw, move.src, move.dst)])
+      reach(at, glyph);
+    if (move.draw.hop) reach(move.src, HOP_REACH * move.src.size + NUDGE_PX);
   }
   for (const p of frame.packets) reach(p, PACKET_PX);
   for (const program of frame.programs) {

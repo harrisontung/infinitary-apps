@@ -1,0 +1,21 @@
+{
+  "entries": [
+    {
+      "id": "plan-cards-share-their-buttons",
+      "kind": "improvement",
+      "area": "cards",
+      "title": "Every plan card has the same buttons",
+      "body": "Plans now always end in Save and defer, Abandon, Critique and the approval, in that order and with the same words, whoever wrote the plan. Critique stays on the card after it has run, and the approval always shows its settings arrow. Plans already waiting for you get the same buttons.",
+      "picture": {
+        "dark": "plan-cards-share-their-buttons-dark.webp",
+        "light": "plan-cards-share-their-buttons-light.webp",
+        "alt": "A plan card of two tasks whose buttons read Save and defer, Abandon, Critique and Approve and build, the last two with an arrow for their settings."
+      },
+      "docsSite": ["cards-and-decisions"],
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

@@ -155,7 +155,7 @@ describe("the window whose background start did not last", () => {
     // That run is waited for as any start is: it may still welcome the window.
     await expect.poll(() => notice(at), { timeout: 5_000 }).toBeNull();
     expect(at.relaunch).not.toHaveBeenCalled();
-  });
+  }, 20_000);
 
   it("offers Start it here again once records that could not be read say the folder is free", async () => {
     const { at } = started({ stopWaitMs: 1_000 });

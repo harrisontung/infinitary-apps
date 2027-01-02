@@ -1,11 +1,14 @@
+import { RUNS_ON_THIS_MAC } from "@shared/repos";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { seededRandom } from "../../../../../tests/helpers/seededRandom";
 import { METEORS, type MeteorVariant } from "../meteors";
 import { CanvasFit, drawnBox } from "./canvasFit";
 import { ComputerOrbits } from "./computers";
 import { type Layer, paintFrame, sceneBox } from "./crewCanvas";
+import type { CrewMoveSaid } from "./crewMoves";
 import type { CrewColors } from "./crewmate";
 import { CrewMeteors } from "./meteors";
+import type { OrbitFrame } from "./orbit";
 import { CREW_FIT } from "./sceneFrame";
 import { CrewSupernova } from "./supernova";
 import { CrewWarp } from "./warp";
@@ -142,6 +145,8 @@ function stageOf(random: () => number, viewport: { width: number; height: number
   const fit = new CanvasFit();
   return {
     model,
+    /** The moves the crew were told of, by crewmate. */
+    moves: new Map<string, CrewMoveSaid>(),
     now: () => now,
     /** The first mate starts `effect`, already `et` of the way through it. */
     play: (effect: Effect, et: number) => {
@@ -176,7 +181,7 @@ type Stage = ReturnType<typeof stageOf>;
 const outside = ({ ink, box }: ReturnType<Stage["next"]>): boolean =>
   ink.x > box.width / 2 || Math.max(ink.up, ink.down) > box.height / 2;
 
-/** Seats a crew as the shell feeds one: states, waits, pins, arrows, circling pairs, tasks with parts and groups. */
+/** Seats a crew as the shell feeds one: states, waits, pins, arrows, circling pairs, tasks with parts, groups and moves. */
 function seat(stage: Stage, random: () => number, size: number): string[] {
   const { model } = stage;
   const now = stage.now();
@@ -186,6 +191,8 @@ function seat(stage: Stage, random: () => number, size: number): string[] {
   for (const id of ids) {
     const working = random() < 0.5;
     const wait = working && random() < 0.4 ? (random() < 0.5 ? "checks" : "job") : null;
+    // The crew sit in groups only once every one is placed.
+    model.setPlacement(id, null);
     model.spawn(id, working ? "working" : "idle", now, random() < 0.9, undefined, wait);
   }
   if (size === 0) return ids;
@@ -226,7 +233,15 @@ function seat(stage: Stage, random: () => number, size: number): string[] {
       })) as never,
       "Home",
     );
-    for (const id of ids) if (random() < 0.7) model.setPlacement(id, `d${some(count - 1)}`);
+    for (const id of ids) {
+      const at = random() < 0.7 ? `d${some(count - 1)}` : null;
+      model.setPlacement(id, at);
+      const to = `d${some(count - 1)}`;
+      if (random() < 0.5 || to === at) continue;
+      const state = random() < 0.6 ? "waiting" : "moving";
+      stage.moves.set(id, { from: at ?? RUNS_ON_THIS_MAC, to, state });
+      model.setMove(id, stage.moves.get(id) ?? null, random() < 0.5);
+    }
   } else if (grouped < 0.5) {
     const count = 2 + some(5);
     model.setGrouping({
@@ -245,13 +260,20 @@ function happen(stage: Stage, random: () => number, ids: readonly string[], step
   const { model } = stage;
   const now = stage.now();
   const roll = random();
-  if (roll < 0.15) model.spawn(`new-${step}`, "working", now);
-  else if (id === undefined) return;
+  if (roll < 0.15) {
+    model.setPlacement(`new-${step}`, null);
+    model.spawn(`new-${step}`, "working", now);
+  } else if (id === undefined) return;
   else if (roll < 0.3) model.leave(id, random() < 0.5 ? "home" : "away", now);
   else if (roll < 0.45) model.nudge(id, now);
   else if (roll < 0.6) model.flicker(id, 1.4, now);
   else if (roll < 0.75) model.signal(id, random() < 0.5 ? "report" : "steer", now);
   else if (roll < 0.85) model.setStatus(id, random() < 0.5 ? "working" : "idle");
+  else {
+    // Its work starts across, so its hopping wires ease home from where they are.
+    const move = stage.moves.get(id);
+    if (move) model.setMove(id, { ...move, state: "moving" });
+  }
 }
 
 const SEED = 5726;
@@ -289,6 +311,71 @@ describe("the crew canvases hold everything drawn on them", () => {
         if (outside(drawn))
           cut.push(`case ${k}: ${size} crew, ${effect}, frame ${f}: ${JSON.stringify(drawn)}`);
       }
+    }
+    expect(cut.slice(0, 5)).toEqual([]);
+  });
+
+  // INF-25090: a waiting crewmate's wires hop out of its glyph. The canvases' steps hide a reach a few px
+  // short at most places, so the real frames' crewmate is also put at every px of one step.
+  it.each(["low", "medium", "high", "premium"] as const)(
+    "through the hops of a %s crewmate that waits, wherever it sits",
+    (tier) => {
+      const model = new ComputerOrbits(0, seededRandom(SEED));
+      model.configure([{ id: "d0", name: "Studio", kind: "work", pairedAt: 1, inReach: true }]);
+      model.setPlacement("mover", null);
+      model.spawn("mover", "working", 0, true, tier);
+      model.setMove("mover", { from: RUNS_ON_THIS_MAC, to: "d0", state: "waiting" }, true);
+      const cut: string[] = [];
+      for (let now = 16; now < 24_000; now += 48) {
+        const frame = model.update(now);
+        const mover = frame.crew[0];
+        if (!mover?.hop) throw new Error("Nothing hops");
+        const x = 400 + ((now / 16) % 32);
+        const alone: OrbitFrame = {
+          ...frame,
+          crew: [{ ...mover, x, y: 0, hop: { ...mover.hop, ux: 1, uy: 0 } }],
+          orbits: [],
+        };
+        const ink: Reach = { x: 0, up: 0, down: 0 };
+        const layer = notingLayer(ink);
+        paintFrame(
+          layer,
+          layer,
+          { width: 0, height: 0 },
+          alone,
+          COLORS,
+          now,
+          null,
+          null,
+          null,
+          null,
+        );
+        const box = drawnBox(alone, { width: 0, height: 0 }, false);
+        if (ink.x > box.width / 2) cut.push(`${now} ms: ${ink.x} past ${box.width / 2}`);
+      }
+      expect(cut).toEqual([]);
+    },
+  );
+
+  // INF-25090: a crossing crewmate is drawn at both seats and its wires fly between them. Nobody else is
+  // out, as another crewmate at the far seat would make the room by itself.
+  it.each([
+    { from: RUNS_ON_THIS_MAC, to: "d0" },
+    { from: "d0", to: RUNS_ON_THIS_MAC },
+    { from: "d0", to: "d1" },
+  ])("through a crossing from $from to $to with nobody else out", (way) => {
+    const stage = stageOf(seededRandom(SEED), { width: 1492, height: 922 });
+    const { model } = stage;
+    model.configure(
+      ["d0", "d1"].map((id) => ({ id, name: id, kind: "work", pairedAt: 1, inReach: true })),
+    );
+    model.setPlacement("mover", way.from === RUNS_ON_THIS_MAC ? null : way.from);
+    model.spawn("mover", "working", stage.now());
+    model.setMove("mover", { ...way, state: "moving" }, true);
+    const cut: string[] = [];
+    for (let f = 0; f < 240; f++) {
+      const drawn = stage.next(48);
+      if (outside(drawn)) cut.push(`frame ${f}: ${JSON.stringify(drawn)}`);
     }
     expect(cut.slice(0, 5)).toEqual([]);
   });

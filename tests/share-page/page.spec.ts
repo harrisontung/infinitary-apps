@@ -1,4 +1,5 @@
 import { expect, type FrameLocator, type Locator, type Page, test } from "@playwright/test";
+import { keepNames } from "../helpers/keptNames";
 import { card, catalog, decide, envelope, open, option, phone, share } from "./helpers";
 import { SHARE_TEST } from "./server";
 
@@ -816,8 +817,9 @@ test("selected words offer Copy and Annotate, as on a card in the app", async ({
   const copy = page.getByRole("button", { name: "Copy", exact: true });
   await expect(copy).toBeVisible();
   await picture(page, "copy-annotate");
+  const names = await keepNames(copy);
   await copy.click();
-  await expect(page.getByRole("button", { name: "Copied", exact: true })).toBeVisible();
+  await expect.poll(names).toContain("Copied");
   expect(await copied(page)).toEqual([words]);
   await expect(copy).toBeVisible();
   await page.getByRole("button", { name: "Annotate" }).click();
@@ -844,8 +846,10 @@ test("Copy takes the app's own line under a question, never the words a note on 
   for (const line of ["Default: Friday", "Default: Noon"]) {
     // Three presses select a line whole, as a person does.
     await frame.getByText(line, { exact: true }).click({ clickCount: 3 });
-    await page.getByRole("button", { name: "Copy", exact: true }).click();
-    await expect(page.getByRole("button", { name: "Copied", exact: true })).toBeVisible();
+    const copy = page.getByRole("button", { name: "Copy", exact: true });
+    const names = await keepNames(copy);
+    await copy.click();
+    await expect.poll(names).toContain("Copied");
   }
   expect(await copied(page)).toEqual(["Default: Friday", "Default: Noon"]);
 });

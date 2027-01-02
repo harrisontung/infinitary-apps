@@ -1,8 +1,13 @@
 import { execFileSync } from "node:child_process";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { afterAll } from "vitest";
+import { cleanupsSettled } from "../../src/core/workspace/git";
 import type { BatchChange } from "../../src/shared/batches";
 import { scratchDir } from "./scratchDirs";
+
+// A fetch or a push here leaves the app's git cleanup running, in folders the file's end removes.
+afterAll(cleanupsSettled);
 
 /**
  * The project the combine's tests run real git on (src/core/batches/combine.test.ts

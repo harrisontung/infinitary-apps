@@ -58,6 +58,12 @@
   },
   "taskChecksIncomplete": "lecture incomplète",
   "taskChecksMergedOutside": "fusionnée en dehors de l’app",
+  "taskChecksNamedStartOnReady": {
+    "plural": "count",
+    "one": "{names} démarre une fois marquée prête",
+    "many": "{names} démarrent une fois marquée prête",
+    "other": "{names} démarrent une fois marquée prête"
+  },
   "taskChecksNeedsDecision": "en attente de décision",
   "taskChecksNeedsDecisionCount": {
     "plural": "count",
@@ -110,6 +116,13 @@
     "one": "{count} ignorée",
     "many": "{count} ignorées",
     "other": "{count} ignorées"
+  },
+  "taskChecksStartOnReady": "démarre une fois marquée prête",
+  "taskChecksStartOnReadyCount": {
+    "plural": "count",
+    "one": "{count} démarre une fois marquée prête",
+    "many": "{count} démarrent une fois marquée prête",
+    "other": "{count} démarrent une fois marquée prête"
   },
   "taskChecksTimedOut": "expirée",
   "taskChecksTimedOutCount": {
@@ -201,6 +214,7 @@
   "taskNoteStepPutOff": "Vous avez reporté cette étape avec « Pas maintenant ». {back}.",
   "taskNoteStepPutOffNothing": "Vous avez reporté cette étape avec « Pas maintenant ». Rien n'est prévu pour ramener sa carte ; « Afficher la carte » dans cette tâche la réaffiche.",
   "taskOverrideDirectionGone": "Votre consigne d:{direction} n’est plus en vigueur : elle ne lève plus {holds} sur cette tâche.",
+  "taskOverrideDirectionPaused": "Votre consigne d:{direction} est en pause ou n’a pas été confirmée par votre clic : elle ne lève plus {holds} sur cette tâche.",
   "taskOverrideDirectionRevised": "Votre consigne d:{direction} a une nouvelle révision : elle ne lève plus {holds} sur cette tâche.",
   "taskOverrideDirectionTask": "Votre consigne d:{direction} lève {holds} pour le reste de cette tâche, jusqu’à ce qu’elle soit révisée ou retirée : « {words} »",
   "taskOverrideDirectionVersion": "Votre consigne d:{direction} lève {holds} pour cette version, jusqu’à ce qu’elle soit révisée ou retirée : « {words} »",

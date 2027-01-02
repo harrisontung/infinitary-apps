@@ -80,12 +80,11 @@ import {
   FRAME_WATCHDOG_INTERVAL_MS,
   FRAME_WATCHDOG_MISSES,
 } from "../../plugins/frames/frameController";
-import { giveFocusBack, takeFocusFromFrame } from "../../plugins/frames/frameFocus";
+import { giveFocusBack } from "../../plugins/frames/frameFocus";
 import { ConversationCard } from "../ConversationCard";
 import { type CardStage, lendCardStage, notifyCardStage } from "../cardStage";
 import { dictationKeyTakenByPointer } from "../dictationKey";
 import { useCommandKeys } from "../keyHints";
-import { oncePressesHeard, pressesSoFar } from "../presses";
 import { pressedAway } from "../pressLedger";
 import { firstTabbable, lastTabbable } from "../regions";
 import { foldRails, readShellLayout, type ShellLayout, useShellLayout } from "../shellLayout";
@@ -110,7 +109,6 @@ import {
 } from "../stack";
 import { cardsPutAside } from "../stackActions";
 import { useShellStore } from "../store";
-import { useAtRest } from "./atRest";
 import { CardEdges, FocusEdge, FoldedRailTabs } from "./CardEdges";
 import { CardList } from "./CardList";
 import { COLUMN_ATTRIBUTE, lastColumn } from "./columnFocus";
@@ -123,12 +121,14 @@ import {
   panelsBack,
   STAGE_LIFT_EASE,
   STAGE_TOP,
-  unpreparable,
   type ViewFacts,
 } from "./entryView";
 import { entryCrewmateWorking, entryWorking } from "./entryWorking";
 import type { StackedCardProps } from "./StackedCard";
+import { LoneUndoPress, UndoPress } from "./UndoPress";
+import { useCardFocusRequest } from "./useCardFocusRequest";
 import { useColumnBand, useColumnFocusRequest } from "./useColumnFocus";
+import { useEntryToPrepare } from "./useEntryToPrepare";
 import {
   CARD_COLUMN,
   CONVERSATION_COLUMN,
@@ -195,17 +195,6 @@ function shownBox(shell: HTMLElement | null): number | undefined {
 /** The document a draw key names, less the card width it ends with (`drawKey`). */
 const drawnDocument = (key: string) => key.slice(0, key.lastIndexOf(":"));
 
-/** Whether the window is visible: nothing is prepared behind a hidden one. */
-function useWindowShown(): boolean {
-  const [shown, setShown] = useState(() => document.visibilityState === "visible");
-  useEffect(() => {
-    const update = () => setShown(document.visibilityState === "visible");
-    document.addEventListener("visibilitychange", update);
-    return () => document.removeEventListener("visibilitychange", update);
-  }, []);
-  return shown;
-}
-
 /**
  * The only subscriber to `cards` / `cardIndex`. Body
  * updates reconcile this layer and leave the Firstmate / voice input
@@ -217,9 +206,10 @@ function useWindowShown(): boolean {
  * footer on the same ResponseCard surface, never a persisted card row.
  *
  * The stage keeps up to two entries mounted (`stageSlots.ts`, FI3-596): the
- * shown one, and either the successor a close would bring up, prepared
- * while the captain reads, or the drawing that is leaving. A prepared
- * successor is promoted in place - the same document, never rebuilt - and a
+ * shown one, and either the entry prepared ahead - the put-aside card the
+ * captain points at, else the successor a close would bring up - or the
+ * drawing that is leaving. A prepared entry is promoted in place - the same
+ * document, never rebuilt - and a
  * replacement that is not ready yet keeps the previous drawing, inert, until
  * it is; then one move (../../cards/stageMoves: a slide for the arrows, a drop
  * for a close, else a crossfade) and one height easing. When the stack
@@ -254,7 +244,6 @@ export function CardLayer({ onEmptied }: { onEmptied: () => void }) {
   const nextCard = useShellStore((s) => s.nextCard);
   const showNewCard = useShellStore((s) => s.showNewCard);
   const threads = useShellStore((s) => s.threads);
-  const threadsLoaded = useShellStore((s) => s.threadsLoaded);
   const closedThreadIds = useShellStore((s) => s.closedThreadIds);
   const openedThreadIds = useShellStore((s) => s.openedThreadIds);
   const crewActivity = useShellStore((s) => s.crewActivity);
@@ -346,7 +335,7 @@ export function CardLayer({ onEmptied }: { onEmptied: () => void }) {
   // A past card (FI3-579) is read once when its entry comes to the front.
   const pastRead = usePastCard(card?.pastCardId);
   // The shown card's thread is read once, here, and so is the prepared
-  // successor's (below): its history decides the width it is drawn at.
+  // entry's (below): its history decides the width it is drawn at.
   const replyable = card !== undefined && !isHeldEntry(card) && cardTakesReplies(card);
   const cardId = card?.id;
   // The entry last open in front of the list. When the list returns because
@@ -368,8 +357,6 @@ export function CardLayer({ onEmptied }: { onEmptied: () => void }) {
   // put-aside card brought back) keeps it, and another column taking focus
   // restores it through useColumnFocusRequest.
   const focusRequest = useShellStore((s) => s.focusRequest);
-  const cardFocusRequest = useShellStore((s) => s.cardFocusRequest);
-  const cardFocusTarget = useShellStore((s) => s.cardFocusTarget);
   const openingSize = {
     cardId,
     defaultCardSize,
@@ -495,30 +482,24 @@ export function CardLayer({ onEmptied }: { onEmptied: () => void }) {
   }, [maximized]);
   const [dragging, setDragging] = useState(false);
 
-  // The successor a close would bring up - the stack's own rule, never the
-  // next arrow - prepared at its own width once its thread history is read.
-  // Nothing is prepared behind a hidden window or one left at rest, and
-  // preparing marks nothing read and changes no rail.
-  const windowShown = useWindowShown();
-  const resting = useAtRest();
-  // The conversation prepares no successor, nor is one: it draws its rounds as it opens.
-  const successor =
+  // The card pointed at, else what a close brings up by the stack's own rule,
+  // never the next arrow. The conversation prepares no successor.
+  const {
+    next: toPrepare,
+    refused,
+    view: candidateView,
+    warm,
+    waits: waitsForMoves,
+    windowShown,
+  } = useEntryToPrepare(
+    cards,
     card && !conversationOn
       ? dismissalSuccessor(shown, index, unreadCardIds, conversation)
-      : undefined;
-  const refused = successor ? unpreparable(successor, windowShown, resting) : null;
-  const candidate =
-    successor && refused === null && !successor.conversation ? successor : undefined;
-  const candidateId = candidate?.id;
-  const candidateReplies = candidate !== undefined && cardTakesReplies(candidate);
-  useEffect(() => {
-    if (candidateId && candidateReplies) loadThread(candidateId);
-  }, [candidateId, candidateReplies, loadThread]);
-  const candidateView =
-    candidate && (!candidateReplies || threadsLoaded[candidate.id])
-      ? entryView(candidate, undefined, facts, opensMaximized)
-      : undefined;
-  const warm = candidateView && candidateView.home !== "in-place" ? candidate : undefined;
+      : undefined,
+    cardId,
+    facts,
+    opensMaximized,
+  );
   // The following card waits until this selection's reveal and height easing
   // have both finished, so preparation does not compete with the move.
   const [settledSelection, setSettledSelection] = useState<string | null>(null);
@@ -556,7 +537,7 @@ export function CardLayer({ onEmptied }: { onEmptied: () => void }) {
   };
   const noteMotionRef = useRef(noteMotion);
   noteMotionRef.current = noteMotion;
-  const allowWarm = settledSelection === cardId && cardId !== null;
+  const allowWarm = !waitsForMoves || (settledSelection === cardId && cardId !== null);
 
   // The entries on the stage. A new selection keeps the drawing the captain
   // sees, measured now, until the shown entry is ready.
@@ -682,7 +663,7 @@ export function CardLayer({ onEmptied }: { onEmptied: () => void }) {
   // One outcome for each selection that replaces a shown card, against what
   // the stage had prepared just before it (../../cards/stageMarks).
   const prepared = useRef<{ facts: PrepareFacts; windowShown: boolean }>({
-    facts: { successor: null, warm: null },
+    facts: { next: null, warm: null },
     windowShown: true,
   });
   const selected = useRef<{ card: string | null; outcome: string; how: string | null } | null>(
@@ -737,16 +718,16 @@ export function CardLayer({ onEmptied }: { onEmptied: () => void }) {
       : null;
   if (shownKey && shownReady) stage = revealSlot(stage, shownKey);
   if (stage !== slots) setSlots(stage);
-  const successorFacts: PrepareFacts["successor"] = successor
+  const nextFacts: PrepareFacts["next"] = toPrepare
     ? {
-        id: successor.id,
+        id: toPrepare.id,
         unprepared:
           refused ??
           (!candidateView
             ? "thread-pending"
             : candidateView.home === "in-place"
               ? "in-place"
-              : stage.warm?.id === successor.id
+              : stage.warm?.id === toPrepare.id
                 ? null
                 : stage.outgoing
                   ? "slot-busy"
@@ -755,7 +736,7 @@ export function CardLayer({ onEmptied }: { onEmptied: () => void }) {
     : null;
   useLayoutEffect(() => {
     prepared.current = {
-      facts: { successor: successorFacts, warm: stage.warm?.id ?? null },
+      facts: { next: nextFacts, warm: stage.warm?.id ?? null },
       windowShown,
     };
     const select = selected.current;
@@ -1003,33 +984,7 @@ export function CardLayer({ onEmptied }: { onEmptied: () => void }) {
     };
   }, [cardId]);
 
-  // The card pointed at takes focus once it appears (`focusCard`), unless
-  // the captain began a press since he pointed, which decides where focus
-  // goes (app/presses.ts): heard once every frame the pointing came from has
-  // answered, while the card stays the one shown for that request, and again
-  // from the frame the card takes focus from (`takeFocusFromFrame`). A
-  // request for a card that is no longer the one coming forward is let go,
-  // so it never fires on a later visit.
-  const focusedVisit = useRef(0);
-  useLayoutEffect(() => {
-    if (cardFocusTarget === null) return;
-    if (cardFocusTarget !== cardId) {
-      useShellStore.setState({ cardFocusTarget: null });
-      return;
-    }
-    if (!cardFocusRequest || focusedVisit.current === cardFocusRequest || !stage.revealed) return;
-    const entry = shellRef.current?.querySelector<HTMLElement>('[data-stage-entry="shown"]');
-    if (!entry || entry.inert) return;
-    focusedVisit.current = cardFocusRequest;
-    const since = useShellStore.getState().cardFocusPresses;
-    oncePressesHeard(() => {
-      if (useShellStore.getState().cardFocusRequest !== cardFocusRequest) return;
-      if (!entry.isConnected || entry.inert || entry.dataset.stageEntry !== "shown") return;
-      if (pressesSoFar() === since)
-        takeFocusFromFrame(entry, (card) => focusWithRing(card, { preventScroll: true }));
-    });
-    useShellStore.setState({ cardFocusTarget: null });
-  }, [cardFocusTarget, cardFocusRequest, stage.revealed, cardId]);
+  useCardFocusRequest(cardId, stage.revealed, phone, shellRef);
 
   const viewing = viewer !== null && viewer.cardId === cardId ? viewer : null;
   useEffect(() => {
@@ -1210,13 +1165,17 @@ export function CardLayer({ onEmptied }: { onEmptied: () => void }) {
   }, [cardShift]);
 
   // The drawing a stack that just emptied is still dropping away, or else the
-  // first of the cards that wait unseen on their press, if any.
+  // first of the cards that wait unseen on their press, if any, or else the
+  // card prepared for the press pointed at.
   const exit = card ? undefined : (stage.outgoing ?? stage.waiting[0])?.view;
   const unseen = !card && !stage.outgoing;
-  const layerCard = card ?? exit?.entry;
-  const layerView = view ?? exit?.view;
+  const undoes = useShellStore((s) => s.waitingPress !== null);
+  // After the last card Undo stands alone; the phone layout's stands beside the message box.
+  const undoAlone = !card && !phone && !isCardOverlayPage() && <LoneUndoPress shift={cardShift} />;
+  const layerCard = card ?? exit?.entry ?? warm;
+  const layerView = view ?? exit?.view ?? candidateView;
   lentStage.current = null;
-  if (!layerCard || !layerView) return null;
+  if (!layerCard || !layerView) return undoAlone || null;
 
   const onCardAction: StackedCardProps["onAction"] = (
     actionId,
@@ -1473,6 +1432,7 @@ export function CardLayer({ onEmptied }: { onEmptied: () => void }) {
   };
   return (
     <>
+      {undoAlone}
       {foldsRails && !maximized && view && cardId && (view.threadOpen || canRestoreLonePanels) && (
         <FoldedRailTabs
           left={layout.left > 0}
@@ -1564,10 +1524,18 @@ export function CardLayer({ onEmptied }: { onEmptied: () => void }) {
                 // belongs only to the measured shell's height.
                 transition: maximized || sizeChanged ? "none" : STAGE_LIFT_EASE,
                 ...(maximized
-                  ? { "--card-max-height": maximizedHeight(drawsLane(shown.length, viewSwitch)) }
+                  ? {
+                      "--card-max-height": maximizedHeight(
+                        drawsLane(shown.length, viewSwitch, undoes),
+                      ),
+                    }
                   : {}),
               } as CSSProperties)),
-          ...(unseen ? { visibility: "hidden", pointerEvents: "none" } : {}),
+          // Chromium gives a sandboxed page under `visibility: hidden` no
+          // drawing frame, so a card being prepared is hidden by opacity.
+          ...(unseen
+            ? { ...(stage.warm ? { opacity: 0 } : { visibility: "hidden" }), pointerEvents: "none" }
+            : {}),
         }}
       >
         {maximized && <FocusEdge onFocus={() => focusRound("head")} />}
@@ -1592,6 +1560,7 @@ export function CardLayer({ onEmptied }: { onEmptied: () => void }) {
           nextKeys={nextKeys}
           newKeys={newKeys}
           viewSwitch={viewSwitch}
+          undo={card && undoes ? <UndoPress /> : undefined}
           pagerView={conversationOn ? "conversation" : listing ? "list" : "stack"}
         >
           {lines && card && !sideColumns && (

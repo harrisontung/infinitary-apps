@@ -3,7 +3,9 @@
 The [Worker Environment Protocol](../worker-environments/README.md) is a draft standard for the places an agent orchestrator's workers run: containers, virtual machines and cloud sandboxes.
 The `worker-environments/` directory holds the standalone draft, its [change and version rules](../worker-environments/GOVERNANCE.md), schemas, kit and reference drivers.
 This page owns how the app holds to it.
-A project can keep its crew's commands in a local container or in a virtual machine on a Mac (below, "In the app"), and a project or one task can run them in a cloud sandbox ("Cloud sandboxes").
+A project can keep its crew's commands in a local container, in a virtual machine on a Mac,
+or on a Windows PC in a Linux of WSL's or Hyper-V's (below, "In the app").
+A project or one task can also run them in a cloud sandbox ("Cloud sandboxes").
 
 ## What is where
 
@@ -19,6 +21,7 @@ A project can keep its crew's commands in a local container or in a virtual mach
 - `worker-environments/drivers/container/`: the driver for the `docker`, `podman` and Apple `container` command lines.
 - `worker-environments/drivers/tart/`: Tart's virtual machines behind that same driver, which reaches a runtime only through the `Runtime` type in `container/runtimes.ts`.
 - `worker-environments/drivers/cloud/`: the driver for E2B, boat.dev and Agent37, one file for each provider.
+- `worker-environments/drivers/windows/`: WSL and Hyper-V behind it too (below, "A Linux on Windows").
 - `worker-environments/drivers/exec-face.sh`: what the exec faces of the container and Tart drivers share.
 - `worker-environments/drivers/exec-arguments.sh`: how every exec face reads its arguments.
 - `worker-environments/kit/`: the checks that run against any driver.
@@ -33,6 +36,8 @@ A project can keep its crew's commands in a local container or in a virtual mach
 - `src/core/workspace/insideCopy.ts`: a working copy that lives inside, and its mirror here.
 - `src/core/environments/taskFiles.ts`: the task's folders that live inside.
 - `src/core/pi/insideTools.ts`: a Pi session's file tools on files inside.
+- `src/core/environments/insidePaths.ts`: a Windows PC's paths inside a task's Linux.
+- `src/core/environments/enterScript.ts`: the file that stands in for `bash`.
 
 Plain Node starts the driver and the kit from their TypeScript, so everything under `worker-environments/` imports with `.ts` endings and uses no package.
 Nothing there imports the app.
@@ -88,6 +93,47 @@ A machine whose name has another owner's digest is never read, stopped or delete
   A clone never deletes the person's other images to make room (`TART_NO_AUTO_PRUNE`).
 - **Two macOS guests.** macOS runs at most two on one Mac, whichever program started them, so a third start fails as the provider's and may be tried again.
 
+## A Linux on Windows
+
+`drivers/windows/` gives the container driver two more runtimes, and `ContainerDriver` keeps every rule above for them.
+Neither has an engine that runs an image, so the driver does that part itself:
+it downloads the image from its registry (`registry.ts`), checks each part by its digest, and lays the layers over each other as the image specification says (`layers.ts`).
+
+- **WSL** gives each environment a distribution of its own (`wsl.ts`).
+  Every distribution shares one kernel and one network, so the image does not run as the distribution's own system.
+  It is a folder in it, and `guest/start.pl` runs it with namespaces, a size and a range of users of its own.
+  Its programs reach the network through `slirp4netns`, and nothing reaches them.
+  The driver starts everything in a distribution by the id WSL keeps for it, never by its name:
+  while WSL makes or removes one distribution, a look for another by its name, and a list of them, can fail.
+  A list that failed is asked again, and whether an environment is still there is told by its own disk file.
+  Only ending and removing one need its name, so each is asked again until WSL's list no longer has it.
+- **Hyper-V** gives each a virtual machine of its own (`hyperv.ts`), with Debian's cloud image as its system, pinned by its digest, and the same `start.pl` inside it.
+  The driver reaches a machine over the socket Hyper-V has between Windows and each machine, so one with no network has a way in and no other computer has.
+  It does so with the `ssh.exe` of Git for Windows, never Windows' own:
+  that one (9.5) can wait for good after a command's end, when input for the command arrives at that moment.
+  Git's ssh hangs up its way there as it ends, which on Windows can end programs that have nothing to do with it, so a shell that ignores the hangup stands between.
+  A machine that turns off need not end its connections either,
+  so ssh asks every 15 seconds whether it is still there,
+  and a command whose machine leaves three asks unanswered ends as one that lost its connection.
+  A stop ends the environment's first process, as the end of its lease does, and the machine then turns itself off with its files written out.
+  A machine that never got through its first start holds no work, and its files may be half written, so its next start gives it a new system disk.
+  Its key is made for that machine alone and goes with it.
+  Its network is Hyper-V's Default Switch, which a Windows Server does not have; there `WORKENV_HYPERV_SWITCH` names one, or `open` is refused by its field.
+  A network that hands out no address holds a start up for 30 seconds, and the environment then starts without one.
+
+`guest/exec.pl` runs each command, in both.
+It is the outer Linux's root until the command itself runs, so it first closes itself (`PR_SET_DUMPABLE`): no program inside can look into it or take it over.
+`guest/refuse.pl` keeps the environment's programs from Hyper-V's own sockets (`AF_VSOCK`), which no namespace covers and behind which WSL serves every drive of the PC.
+It refuses io_uring too, through which a program could open one unseen.
+A 32-bit Intel program that opens its sockets through the older `socketcall` opens none of any kind, since a filter cannot tell which kind it asks for.
+Windows ends a program with no word to it, so what is inside notices that its stream is gone and ends the command itself.
+A command has a session of its own inside, since WSL ends the rest of a session with its first process.
+The lease of an environment starts when it is ready, and one that nobody finished getting ready ends by itself.
+
+A program on Windows cannot run the driver's shell script, and ending a Node program leaves what it started.
+So the exec face of these two is also called (`ExecFace`): it names the one program to start, `wsl.exe` or Git's `ssh.exe`, and whose failure its end was.
+`wsl.exe` ends its own failures with -1, which no command in a Linux can, so such an end is always the provider's and the same command may be tried again.
+
 ## In the app
 
 **Runs in**,
@@ -96,15 +142,17 @@ is a working copy,
 the default,
 a local container on Docker,
 Podman or Apple `container`,
-or a Linux or macOS virtual machine on Tart.
+a Linux or macOS virtual machine on Tart,
+or on a Windows PC a Linux of WSL's or Hyper-V's.
 A cloud sandbox is no place on a computer, so Runs on names it instead ("Cloud sandboxes").
-What follows calls each local one a container, and says where a virtual machine differs.
+What follows calls each local one a container, and says where another differs.
 A repository's `.infinitary/settings.json` never sets it, and one that names it is refused (`docs/project-files.md`).
 A task settles its own in the write that begins its start (`TaskStarts.claimForDispatch`),
 and `runsInOf` in `src/core/tasks/taskRunsIn.ts` is the one reader,
 so a later change of the setting moves no started task.
-Each app that is not installed, not running or not for the project's chosen computer is marked in the list.
+Each one not installed, not running, not allowed to the person's account or not for the project's chosen computer is marked in the list.
 The window asks `inf:computers:container-apps`, the home answers for itself or asks that computer (`containerAppsOf`), and Automatic or a computer that cannot say marks nothing.
+WSL and Hyper-V are listed except for a chosen computer that says it can have neither.
 A mark refuses nothing: each start reads the app again.
 The start of a quit ends a container app's program that is still answering, and what it started, and no question starts after it (`stopContainerAsks`).
 On Linux, Podman tests its store in the person's home as it answers and,
@@ -139,6 +187,7 @@ The files are the computer's own, in folders the container shares, unless the ta
   The relay needs `perl` or BusyBox's `nc` in the image; an image with neither is refused by name.
 - **The browser** of the task reads loopback as the container's: a page started inside opens, and one on the computer's own loopback does not.
 - **Antigravity** runs its commands itself, so such a project refuses its crewmates by name and routing leaves its models out.
+  A project in WSL or Hyper-V does the same with Claude, since the tools that stand in for its own inside (`ClaudeInsideTools`) know no path of Windows.
 
 ### What it is made from
 
@@ -164,7 +213,8 @@ So the task gets a clone at the place its working copy would have (`src/core/wor
 with a note beside it,
 `<folder>.clone.json`,
 naming the task,
-the project's folder and the branch.
+the project's folder and the branch,
+and the same note in `copy-notes/<task>.clone.json`, which stays when the folder of working copies is cleared (`docs/saved-data/own-copy-note.md`).
 `syncTaskClone` brings the clone's commits to the project's repository after each turn,
 before each app command,
 and before a merge,
@@ -189,6 +239,10 @@ and the container never writes to the project.
   the Claude client's own reads included.
   A setting a crewmate saves in its clone is read by its own git inside and never by the app's.
   A repository checked out inside the clone, such as a submodule, is asked by itself with plain settings, since the outer git would start one that reads the inner settings (`cloneCommands.ts`).
+  One question is asked by the clone's own settings:
+  which Git hooks run there,
+  after an install in a clone whose task's commands run on this computer (`src/core/workspace/copyHooks.ts`),
+  by two reads that start no program.
 - Git writes an index, a ref and a ref's log through a link, and a command inside can leave one.
   So the app reads and writes nothing in a clone whose git folder has a link where git writes (`ownGitDir`, `refuseLinksWithin`),
   and its own indexes are in the kept settings' folder (`withScratchIndex`).
@@ -200,7 +254,7 @@ and the container never writes to the project.
 A task's working copy is in one of the standard's two places.
 `shared` is the one above: the clone's folder appears inside, and it is what a task gets wherever its driver can share a folder.
 `inside` shares no folder at all, for an environment that is not on this computer's disk.
-`TaskEnvironments` takes it where the driver cannot share, which is every virtual machine and every cloud provider.
+`TaskEnvironments` takes it where the driver cannot share, which is every virtual machine, WSL and every cloud provider.
 The stand-in `INFINITARY_WORKSPACE_INSIDE=1` of a development build puts a container's task there too.
 
 A session on Claude or Pi works in either place, at a cloud provider too; Antigravity runs on the computer alone.
@@ -227,22 +281,70 @@ A task that was inside and opens again where its driver shares a folder has its 
 - **A close** runs the stops, brings the work and the folders out, and then destroys the container.
   Work that cannot be read keeps both the container and its record, and the next sweep tries again.
   So does a single file or folder that git inside has no right to read, and the close's failure names it.
-  What git can read is saved as at any close, but the clone stays with the container, a move to another computer waits, and only a discard lets that file go.
-- **A container that stopped** holds the only copy, so it is started again (`environment/start`), never replaced.
+  So does a git repository in the copy, or a submodule in it, whose work comes with no reading, and the failure and the closed task's timeline name its folder (`uncarriedInside`).
+  What git can read is saved as at any close, but the clone stays with the container, a move to another computer waits, and only a discard lets that file or repository go.
+  A discard ends the container as soon as the clone is gone (`LeftoverPrograms.discarded`).
+- **A container that stays after its task closed** is stopped (`environment/stop`), so it uses no processor or memory, and it keeps its files.
+  The files or repositories it stays for are kept as `aside` in `environment.json` (`docs/saved-data/left-cloud-sandboxes.md`),
+  so neither a reading nor a later start of the app starts it to hear the same.
+  When its work could not be read for another reason, each start of the app starts it once, asks and stops it again, and nothing in between does.
+  One that a person started by hand is asked anew.
+- **A container that stopped** holds the only copy, so it is started again (`environment/start`) for its open task, never replaced.
   One that is gone is made again from the mirror, which is as new as the last app command or turn.
   Only the driver's own word that there is no such environment counts as gone; a runtime that does not answer does not.
+
+#### The clone's folder is gone
+
+A person, a cleaner or a disk can take the clone's folder from the computer while the copy inside still holds commits and edits.
+That copy is then the only one, so no reading takes the missing folder for a clone with nothing to bring:
+
+- **The folder is made again** by the next thing that reads the task's work: an app command, a turn's end, a close, a machine's rest, or the next start's `sweep` of a closed task.
+  `syncTaskClone` clones it from the project once more, on the task's branch as the project holds it, and brings everything inside into it, what came out before included.
+  The branch a person committed to since stays theirs, as above.
+- **The container goes only after that.**
+  Its commits are then in the project and its edits in the folder made again, which a close saves and removes as it does any clone.
+- **If the work cannot be brought out**, as with a runtime that does not answer or a project's folder that is gone too, the container and its record stay.
+  The close says that the working copy was kept and why, and the next sweep tries again.
+  With another folder in the clone's place, that folder is left as it is and the container stays (`docs/task-record.md`, "Only the task's own copy goes").
+- **A rested cloud sandbox's `home`** counts only while the clone's folder that took its work stands, since edits on no commit are in that folder alone.
+  With the folder gone, the sandbox is started and read again before it is deleted.
+  The same holds for what a closed task's stopped container said, but no reading starts that one:
+  it fails with what the container stays for, and the app's next start brings the work into the folder made again and stops the container.
+- **On a computer that runs work** the task still counts as having a working copy there, so its home keeps asking for that work, and the task's data, which names the container, stays.
+- **A discard** reads nothing and lets the container go.
+- What git ignores in the copy, and a clone whose work was never inside, such as one a container shares, are not made good: the folder gone was their only copy.
 
 What does not come back with the work:
 
 - A git repository made inside the copy, such as a submodule's checkout, comes as the commit it is at, not its files.
+  So the container stays for any repository of its own with a file or a commit in it,
+  and for a submodule with changes, or with commits, branches or saved work that its remote does not have.
+  Git keeps those commits once the submodule is no longer checked out, so the reason then names the folder in `.git/modules`.
+  An empty repository and one git ignores go with the container, as other ignored files do.
 - Staging, hooks, settings and a half-finished merge or rebase stay in the copy, and are lost if it is made again.
 - An edit a person makes in the mirror's folder is replaced at the next reading.
 
 A move off a cloud sandbox leaves less behind, since the sandbox is deleted after it:
 it brings what is staged, checks clean submodules out again,
-and stops for a merge or rebase under way or any other repository in the copy ([Off a cloud sandbox](helper/off-a-cloud-sandbox.md)).
+and stops for a merge or rebase under way or any other repository in the copy, an empty one too ([Off a cloud sandbox](helper/off-a-cloud-sandbox.md)).
 
 A conversation stays on the computer, so nothing of the app's speaks through the journal yet: the standard's kit and its bounded check do.
+
+### Paths on a Windows PC
+
+A folder of Windows has no such path in Linux, so WSL and Hyper-V share none and `shared` is refused by the field's name, `workspace.mode`.
+The copy inside is at the path Git Bash gives the same folder: `C:\Users\me\x` is `/c/Users/me/x`.
+So a crewmate reads one form whether its commands run in Git Bash or inside, and its session's instructions on a Windows computer say so (`WINDOWS_PATHS` in `crewCommandTool.ts`).
+
+`insidePaths.ts` is the one place that turns one form into the other, for the file tools, the files that cross and the words of the app's commands.
+It finds a task's folders in a text, in any form Windows writes them, and leaves every other path as its writer meant it.
+Linux allows names that Windows refuses, such as `10:30.png` or `nul`.
+Such a file crosses under the name WSL and Cygwin give it on a Windows drive, with each refused letter 0xF000 higher, and goes back as it was.
+
+- Of two names that differ only in their letters' case, Windows keeps one file, so only the first crosses.
+- Git on Windows checks out no such name, so work that holds one stays in the task's Linux as any file git cannot bring does, and its close says so.
+- The file that stands in for `bash` runs in Git Bash.
+  The command and its folder reach the program it starts as variables, since a command line of Windows has marks and a length limit of its own.
 
 ### Where it ends
 
@@ -262,10 +364,12 @@ and `sweep` destroys what a closed task left once it answers.
 The owner in each container's labels is a hash of the profile's folder, so two profiles on one computer never touch each other's.
 
 A computer whose runtime is missing or stopped refuses the start in words that say what to do, before anything is made.
+Where WSL or Hyper-V is not installed, or the account is not one of the Hyper-V Administrators, those words hold the exact PowerShell command, since each needs an administrator.
+Only the person runs it: the first mate declares it as a step for their terminal (`docs/required-actions.md`, "A step that runs in your terminal"), and no crewmate raises that prompt.
 Automatic asks each computer for the runtime as a required program (`runtimeTool`), and an older Infinitary answers that it has none.
-A Windows computer has no container, since its folders have no such path inside.
-Only a Mac with Apple silicon has a virtual machine.
-A computer whose Infinitary does not list the `tart-guests` change is not sent a task for one (`runsInChange`).
+Docker and Podman are refused on Windows, since its folders have no such path inside, and WSL and Hyper-V everywhere else.
+Only a Mac with Apple silicon has a virtual machine of Tart's.
+A computer whose Infinitary does not list the change of its choice is not sent a task for one (`runsInChange`).
 A task that moves to another computer runs the stops registered inside, destroys its container and opens a new one there.
 When the home itself moves onto a computer that already ran its tasks,
 those tasks open new containers,
@@ -273,6 +377,7 @@ and the first mate's next start destroys the ones that computer's service had op
 A computer its home removed, and a first mate that steps down for one that took over, destroy every container they made (`endEveryContainer`),
 since no task closes them there any more.
 A runtime that does not answer leaves the removal unfinished, and its next try asks again;
+so does a WSL or Hyper-V that Windows no longer lets the app use while the driver's record still names an environment there;
 a step-down goes on without it, and logs that they stay.
 A command the app starts for a task, such as a page's saved start, fails while the task's container is not open, and never runs on the computer instead.
 
@@ -307,7 +412,7 @@ Runs on says only Cloud sandbox, and names no account.
 - **The key** is a hidden entry in Secrets that only the `cloud-sandboxes` broker opens, and only for that provider's own address (`docs/secrets.md`, "App sign-ins").
   No key is written inside, given to a program the driver starts or put in a log.
 
-A task no account can take waits as queued work,
+A task that was named for a cloud sandbox and that no account can take waits as queued work,
 never runs on a computer instead,
 and says what is missing:
 a provider,
@@ -317,6 +422,7 @@ a pause,
 a refused key,
 room under the limit or a model that works there (`CloudHolds`,
 `src/core/orchestrator/cloudHold.ts`).
+A task Automatic sent there by a standing direction never waits: it starts on a computer ([When Automatic picks it](helper/runs-on-a-cloud-sandbox.md#when-automatic-picks-it)).
 The words are those of the account nearest to taking it.
 A change to an account, or to anything its row shows, tries every waiting task again at once (`onRowsChanged`), and so does the ready sweep.
 
@@ -324,6 +430,8 @@ Where the project's yes is all a waiting task lacks, the app puts up one card fo
 It names the account, the tasks that wait, that a yes also covers the project's later tasks, the account's monthly limit and about how many tasks that is, at 5 cents a task.
 Allow is the same yes as the one on the project's page, and only the person's own press gives it.
 Run on a computer starts those tasks as if no cloud sandbox were on the list, and the project's next task that names one asks again.
+The same card asks where a standing direction would have Automatic send a project's work there.
+It quotes the direction and names the task, which runs on a computer meanwhile, and Run on a computer stops Automatic asking until another direction sends that project's work there.
 
 The keys are on the first mate's computer, so that computer runs the task's conversation.
 A started task leaves its sandbox only for that computer,
@@ -341,6 +449,9 @@ A secret goes inside only for a run the person allows once (`docs/secrets.md`, "
 A machine starts from the provider's own template, with the size the project's `devcontainer.json` asks for; its image is not used there.
 At E2B a machine has its template's size, and only some accounts may ask for another as it is made.
 So the driver builds a template for each size it is first asked for, named such as `workenv-base-2x4096`, and leaves it in the person's account for the next machine.
+
+The app's own views learn only the provider of a task's sandbox and whether it stands still (`sandboxOf`, `TaskView.sandbox`), from the choice of an account until the provider lets the machine go.
+Each change, a lease that runs out included, sends the task's row again, and the crew animation groups the crew by it (`docs/crew-orbits.md`, "Crew in cloud sandboxes").
 
 ### Within the limit and the lease
 
@@ -364,6 +475,7 @@ So the driver builds a template for each size it is first asked for, named such 
   `rest` brings the files and commits here and notes it in `environment.json` as `home`,
   with what no reading carries ([Off a cloud sandbox](helper/off-a-cloud-sandbox.md)).
   Until a command runs again, the app reads the task here and leaves the machine stopped.
+  A close, or the removal of its account, starts it only when it gave no answer on its repositories.
 - **The next command starts a stopped machine again**, with its files.
   What was running in it can be gone, or can still be running with nobody reading it: E2B and Agent37 freeze a machine with its programs, and boat.dev often does.
   One its provider stopped early ends git's relay, and the app then asks the provider before the next command.
@@ -392,7 +504,12 @@ At boat.dev a port has none until somebody inside opens it, and at Agent37 one a
 
 ### How it ends
 
-Closing a task destroys its machine as it does a container, after its work is home.
+Closing a task destroys its machine as it does a container, after its work is home,
+and keeps it for the same files and repositories ("The copy inside").
+Removing its account does too: the account stays, and Remove names the tasks and those repositories.
+For an open task it says to have its crew save them, and for a closed one to discard the task.
+Where the provider deletes a stopped machine after 14 days (`CLOUD_FORGETS`), both the closed task's timeline and Remove say so.
+A machine that stays stops by its lease, and its provider's own limit on a stopped one still holds ("How each is reached").
 A machine whose destroy did not reach the provider is destroyed by the next `sweep`, which asks each provider for this app's own machines.
 Until then it stops by its lease, and E2B and Agent37 delete it `KEPT_SECONDS` later.
 Without a working key nothing can be destroyed: a close waits for one, and the lease still ends the machine.
@@ -401,6 +518,8 @@ A first mate that steps down for one that took over leaves its machines to their
 ## The kit on every change
 
 `worker-environments.yml` runs the kit on Docker and Podman for each change to the standard, the host, a driver or the app's use of them (`docs/testing/own-files-checks.md`).
+It runs it on WSL and Hyper-V too, on GitHub's hosted Windows Server, whose Hyper-V gets a switch of its own first.
+Beside them `src/core/environments/windowsLinux.integration.test.ts` takes a task through each by the app's own code, from its opening to its close.
 GitHub's Macs cannot start a virtual machine, so a change to the container driver or the kit also runs it on Apple `container`, on a Mac whose `container` service is running:
 
 ```sh
@@ -450,6 +569,8 @@ its commands, edit and page run there, its commit comes home, and closing the ta
 the client's own Read, Edit, Write and Bash calls work there, and no sign-in of the client's is on it.
 `tests/containers/leave-cloud-sandbox.spec.ts` takes two tasks out of one, by the card and from the record:
 their commit, edits and evidence come home before the machine is deleted, and a provider that refuses the key keeps both where they are.
+`tests/containers/automatic-cloud.spec.ts` has Automatic start two tasks in one on a standing direction's word:
+the record quotes the direction, and the task whose sandbox lacks something goes on at the first mate's computer with no card.
 The journey suite's machines have no container runtime, so it has a configuration of its own, and `INFINITARY_CONTAINER_RUNTIME` names the runtime.
 A change to the container driver also runs it on Apple `container`, after `pnpm build`:
 
@@ -471,7 +592,7 @@ and `src/core/environments/driverHost.bounded.test.ts` the real host over a care
 `tests/helpers/everyOrder.ts` lets one waiting step through at a time and tries every choice.
 The driver's checks let the actors run between choices only until their promise jobs are done (`settle: "microtasks"`), since the memory runtime answers through promises alone.
 
-Five are for cloud sandboxes.
+Seven are for cloud sandboxes.
 `src/core/environments/cloudSandboxes.bounded.test.ts` checks that no order of connecting,
 allowing,
 pausing,
@@ -488,9 +609,21 @@ and with the provider lost at each point of the move, one side still has all of 
 the card,
 an ask and a cancel takes a task out of a sandbox somebody named without the captain's yes,
 or deletes a sandbox before its work came home.
+`src/core/placed/automaticPlacementCloud.bounded.test.ts` checks that no mix of direction, room, offer and declared needs has Automatic pick a sandbox no direction names,
+and `src/core/orchestrator/cloudAutomatic.bounded.test.ts` that no order of starting,
+allowing,
+refusing and naming has it send code without the yes,
+wait for the yes or move a task that has its place.
 `src/core/storage/cloudSpending.bounded.test.ts` checks that no order of reserving, settling and ending passes the monthly limit,
 `src/core/environments/cloudMachines.bounded.test.ts` that no order of work, reading, time, a restart, a failed request and changed limits gives a machine more time or cost than the person allows,
 and `tests/worker-environments/cloudDriver.bounded.test.ts` holds the cloud driver to the container driver's rules.
+
+Rules over values with no useful limit are property tests with a fixed seed:
+
+- an image's layers give the folder the specification describes (`windowsImage.bounded.test.ts`);
+- a command's words and variables arrive as they were given, whichever program carries them (`launchWords.integration.test.ts`; on Windows `windowsLinux.integration.test.ts`);
+- a path inside names one file on Windows and that file names it back,
+  and a file tool reaches the file Linux would find by the words it was given (`src/core/environments/insidePaths.bounded.test.ts`).
 
 Two rules of the exec stream are bounded checks on real shells in the same folder:
 bytes written inside read back the same (`files.bounded.test.ts`),

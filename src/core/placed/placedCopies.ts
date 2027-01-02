@@ -51,6 +51,7 @@ import { writePiece } from "../files/pieces";
 import { mountsSaid } from "../folderMounts";
 import { KeyedTurns } from "../keyedTurns";
 import { type AppPaths, crewmatePlacedDir } from "../paths";
+import { noteProgress, noteStep } from "../session/requestLimit";
 import { TaskService } from "../tasks/taskService";
 import { bundleRef, commitOf, takeBundle } from "../workspace/bundles";
 import { CopyInUse } from "../workspace/copyInUse";
@@ -674,6 +675,7 @@ export class PlacedCopies {
    * a stale or missing branch before briefing its successor.
    */
   bringBranchHome(taskId: string, strict = false, branch?: string): Promise<string | undefined> {
+    noteStep("waiting for the last read of the task's branch to end"); // i18n-exempt: a step served to the crew
     return this.serial(taskId, async () => {
       const record = this.options.tasks.get(taskId);
       const deviceId = record?.deviceId;
@@ -1327,6 +1329,7 @@ export class PlacedCopies {
     branch?: string,
     landed?: (sha: string) => Promise<void>,
   ): Promise<string | null> {
+    noteStep("asking the computer the task runs on for its commits"); // i18n-exempt: a step served to the crew
     const have = await this.haves(repoDir, taskId);
     const made = await this.ask(deviceId, "inf:working-copy:bundle", [
       { task: taskId, ref, have, ...(branch === undefined ? {} : { branch }) },
@@ -1390,6 +1393,7 @@ export class PlacedCopies {
         branch === undefined
           ? await bundledName(repoDir, file, taskId, ref, to)
           : `refs/heads/${branch}`;
+      noteStep("checking the commits that arrived"); // i18n-exempt: a step served to the crew
       await this.landing(taskId, async () => {
         await takeBundle(repoDir, file, bundle, from, receive, sha);
         await finish();
@@ -1419,6 +1423,7 @@ export class PlacedCopies {
       if (piece.size !== size || piece.offset !== held || piece.data.length === 0)
         throw new Error("The bundle changed there while it was being read.");
       ({ held } = await writePiece(file, piece, "bundle"));
+      noteProgress();
     }
   }
 

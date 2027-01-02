@@ -1,5 +1,12 @@
 import * as m from "./i18n/messages.generated";
-import { CLOUD, environmentKindSchema, isGuest, RUNTIME_NAMES, type RuntimeFact } from "./runsIn";
+import {
+  CLOUD,
+  environmentKindSchema,
+  isGuest,
+  isWindowsRuntime,
+  RUNTIME_NAMES,
+  type RuntimeFact,
+} from "./runsIn";
 
 /**
  * A project's Runs in, as its row and its change card name it. A saved name
@@ -21,8 +28,15 @@ export function containerAppMark({ runtime, state }: RuntimeFact): string {
     case "missing":
       return m.settingsProjectsRunsInMissing();
     case "stopped":
-      return m.settingsProjectsRunsInStopped();
+      return isWindowsRuntime(runtime)
+        ? m.settingsProjectsRunsInNoAnswer()
+        : m.settingsProjectsRunsInStopped();
+    case "needs-access":
+      return m.settingsProjectsRunsInNeedsAccess();
+    case "needs-git":
+      return m.settingsProjectsRunsInNeedsGit();
     case "unsupported":
+      if (isWindowsRuntime(runtime)) return m.settingsProjectsRunsInOnlyWindows();
       return isGuest(runtime)
         ? m.settingsProjectsRunsInNeedsMac()
         : m.settingsProjectsRunsInUnsupported();

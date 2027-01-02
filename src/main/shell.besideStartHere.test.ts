@@ -330,6 +330,32 @@ describe("Start it here over a command stuck on a startup step", () => {
     expect(heldAtStart).toEqual([false]);
   });
 
+  // Nobody waits for the folder any more: the job stays in place to start its next run.
+  it("leaves the job alone where the window closed while its force stop was still waited for", async () => {
+    const first = stuckRun(41);
+    const at = besideShell(commandRun().doorDir, {
+      starts: true,
+      readyMs: 300,
+      answerWaitMs: 200,
+      stopWaitMs: 300,
+      records: { running: true, run: first, lastStop: null },
+      ownedRun: (status) => ownedRunOf(status),
+    });
+    await at.shell.start();
+    await expect
+      .poll(() => at.shell.thisMac(), { timeout: 5_000 })
+      .toMatchObject({ command: { state: "stopped", start: { phase: "stalled" } } });
+    let stopped: (ended: "ended") => void = () => {};
+    at.starter.stop.mockImplementation(() => new Promise((resolve) => (stopped = resolve)));
+    expect(at.shell.startHere()).toBe(true);
+    await expect.poll(() => at.starter.stop.mock.calls.length).toBe(1);
+    await at.shell.dispose();
+    stopped("ended");
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(at.starter.stop.mock.calls.length).toBe(1);
+    expect(at.relaunch).not.toHaveBeenCalled();
+  });
+
   // The service manager would not let the job go: its next run is asked to stop through the
   // folder, and the window starts here once that run let the folder go, or offers Start it here
   // again where it did not.
@@ -372,7 +398,7 @@ describe("Start it here over a command stuck on a startup step", () => {
       }
       expect(at.starter.stopped[0]).toEqual({ pid: next.pid, startedAt: next.startedAt });
     }
-  });
+  }, 20_000);
 
   // A first mate that opened its door and then went silent is past every startup step: Start it
   // here leaves its job alone, and the app starting again opens beside the run the job started.

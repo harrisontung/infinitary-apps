@@ -15,6 +15,7 @@ import type {
 import type { BatchAnswer } from "./batches";
 import type { BatchNameFiles } from "./batchNames";
 import type { BuildMenu } from "./buildMenu";
+import type { BuildWaits } from "./buildWaits";
 import type { CallAsk, SharedCall } from "./callShare";
 import type { CaptureKinds, CaptureStarted } from "./capture";
 import type { CardDraft, CardDraftChange, CardDraftChanged } from "./cardDrafts";
@@ -81,6 +82,7 @@ import type {
 import type { DictationSettings } from "./dictation";
 import type { CrewCounts, FmEvent } from "./events";
 import type { FeedLine } from "./feed";
+import type { WaitingPage } from "./filesWaiting";
 import type { FileViewAnswer } from "./fileViewer";
 import type { MoveLeave } from "./firstMateRoles";
 import type { FirstMatesView, ShowFirstMateAnswer } from "./firstMates";
@@ -88,7 +90,6 @@ import type { FirstmateTurnView, InterruptFirstmateResult, TryAgainResult } from
 import type { CrewWord, FirstRunView } from "./firstRun";
 import type { GenerationSettingsApi } from "./generationSettings";
 import type { SecretAsk, ShownSecret } from "./hiddenSecrets";
-import type { HomeAtAnswer, HomeAtOptions } from "./homeAt";
 import type { HomeMoveProgress, HomeMoveReady } from "./homeMove";
 import type { HomeUpdate } from "./homeUpdate";
 import type { HookFileText, HooksChange, HooksView } from "./hooks";
@@ -192,6 +193,7 @@ import type {
   SecretRehearsalInput,
   SecretsView,
 } from "./secrets";
+import type { SetUpAsk, SetUpRun } from "./setUpRun";
 import type { SharingAskAnswer, SharingChannel, SharingPreview, SharingView } from "./sharing";
 import type { DeviceSignInEvent, DeviceSignIns } from "./signIns";
 import type { SignInsApi } from "./signInsWindowApi";
@@ -225,6 +227,14 @@ import type {
   TaskBoardRead,
   TaskDetail,
 } from "./tasks";
+import type {
+  TerminalChunk,
+  TerminalRead,
+  TerminalResize,
+  TerminalStepStart,
+  TerminalStepStarted,
+  TerminalTyped,
+} from "./terminals";
 import type {
   PresenceSettings,
   UpdateChannel,
@@ -314,6 +324,12 @@ export type FirstmateApi = SignInsApi & {
      */
     restartCommand: () => Promise<boolean>;
     /**
+     * Restart from this copy, beside a first mate that runs from the work's
+     * kept copy (`ThisMac.keptCopy`): it stops and starts again from this
+     * window's copy. False where nothing offers it.
+     */
+    restartHere: () => Promise<boolean>;
+    /**
      * Stop, beside Infinitary started by a command (`ThisMac.byCommand`):
      * its first mate and crew stop until the person starts Infinitary again.
      * False where none runs beside this window.
@@ -361,6 +377,11 @@ export type FirstmateApi = SignInsApi & {
      * an answer applied after the fence is applied in push order.
      */
     fence: () => Promise<void>;
+    /**
+     * The app quits or shows another first mate: `leave` sends what the
+     * window still holds, and the app waits for it a moment.
+     */
+    onLeaving: (leave: () => Promise<void>) => () => void;
   };
   conversation: {
     /** Send one user turn to the Firstmate agent (the orchestrator). Accepts string for backward compat or {text?, images?, visibleCardId?, taskId?} for attachments, the on-screen card, and the task it points at. */
@@ -570,6 +591,8 @@ export type FirstmateApi = SignInsApi & {
     /** Records keys in Keyboard settings: the window's keys pass to it until it stops. */
     record: (recording: boolean) => Promise<{ ok: true }>;
     onRecorded: (listener: (key: RecordedKey) => void) => () => void;
+    /** Whether the person types in a terminal, whose keys the window leaves to it. */
+    terminal: (typing: boolean) => Promise<{ ok: true }>;
     /** The key reminder's switch and the keys pressed (docs/keyboard.md, "The key reminder"). */
     reminders: () => Promise<import("./keyReminders").KeyReminders>;
     onReminders: (listener: (value: import("./keyReminders").KeyReminders) => void) => () => void;
@@ -633,10 +656,10 @@ export type FirstmateApi = SignInsApi & {
     adminStep: (source: AdminSource) => Promise<AdminOffer | null>;
     runAdminStep: (offer: AdminOffer, password: Uint8Array<ArrayBuffer>) => Promise<AdminResult>;
     macPrompt: (taskId?: string) => Promise<MacPrompt | null>;
-    /** How the container apps of the first mate's computer (null) or one that runs work are now, with its virtual machine apps where asked; null where it cannot say. */
+    /** How the container apps of the first mate's computer (null) or one that runs work are now, with its virtual machine apps, WSL and Hyper-V where asked; null where it cannot say. */
     containerApps: (
       deviceId: string | null,
-      guests?: { guests: true },
+      more?: import("./runsIn").GuestsToo,
     ) => Promise<import("./runsIn").RuntimeFact[] | null>;
     /** Each Mac whose macOS question still stands. */
     macQuestions: () => Promise<MacQuestion[]>;
@@ -818,10 +841,11 @@ export type FirstmateApi = SignInsApi & {
     joinAt: (address: string, options?: JoinAtOptions) => Promise<JoinAtAnswer>;
     /** Joins with the link `joinAt` held, or forgets it. */
     joinHeld: (choice: "join" | "forget") => Promise<JoinOutcome>;
-    /** One step of setting the first mate up on the computer at an address over SSH (`inf:devices:home-at`). */
-    homeAt: (address: string, options?: HomeAtOptions) => Promise<HomeAtAnswer>;
-    /** Cancel: the setup under way at that address stops at its next step. */
-    cancelHomeAt: (address: string) => Promise<{ ok: true }>;
+    /** The setup of a first mate on another computer under way, as the program holds it, or null. */
+    setUpRun: () => Promise<SetUpRun | null>;
+    onSetUpRun: (listener: (run: SetUpRun | null) => void) => () => void;
+    /** One press on it, or the address it starts with; false when it no longer applies. */
+    setUpDo: (ask: SetUpAsk) => Promise<{ ok: boolean }>;
     /**
      * Leaves one kept first mate - the one the window shows, or `id` - and
      * keeps every other (docs/view.md, "Several first mates"): leaving the
@@ -846,6 +870,12 @@ export type FirstmateApi = SignInsApi & {
      * the check is done, and `onThisMac` says what it found.
      */
     setUpWork: () => Promise<{ ok: true }>;
+    /**
+     * Tries again to set aside the record a first mate that moved off this
+     * computer left here (docs/devices.md, "The computer it leaves");
+     * `onThisMac` says what it found.
+     */
+    setRecordAside: () => Promise<{ ok: true }>;
     /**
      * Set up from your first mate's computer, at the first launch
      * (docs/view.md, "Joining"): this computer's addresses, its Remote
@@ -923,8 +953,12 @@ export type FirstmateApi = SignInsApi & {
     reviewModels?: (cardId: string, actionId: string) => Promise<ReviewModels>;
     /** What the settings menu on a plan's approval lists, for the computer picked there now or null (docs/task-graph.md, "Settings picked at approval"); absent on an older preload. */
     buildMenu?: (cardId: string, actionId: string, computer: string | null) => Promise<BuildMenu>;
+    /** How many heavy runs wait where that approval's builds may run and where its plan ran; absent on an older preload. */
+    buildWaits?: (cardId: string, actionId: string) => Promise<BuildWaits>;
     /** What this window changed in one card's draft since it last heard it at `change.since`. */
     draft?: (cardId: string, change: CardDraftChange) => Promise<CardDraftChanged>;
+    /** Tells this window's program what waits in each card's reply field here, whole (docs/card-authoring.md, "Files that wait elsewhere"); absent on an older preload. */
+    waitingHere?: (page: WaitingPage) => Promise<{ ok: true }>;
     /** The card a click on its notification asked this window to open, once; null for none. */
     takeNotified: () => Promise<{ cardId: string | null }>;
     /** A click on a card's notification: take which card with `takeNotified`. */
@@ -1063,6 +1097,15 @@ export type FirstmateApi = SignInsApi & {
     onBoardJson: (listener: (board: string) => void) => () => void;
     /** Every board change after the first push; `applyTaskBoardDelta` folds one onto a board. */
     onBoardDelta: (listener: (delta: TaskBoardDelta) => void) => () => void;
+  };
+  /** A terminal inside Infinitary, on whichever computer its shell runs (docs/terminals.md). */
+  terminal: {
+    /** The person's Return at the prompt in a step's card. */
+    startStep: (step: TerminalStepStart) => Promise<TerminalStepStarted>;
+    /** What the shell wrote after what this window drew; waits a moment for something new. */
+    read: (ask: TerminalRead) => Promise<TerminalChunk>;
+    type: (typed: TerminalTyped) => Promise<{ ok: boolean }>;
+    resize: (size: TerminalResize) => Promise<{ ok: boolean }>;
   };
   /**
    * A task's own browser, as the captain watches it (docs/task-browser.md,

@@ -248,7 +248,7 @@ export class PutOffs {
 
   /** The cards put off on a task, as its witness and its record read them. */
   forTask(taskId: string): { card: Card; putOff: KeptPutOff }[] {
-    return this.host.cardStore.listPutOff().filter((entry) => entry.putOff.task === taskId);
+    return this.host.cardStore.listPutOffOn(taskId);
   }
 
   /**

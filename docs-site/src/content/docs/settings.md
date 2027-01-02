@@ -114,8 +114,9 @@ Nothing there can be changed in the app; see [Manage Infinitary in your organiza
 - **Crew labels** chooses what each crewmate's label in the crew animation shows: **Model**, **Task key**, **Short title**, the default, which names its task in a few words, or **Off**.
   Labels show while one orbit holds 12 crew or fewer, and pointing at a crewmate still opens its summary.
 - **Group crew animation** seats the crew in the crew animation **By computer**, the default, **By project**, each project's crew together whichever computer runs them, or with **No grouping**, every crewmate around your first mate.
+  **By computer** also gives the crew in [cloud sandboxes](/projects/#cloud-sandboxes) a group for each provider, such as **E2B**.
   It is set on this computer only, so your other computers and phones keep their own choice.
-  It shows once you have two projects or more or a second computer that runs work, and command search and your first mate can change it too.
+  It shows once you have two projects or more, a second computer that runs work or crew in a cloud sandbox, and command search and your first mate can change it too.
 - **Window wash**, on a Mac, sets how much of the theme color covers the blurred background.
   40% is the default, which keeps words readable over a bright desktop.
 - **Theme** is **Dark**, **Light**, or one of thirteen themes under their makers' names, such as **Dracula**, **Catppuccin Mocha** or **Rosé Pine Dawn**.

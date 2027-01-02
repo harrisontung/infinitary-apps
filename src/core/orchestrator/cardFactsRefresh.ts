@@ -91,6 +91,7 @@ export class CardFactsRefresh {
             }
           : {}),
         followups: () => this.host.followupNotice(taskId),
+        mergesAlone: (shown) => this.host.mergesAlone?.(shown) === true,
         reviewQuestions: () =>
           openReviewQuestions(this.cards.values(), taskId, this.host.tasks).map(
             (question) => question.title,

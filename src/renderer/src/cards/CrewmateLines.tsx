@@ -8,7 +8,9 @@ import {
   CREWMATE_WORDS as WORDS,
 } from "@shared/crewTranscript";
 import { FACT_GAP } from "@shared/factGap";
+import * as m from "@shared/i18n/messages.generated";
 import { type TaskFacts, taskChangeOf } from "@shared/taskFacts";
+import { SENDING_PREFIX } from "@shared/taskIntents";
 import type { TaskDetail } from "@shared/tasks";
 import type React from "react";
 import { memo, useEffect, useMemo, useRef, useState } from "react";
@@ -329,6 +331,11 @@ function SentLine({
             {FACT_GAP}
             <Fold open={open} label={WORDS.open} onToggle={onToggle} />
           </>
+        )}
+        {line.id.startsWith(SENDING_PREFIX) && (
+          <span className="fm-crew-queued" data-crew-sending="">
+            {m.phoneCommonSendingEllipsis()}
+          </span>
         )}
         {line.queued && (
           <span

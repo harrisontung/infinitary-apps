@@ -31,6 +31,7 @@ import type {
 } from "../storage/taskRecords";
 import { type SettleRefusal, TaskGraph } from "../tasks/taskGraph";
 import type { TaskService } from "../tasks/taskService";
+import { BATCH_SENT_BACK_WORDS } from "./batchSentBackWords";
 import {
   carefulRepairFrom,
   carefulRepairHistory,
@@ -38,7 +39,6 @@ import {
   endedCarefulHistory,
 } from "./carefulRepair";
 import type { PrOutcome } from "./changeMerge";
-import { BATCH_SENT_BACK_WORDS } from "./deliveryWakes";
 import { approvalOwner, NEW_MERGE_OFFER, offerHead } from "./mergeIssuerWords";
 import { publicationRepo } from "./publicationRepo";
 import { type GuidanceUnfit, unfitOf, type WakeBody } from "./wakes";
@@ -561,6 +561,9 @@ export type CoveredFailure = "none" | "checks" | "batch";
  */
 export const COVERED_OUTSIDE_LEFT_OUT_STEP = `Put up no merge card and ask the contributor for no changes: their pull request was left out of its batch, as the batch check's words say, and nothing in their code failed. Where it no longer combines, bring it up to date on the author's branch where they allow edits and declare that update with ${appTool("check_change")} conflictRepair, impact none; where their branch moved past the approved version, that newer version needs a new review with ${appTool("check_change")} pull and a new merge card.`;
 
+/** The same step for a pull request on a branch of the project: the crew never rewrites that branch. */
+export const COVERED_PROJECT_BRANCH_LEFT_OUT_STEP = `Put up no merge card: this pull request was left out of its batch, as the batch check's words say, and nothing in its code failed. Its branch is the captain's or a teammate's in this project, so never rebase or force-push it. Where it no longer combines, merge the branch work goes into into it with an ordinary merge commit that only resolves the clash, push and declare that update with ${appTool("check_change")} conflictRepair, impact none; where the branch moved past the approved version, that newer version needs a new review with ${appTool("check_change")} pull and a new merge card.`;
+
 export const COVERED_BATCH_STEP = `Put up no merge card: this version's batch failed with it alone, sent it back or left it out, as the batch check's words say, and no checks override passes a batch, so there is no Merge anyway. Fix the cause in a new version and declare it with ${appTool("check_change")} conflictRepair: with impact none the approval goes ahead without a new card and the new version joins the project's next batch once its checks pass; with changed-work the approval ends and you put up a new merge card.`;
 
 /**
@@ -574,6 +577,8 @@ export function coveredNextStep(
   kept: MergeAuthorization,
   failure: CoveredFailure,
   outside?: "failed" | "left-out",
+  /** Beside `outside`: its branch is in the project itself. */
+  projectBranch = false,
 ): string {
   const stranded = strandedGuidance(kept);
   if (stranded !== undefined && pendingGuidance(kept) === undefined)
@@ -582,12 +587,15 @@ export function coveredNextStep(
   if (outstandingGuidance(kept) !== undefined)
     return `Put up no merge card: declare the impact of the captain's newer words with ${appTool("check_change")} captainGuidance instead.`;
   // An outside pull request's author repairs what their code fails; the reply asking them goes
-  // on the captain's click. One left out failed nothing of theirs.
+  // on the captain's click. On a branch of the project, the captain chooses who repairs it. One
+  // left out failed nothing of its own.
   // i18n-exempt: repair guidance served to the model
   if (failure === "batch" && offerHead(kept))
     return "No approval passes a failing batch. A repair at a new commit needs a new merge offer and decision.";
-  if (failure === "batch" && outside === "left-out") return COVERED_OUTSIDE_LEFT_OUT_STEP;
-  if (failure === "batch" && outside) return BATCH_SENT_BACK_WORDS.outside;
+  if (failure === "batch" && outside === "left-out")
+    return projectBranch ? COVERED_PROJECT_BRANCH_LEFT_OUT_STEP : COVERED_OUTSIDE_LEFT_OUT_STEP;
+  if (failure === "batch" && outside)
+    return projectBranch ? BATCH_SENT_BACK_WORDS.projectBranch : BATCH_SENT_BACK_WORDS.outside;
   if (failure === "batch") return COVERED_BATCH_STEP;
   // i18n-exempt: repair guidance served to the model
   if (failure === "checks" && offerHead(kept))
@@ -1625,7 +1633,7 @@ const AUTONOMY_APPROVAL =
 // i18n-exempt: kept-approval guidance served to the first mate
 export const KEPT_APPROVAL_WORDS = {
   direction:
-    "The app approved the offered version under one heard standing direction. It merges only while that direction and version still stand, after every hold clears.",
+    "The app approved the offered version under one confirmed standing direction. It merges only while that direction and version still stand, after every hold clears.",
   captain:
     "The captain's merge approval is KEPT: the host merges by itself once the gates pass, so do not ask the captain to merge again or to put up a new card.",
   autonomy: `${AUTONOMY_APPROVAL} The approval is kept: the host merges by itself once the gates pass.`,

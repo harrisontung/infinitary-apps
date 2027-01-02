@@ -1,5 +1,6 @@
 import { showsStageGreeting } from "@shared/firstRun";
 import { memo, useCallback, useRef, useState } from "react";
+import { useFollowPointedCard, usePointedCard } from "../plugins/point/pointedCard";
 import { FirstRunGate, useGateUp } from "./FirstRunGate";
 import { useListening } from "./HomeMate";
 import { useCardUp } from "./LastTurn";
@@ -22,6 +23,9 @@ export const HomeScreen = memo(function HomeScreen() {
   const [layerUp, setLayerUp] = useState(showCards);
   if (showCards && !layerUp) setLayerUp(true);
   const emptied = useCallback(() => setLayerUp(false), []);
+  // The layer also stands, unseen, while it prepares the card pointed at on an empty stage.
+  const pointed = usePointedCard() !== null;
+  useFollowPointedCard();
   const listening = useListening();
   const screenLabel = showCards ? "Working" : listening ? "Listening" : "Null state"; // i18n-exempt: not shown, screen name for the design tools
   return (
@@ -31,7 +35,7 @@ export const HomeScreen = memo(function HomeScreen() {
     >
       {!showCards && !greetingShown && <GateLayer open={gateUp} />}
       {greetingShown && <StageGreeting />}
-      {(showCards || layerUp) && <CardLayer onEmptied={emptied} />}
+      {(showCards || layerUp || pointed) && <CardLayer onEmptied={emptied} />}
     </div>
   );
 });

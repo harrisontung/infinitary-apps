@@ -1,5 +1,6 @@
 import type { BuildMenu } from "@shared/buildMenu";
 import type { BuildSetting, BuildSettings, StoredBuildSettings } from "@shared/buildSettings";
+import { buildWaitWords, type ReadBuildWaits } from "@shared/buildWaits";
 import type { CardAction } from "@shared/cards";
 import { formatList, formatTime } from "@shared/i18n/format";
 import * as m from "@shared/i18n/messages.generated";
@@ -93,13 +94,15 @@ function withSetting<K extends BuildSetting>(
  * then each setting with its value now, opening its choices, whose first is
  * what an approval with nothing picked does. A row with nothing to choose,
  * such as Computer on the only one, is left out. The models are the picked
- * computer's own: while they are not read, every other row still stands.
+ * computer's own: while they are not read, every other row still stands. A
+ * wait not read, or not known, reads as unknown.
  */
 export function buildMenuItems(
   { read, latest }: Pick<MenuView<BuildMenu>, "read" | "latest">,
   actionId: string,
   picks: StoredBuildSettings | undefined,
   choose: (next: StoredBuildSettings | null) => void,
+  waits: ReadBuildWaits | null,
 ): CascadeItem[] {
   const usual: CascadeItem = {
     id: "usual",
@@ -168,6 +171,8 @@ export function buildMenuItems(
             latest.computers.map(({ id, name }) => ({
               id: `computer:${id}`,
               label: id === CLOUD ? m.recordRunsOnCloud() : name,
+              // Always a line, so a count that arrives moves no row.
+              detail: buildWaitWords(waits, id),
               chosen: settings?.computer === id,
               onSelect: () => set("computer", id, name),
             })),
@@ -282,8 +287,13 @@ function StartTime({ time, onSet }: { time: string; onSet: (time: string) => voi
   );
 }
 
+/** Why an approval's menu is off, in the catalog's words. */
+const MENU_OFF_WORDS = {
+  "no-crewmate": m.buildMenuOffNoCrewmate,
+} as const satisfies Record<NonNullable<CardAction["menuOff"]>, () => string>;
+
 /**
- * A ready plan card's approval with its settings menu (`MenuSplit`;
+ * A plan card's approval with its settings menu (`MenuSplit`;
  * docs/task-graph.md, "Settings picked at approval"). A pick starts nothing
  * and holds on this card only: the button's words stay as they are, the line
  * above the buttons names the picks, and the press carries them.
@@ -294,6 +304,8 @@ export function BuildSplit({
   label,
   variant,
   busy,
+  waits,
+  onOpen: opened,
   children,
 }: {
   cardId: string;
@@ -303,6 +315,10 @@ export function BuildSplit({
   variant: NonNullable<CardAction["variant"]>;
   /** The card's press is in flight: the chevron waits with the button. */
   busy: boolean;
+  /** The heavy runs waiting on each computer, as the card last read them. */
+  waits: ReadBuildWaits | null;
+  /** The menu opened, which reads the waits again where that had ended. */
+  onOpen: () => void;
   children: SplitHalf;
 }) {
   const stored = useShellStore((s) => s.buildSettings[cardId]);
@@ -321,6 +337,7 @@ export function BuildSplit({
       mark="build"
       variant={variant}
       busy={busy}
+      off={action.menuOff && MENU_OFF_WORDS[action.menuOff]()}
       words={label}
       chevronLabel={
         picks
@@ -328,10 +345,13 @@ export function BuildSplit({
           : m.buildMenuChevron({ button: label })
       }
       menuLabel={m.buildMenuHead({ button: label })}
-      items={buildMenuItems(view, action.id, picks, choose)}
+      items={buildMenuItems(view, action.id, picks, choose, waits)}
       picked={picks !== undefined}
       onClear={() => choose(null)}
-      onOpen={onOpen}
+      onOpen={() => {
+        onOpen();
+        opened();
+      }}
       onPointed={onPointed}
     >
       {children}

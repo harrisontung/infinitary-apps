@@ -289,6 +289,145 @@ describe("what its writer agreed to", () => {
   });
 });
 
+describe("a tagged report with its own thread", () => {
+  const parent = { ...post, channel: SERVER };
+  const starter = { ...parent, thread: { id: target.thread } };
+  const shared = { ...target, thread: parent.channel };
+  const opening = { ...offer, channel: target.thread, replyTo: undefined };
+  const reply = { ...yes, channel: target.thread };
+  const draft = { channel: target.thread, content: "Reply to this if I should file it." };
+  const start = {
+    ...draft,
+    channel: parent.channel,
+    message: post.id,
+    name: "Infinitary feedback",
+  };
+  const check = (options: Check) =>
+    checkWrite({
+      write: "answer",
+      draft,
+      target,
+      saved: saved({ starter, thread: [] }),
+      now: NOW,
+      readAt: new Date(NOW).toISOString(),
+      chat: true,
+      bot: BOT,
+      ...options,
+    }).map(({ check }) => check);
+
+  it("allows one first answer, including after a start with an unknown outcome", () => {
+    for (const inThread of [false, true]) {
+      for (const alreadySent of [false, true]) {
+        const message = inThread ? starter : parent;
+        const legacy = { ...offer, channel: parent.channel };
+        const parentRead = saved({
+          thread: alreadySent && !inThread ? [message, legacy] : [message],
+        });
+        const threadRead = saved({ starter, thread: alreadySent ? [opening] : [] });
+        const mayStart = check({ write: "start", draft: start, target: shared, saved: parentRead });
+        const mayFallback = check({
+          draft: { ...draft, channel: shared.thread, reply_to: post.id },
+          target: shared,
+          saved: parentRead,
+        });
+        expect(mayStart.length === 0).toBe(!inThread && !alreadySent);
+        expect(mayFallback.length === 0).toBe(!inThread && !alreadySent);
+        expect(check({ saved: threadRead })).toEqual(alreadySent ? ["answered"] : []);
+      }
+    }
+    expect(
+      check({
+        saved: saved({
+          starter,
+          thread: [],
+          sent: { total: 1, messages: [{ ...offer, channel: parent.channel }] },
+        }),
+      }),
+    ).toContain("answered");
+    expect(check({ saved: saved({ thread: [post] }) })).toContain("reply");
+    const newer = said(idAt(NOW - 100), ANA, NOW - 100, { channel: target.thread });
+    expect(check({ saved: saved({ starter, thread: [newer] }) })).toContain("newer");
+    const sent = {
+      total: 40,
+      messages: Array.from({ length: 40 }, (_, i) => said(idAt(NOW, i), BOT, NOW)),
+    };
+    expect(
+      check({
+        write: "start",
+        draft: start,
+        target: shared,
+        saved: saved({ thread: [parent], sent }),
+      }),
+    ).toContain("limit");
+  });
+
+  it("takes only the writer's reply to the bot in that thread as consent to file or carry", () => {
+    for (const write of ["issue", "comment"] as const) {
+      for (const question of [
+        opening,
+        { ...opening, author: { id: "another-bot", bot: true } },
+        null,
+      ]) {
+        for (const author of [ANA, BEN]) {
+          for (const replyTo of [opening.id, undefined]) {
+            const agreed = { ...reply, author: { id: author }, replyTo };
+            const thread = question ? [question, agreed] : [agreed];
+            expect(
+              check({
+                write,
+                draft: bugDraft(target),
+                issue: 70,
+                yes: agreed.id,
+                saved: saved({ starter, thread, comments: [] }),
+              }).length === 0,
+            ).toBe(question === opening && author === ANA && replyTo === opening.id);
+          }
+        }
+      }
+    }
+  });
+
+  it("keeps the parent report's mark and tells only its thread, even after later talk", () => {
+    const told = "outcome:5550001";
+    const existing = issueFrom(70, target, POSTED);
+    const body = existing.body!.replace(/<!--.*-->/, writeDiscordMark({ ...target, told: [told] }));
+    const common = {
+      issue: 70,
+      told,
+      saved: saved({ starter, thread: [opening, reply], issues: [{ ...existing, body }] }),
+    };
+    expect(check({ ...common, write: "relay" })).toEqual([]);
+    expect(
+      check({ ...common, write: "relay", draft: { ...draft, channel: parent.channel } }),
+    ).toContain("thread");
+    expect(
+      check({
+        write: "issue",
+        draft: bugDraft(target),
+        yes: reply.id,
+        saved: saved({
+          starter,
+          thread: [opening, reply],
+          issues: [issueFrom(70, shared, POSTED)],
+        }),
+      }),
+    ).toContain("twice");
+    const takenDown = { ...target, message: reply.id };
+    expect(
+      check({
+        ...common,
+        target: takenDown,
+        write: "takedown",
+        draft: {
+          state: "closed",
+          title: "Taken down at its writer's request",
+          body: `The person this came from asked for it to be taken down.\n${writeDiscordMark(target)}`,
+        },
+      }),
+    ).toEqual([]);
+  });
+});
+
 describe("one issue for one matter", () => {
   const twice = { ...target, matter: 2 };
   it("holds a second issue for a matter, and another matter of the thread until it is named beside the first", () => {
@@ -483,7 +622,7 @@ describe("what a send task saved", () => {
     "draft.json": JSON.stringify(bugDraft(target)),
     ...more,
   });
-  const run = (contents: Record<string, string>) => {
+  const run = (contents: Record<string, string>, flags: string[] = []) => {
     const dir = scratchDir("feedback-check-");
     for (const [name, text] of Object.entries(contents)) writeFileSync(join(dir, name), text);
     const args = [
@@ -501,6 +640,7 @@ describe("what a send task saved", () => {
       "2026-12-20T12:00:00Z",
       "--yes",
       yes.id,
+      ...flags,
     ];
     return spawnSync(process.execPath, ["scripts/intake/feedback-check.mjs", ...args], {
       encoding: "utf8",
@@ -515,6 +655,22 @@ describe("what a send task saved", () => {
     const again = run(files({ "filed-1.txt": JSON.stringify(filed) }));
     expect(again.stdout).toContain("already issue #70");
     expect(again.status).toBe(1);
+  });
+
+  it("reads an attached thread and its report from separate Discord reads", () => {
+    const child = [
+      { ...yes, channel: post.id },
+      { ...offer, channel: post.id, replyTo: undefined },
+    ];
+    const contents = files({
+      "thread-1.txt": fenced(child),
+      "starter-1.txt": fenced({ ...post, channel: SERVER, thread: { id: post.id } }),
+    });
+    const flags = ["--chat", "--bot", BOT];
+    expect(run(contents, flags).status).toBe(0);
+    const missing = run(files({ "thread-1.txt": fenced(child) }), flags);
+    expect(missing.stdout).toContain("Held (yes)");
+    expect(missing.status).toBe(1);
   });
 
   it.each([

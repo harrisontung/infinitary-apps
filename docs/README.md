@@ -92,6 +92,7 @@ New migrations grow the same way (`src/core/storage/migration-steps/README.md`).
   its clone and what crosses.
 - `fseventsd.md`: Mac file change service readings, consent to restart, the opt-in automatic restart and session recovery.
 - `heavy-runs.md`: declared heavy runs and the load line on the computer that runs them.
+- `paced-downloads.md`: a crewmate's large download, which gives way while someone uses its computer.
 - `macos-privacy.md`:
   the questions macOS asks about a crewmate's program on any Mac that runs work,
   the watch that shows them and ends a command nobody is there to answer for,
@@ -120,6 +121,7 @@ New migrations grow the same way (`src/core/storage/migration-steps/README.md`).
 - `crew-orbits.md`: the crew's orbital formation around the first mate.
 - `composer.md`: the composer's keys, growth, paste and recall.
 - `keyboard.md`: keyboard commands, the catalog, scopes, the resolver, command search, key hints and a new feature's keys.
+- `terminals.md`: a terminal inside the app: where its shell and screen live, what a window reads and draws, what is kept, and a step run in its own card.
 - `card-overlay.md`: the card overlay, a system-wide key on a Mac and on Windows that shows the card stack over a full-screen app or game.
 - `first-launch.md`: the first launch.
 - `translucent-window.md`: the translucent window and what stays opaque.

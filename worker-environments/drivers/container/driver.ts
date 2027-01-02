@@ -18,7 +18,14 @@ import {
 } from "../../lib/protocol.ts";
 import type { Handlers } from "../../lib/serve.ts";
 import { type Ledger, nameOf } from "./ledger.ts";
-import type { Found, Mount, NewContainer, Runtime, RuntimeHost } from "./runtimes.ts";
+import {
+  alive,
+  type Found,
+  type Mount,
+  type NewContainer,
+  type Runtime,
+  type RuntimeHost,
+} from "./runtimes.ts";
 
 export const DRIVER_VERSION = "0.1.0";
 
@@ -43,7 +50,7 @@ const REMOVAL_LOOKS = 100;
 const KEEPER = `
 trap 'exit 0' TERM INT
 trap 'end=$(($(date +%s) + $1))' USR1
-end=$(($(date +%s) + $1))
+end=$(($(date +%s) + $1 + $2))
 while [ "$1" = 0 ] || [ "$(date +%s)" -lt "$end" ]; do
   left=$((end - $(date +%s)))
   { [ "$1" = 0 ] || [ "$left" -gt 30 ]; } && left=30
@@ -52,13 +59,21 @@ while [ "$1" = 0 ] || [ "$(date +%s)" -lt "$end" ]; do
 done
 `;
 
+/** Getting ready takes from the lease only after this long, so that a create nobody finished ends too. */
+const READYING_SECONDS = 900;
+
 /**
- * Makes the workspace folder. With no network a runtime leaves the container's
+ * Makes the workspace folder, and gives it and each folder made on the way to
+ * it to $2, the image's own user, who may make none at the root and works in
+ * them and beside them. With no network a runtime leaves the container's
  * own name out of the hosts file, and then each program that looks it up, as
  * git does for a commit, waits seconds for a name server that is not there.
  */
 const FIRST_COMMAND = `
-mkdir -p -- "$1" || exit 1
+made=
+at=$1
+until [ -d "$at" ]; do made=$at; at=\${at%/*}; at=\${at:-/}; done
+[ -z "$made" ] || { mkdir -p -- "$1" && chown -R "$2" "$made"; } || exit 1
 grep -qsw -- "$(hostname)" /etc/hosts || echo "127.0.0.1 $(hostname)" >>/etc/hosts
 exit 0
 `;
@@ -128,6 +143,7 @@ export class ContainerDriver {
         await this.destroy(id, owner);
         return {};
       },
+      "environment/stop": ({ id, owner }) => this.stop(id, owner),
       "environment/start": ({ id, owner }) => this.start(id, owner),
       "environment/pause": ({ id, owner }) => this.pause(id, owner),
       "environment/resume": ({ id, owner }) => this.resume(id, owner),
@@ -140,6 +156,7 @@ export class ContainerDriver {
   }
 
   #facts(host: RuntimeHost): DriverFacts {
+    const { shares = true } = this.#runtime;
     return {
       protocolVersion: PROTOCOL_VERSION,
       driver: { name: this.#runtime.name, version: DRIVER_VERSION },
@@ -149,14 +166,14 @@ export class ContainerDriver {
       capabilities: {
         base: ["image"],
         exec: { liveInput: true },
-        workspace: ["shared", "inside"],
-        folders: true,
-        egress: ["none", "open"],
+        workspace: shares ? ["shared", "inside"] : ["inside"],
+        folders: shares,
+        egress: host.hasNetwork === false ? ["none"] : ["none", "open"],
         lease: "environment",
         paid: false,
         setup: true,
         disk: false,
-        methods: ["environment/start", "lease/renew"],
+        methods: ["environment/stop", "environment/start", "lease/renew"],
         ...host.capabilities,
       },
     };
@@ -223,7 +240,7 @@ export class ContainerDriver {
       env: { WORKENV_WORKSPACE: want.workspace.path },
       labels: { [OWNER]: encoded(facts.owner), [FACTS]: encoded(JSON.stringify(facts)) },
       script: KEEPER,
-      args: [String(spec.lease?.seconds ?? 0)],
+      args: [String(spec.lease?.seconds ?? 0), String(READYING_SECONDS)],
     };
 
     const claim = { id, owner: facts.owner, digest: facts.specDigest };
@@ -293,7 +310,7 @@ export class ContainerDriver {
   }
 
   async #prepare(
-    { id, workspace }: Facts,
+    { id, workspace, leaseSeconds }: Facts,
     { handle }: Found,
     spec: EnvironmentSpec,
     shares: readonly Share[],
@@ -309,12 +326,16 @@ export class ContainerDriver {
       await this.#runAsPerson(id, handle, workspace.mode === "inside" ? workspace.path : "");
     }
     if (spec.setup?.length) await this.#setup(id, handle, workspace.path, spec.setup);
+    // Getting here can take longer than the whole lease, which is none of the orchestrator's time.
+    if (leaseSeconds) await this.#leaseAnew(id, handle, leaseSeconds);
     await this.#ledger.mark(id, "ready");
   }
 
   async #firstCommand(handle: string, path: string): Promise<void> {
     if (this.#runtime.prepare) return this.#runtime.prepare(handle, path);
-    const { code, stderr } = await this.#runtime.run(handle, FIRST_COMMAND, [path]);
+    const user = await this.#runtime.run(handle, 'echo "$(id -u):$(id -g)"');
+    const args = [path, user.stdout.trim()];
+    const { code, stderr } = await this.#runtime.run(handle, FIRST_COMMAND, args, true);
     if (code !== 0) throw providerFailed(`the first command: ${stderr.trim()}`, true);
   }
 
@@ -344,7 +365,7 @@ export class ContainerDriver {
 
   async #runAsPerson(id: string, handle: string, workspace: string): Promise<void> {
     const user = [process.getuid?.(), process.getgid?.()].map(String);
-    const added = await this.#runtime.run(handle, ADD_USER, [...user, workspace]);
+    const added = await this.#runtime.run(handle, ADD_USER, [...user, workspace], true);
     if (added.code !== 0) throw providerFailed(`adding the user: ${added.stderr.trim()}`, true);
     await this.#ledger.mark(id, "user", user.join(":"));
   }
@@ -353,11 +374,14 @@ export class ContainerDriver {
     if (!(await this.#ledger.mark(id, "setup", String(process.pid)))) {
       const holder = Number(await this.#ledger.marked(id, "setup"));
       if (alive(holder)) throw providerFailed("another process is running its setup", true);
-      await this.#fail(id, { kind: "provider", message: "its setup was cut short", retry: false });
+      await this.#fail(id, cutShort("the process that ran it ended"));
     }
     for (const command of commands) {
       const script = 'cd -- "$1" && exec /bin/sh -c "$2"';
-      const { code, stderr } = await this.#runtime.run(handle, script, [path, command]);
+      // How far one got whose end never came is not known, and no command is run twice.
+      const { code, stderr } = await this.#runtime
+        .run(handle, script, [path, command])
+        .catch((error: Error) => this.#fail(id, cutShort(error.message)));
       if (code === 0) continue;
       const message = `${command} ended with ${code}: ${stderr.trim().slice(-500)}`;
       await this.#fail(id, { kind: "spec", field: "setup", message });
@@ -448,6 +472,23 @@ export class ContainerDriver {
     }
   }
 
+  /** Ends every program inside and keeps the files, for a later start. A stopped one is left as it is. */
+  async stop(id: string, owner: string): Promise<Environment> {
+    await this.#refuseDestroyed(id);
+    const { found } = await this.#owned(id, owner);
+    if (found.paused) throw refused("id", "this environment is paused");
+    await this.#refuseUnready(id);
+    if (!found.running) return this.get(id);
+    return this.#changed(id, async () => {
+      try {
+        await this.#runtime.stop(found.handle);
+      } catch (error) {
+        // Another caller's stop, or its lease, can end it first.
+        if ((await this.#runtime.inspect(nameOf(id)))?.running) throw error;
+      }
+    });
+  }
+
   /** Starts a stopped environment again with everything in it, and its lease anew. A running one is left as it is. */
   async start(id: string, owner: string): Promise<Environment> {
     await this.#refuseDestroyed(id);
@@ -460,6 +501,7 @@ export class ContainerDriver {
       await this.#runtime.start(found.handle);
       // A runtime can write the hosts file anew at each start.
       await this.#firstCommand(found.handle, facts.workspace.path);
+      if (facts.leaseSeconds) await this.#leaseAnew(id, found.handle, facts.leaseSeconds);
     });
   }
 
@@ -518,24 +560,25 @@ export class ContainerDriver {
     await this.#refuseDestroyed(id);
     const { found, facts } = await this.#owned(id, owner);
     if (!facts.leaseSeconds) throw refused("id", "this environment has no lease");
-    const end = after(facts.leaseSeconds);
-    const { code } = await this.#runtime.run(found.handle, "kill -USR1 1");
-    if (code !== 0) throw refused("id", "this environment has stopped");
-    await this.#ledger.setLeaseEnd(id, end);
+    await this.#leaseAnew(id, found.handle, facts.leaseSeconds);
     return this.get(id);
   }
-}
 
-const after = (seconds: number) => new Date(Date.now() + seconds * 1000).toISOString();
-
-function alive(pid: number): boolean {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (error) {
-    return (error as NodeJS.ErrnoException).code === "EPERM";
+  async #leaseAnew(id: string, handle: string, seconds: number): Promise<void> {
+    const end = after(seconds);
+    const { code } = await this.#runtime.run(handle, "kill -USR1 1", [], true);
+    if (code !== 0) throw refused("id", "this environment has stopped");
+    await this.#ledger.setLeaseEnd(id, end);
   }
 }
+
+const cutShort = (why: string): Failure => ({
+  kind: "provider",
+  message: `its setup was cut short: ${why}`,
+  retry: false,
+});
+
+const after = (seconds: number) => new Date(Date.now() + seconds * 1000).toISOString();
 
 async function refuseUnshareable({ field, source, path }: Share): Promise<void> {
   const folder = isAbsolute(source) && (await stat(source).catch(() => undefined))?.isDirectory();

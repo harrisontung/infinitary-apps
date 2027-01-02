@@ -354,33 +354,70 @@ export class Router {
     prompt: string,
     shape: WorkShape,
     options: PreparedRouteOptions,
+    { mayWait = false }: { mayWait?: boolean } = {},
   ): RouteResult {
-    return this.commit(taskId, this.preview(prompt, shape, { ...options, taskId }));
+    const evaluation = this.preview(prompt, shape, { ...options, taskId });
+    return mayWait ? this.propose(taskId, evaluation) : this.commit(taskId, evaluation);
   }
 
   /** Record the preview chosen by atomic placement, never another speculative candidate. */
   commit(taskId: string, evaluation: RoutePreview): RouteResult {
-    const {
-      result,
-      reasons,
-      candidates,
-      accountId,
-      selection,
-      spentAt,
-      creditsAt,
-      spentOn,
-      named,
-      unplaced,
-    } = evaluation;
+    this.announce(evaluation);
+    return this.record(taskId, evaluation);
+  }
+
+  /** A start's decisions not recorded, by the result handed out (`propose`), until the start claims one. */
+  private readonly proposed = new WeakMap<
+    RouteResult,
+    { taskId: string; evaluation: RoutePreview }
+  >();
+
+  /**
+   * The decision for a start that may still have to wait, and is made again at
+   * each look while it does. One that differs from the task's newest record in
+   * what its wait depends on is recorded now; one that does not is recorded
+   * only once the start claims it (`claimed`), so a wait of days keeps the
+   * rows it began with. The model alone is no difference: models without an
+   * allowance take turns by these rows, so each look's row would hand the next
+   * look another one.
+   */
+  propose(taskId: string, evaluation: RoutePreview): RouteResult {
+    this.announce(evaluation);
+    const { result, named } = evaluation;
+    const newest = this.options.decisions.latestRouting(taskId);
+    const same =
+      newest !== undefined &&
+      newest.bucket === result.bucket &&
+      newest.rule === result.rule &&
+      newest.served === servedOf(result) &&
+      (newest.named ?? false) === (named?.served ?? false);
+    if (!same) return this.record(taskId, evaluation);
+    this.proposed.set(result, { taskId, evaluation });
+    return result;
+  }
+
+  /** The start goes ahead on this decision: records it, unless it was recorded as it was made. */
+  claimed(routed: RouteResult): void {
+    const kept = this.proposed.get(routed);
+    if (!kept) return;
+    this.proposed.delete(routed);
+    this.record(kept.taskId, kept.evaluation);
+  }
+
+  private announce({ spentAt, creditsAt, spentOn }: RoutePreview): void {
     if (spentAt && spentAt.length > 0) this.options.onSpentAt?.(spentAt, spentOn);
     if (creditsAt && creditsAt.length > 0) this.options.onCreditsAt?.(creditsAt, spentOn);
+  }
+
+  private record(taskId: string, evaluation: RoutePreview): RouteResult {
+    const { result, reasons, candidates, accountId, selection, named, unplaced } = evaluation;
     this.options.decisions.recordRouting({
       taskId,
       provider: result.choice?.provider ?? null,
       model: result.choice?.id ?? null,
       bucket: result.bucket,
       rule: result.rule,
-      served: result.choice ? (result.servedBucket ?? result.bucket) : null,
+      served: servedOf(result),
       reasons,
       ...((candidates && candidates.length > 0) || accountId || selection || named
         ? {
@@ -483,7 +520,7 @@ export class Router {
     const contained = options.taskId ? this.options.contained?.(options.taskId) : null;
     const enters = <T extends { provider: string }>(models: T[]): T[] =>
       contained
-        ? models.filter((model) => providerEnters(servedProviderOf(model.provider)))
+        ? models.filter((model) => providerEnters(servedProviderOf(model.provider), contained))
         : models;
     const kept = <T extends { provider: string; id: string }>(models: T[]): T[] =>
       models.filter(
@@ -1048,6 +1085,11 @@ function creditsAtLevel(
   const chosen = catalog.find((model) => servedModelKey(model) === servedModelKey(choice));
   if (chosen?.onCredits !== true) return {};
   return { creditsAt: [choice.provider], ...(pool?.deviceId ? { spentOn: pool.deviceId } : {}) };
+}
+
+/** The level a decision's record says serves the task; null when it chose no model. */
+function servedOf(result: RouteResult): Slot | null {
+  return result.choice ? (result.servedBucket ?? result.bucket) : null;
 }
 
 /** Premium asks and escalation keep the supervisor's existing never-downward gate. */

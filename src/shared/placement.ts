@@ -24,6 +24,7 @@ import {
 import { loadDemandSchema } from "./load";
 import { projectBlockSchema } from "./projectBlocks";
 import { computerResourceReadingSchema, RESOURCE_READ_TIMEOUT_MS } from "./resources";
+import { CLOUD } from "./runsIn";
 import { computerSignInsSchema } from "./signIns";
 
 /** How long a crewmate's words on what its sandbox lacks may be: they are quoted inside one line. */
@@ -321,6 +322,10 @@ export const committedPlacementSchema = z.object({
 });
 export type CommittedPlacement = z.infer<typeof committedPlacementSchema>;
 
+/** The computer a commitment binds its task to: null is the first mate's own, whose crewmate also runs work in a cloud sandbox. */
+export const placementDevice = ({ computerId }: Pick<PlacementSnapshot, "computerId">) =>
+  computerId === CLOUD ? null : computerId;
+
 type PlacementReasonOf = Pick<
   PlacementSnapshot,
   "computerId" | "computerName" | "basis" | "picked" | "oneTask" | "anyway"
@@ -334,7 +339,12 @@ type PlacementReasonOf = Pick<
  * names it (`placesAs`).
  */
 export function placementReasonSaid(snapshot: PlacementReasonOf): Said {
-  const computer = snapshot.computerId === null ? PLACE_SAID.this : snapshot.computerName;
+  const computer =
+    snapshot.computerId === null
+      ? PLACE_SAID.this
+      : snapshot.computerId === CLOUD
+        ? saidPart("placeCloudSandbox")
+        : snapshot.computerName;
   if (snapshot.picked?.direction)
     return said("placeDirectedChose", { computer, direction: snapshot.picked.direction });
   if (snapshot.anyway) return said("placeChoseAnyway", { computer });
@@ -563,7 +573,7 @@ export function placementHoursWait(
 export const placementWaitKindSchema = z.enum(["model", "room", "other"]);
 export type PlacementWaitKind = z.infer<typeof placementWaitKindSchema>;
 
-/** What a computer refused only for room is short of: the Mac's memory level where macOS says one, else memory or processors. */
+/** What a computer refused only for room is short of: the computer's memory level where it reads one above normal, else memory or processors. */
 export const roomShortSchema = z.enum(["critical", "warning", "memory", "processor"]);
 export type RoomShort = z.infer<typeof roomShortSchema>;
 
@@ -628,6 +638,22 @@ function onlyFor(
   );
 }
 
+/**
+ * Why nothing read from a computer in reach can decide a start: it did not
+ * answer within the limit, its read failed, its connection was made anew since
+ * it was asked, or what it said is old.
+ */
+export type PlacementUnread = "unanswered" | "failed" | "reconnected" | "old";
+
+/** What one `PlacementUnread` says once: with nothing read, a computer is refused for each of these. */
+const UNREAD_REJECTIONS: readonly PlacementRejection[] = [
+  "platform-unknown",
+  "tool-unknown",
+  "project-unknown",
+  "model-unknown",
+  "physical-computer-unknown",
+];
+
 /** One compared computer, as a wait reads it. */
 export type PlacementWaitRow = {
   /** The computer's name, as Task Details writes it. */
@@ -635,6 +661,8 @@ export type PlacementWaitRow = {
   /** This computer: a wait for it says so in the reader's words, never by `name`. */
   here?: true | undefined;
   rejections: readonly PlacementRejection[];
+  /** Why nothing read from it counted, named in place of what is then unknown of it. */
+  unread?: PlacementUnread | undefined;
   /** The core's one reach reading; absent for this Mac. Out of reach reads connecting while it is connecting. */
   reach?: ComputerReach | undefined;
   /** It is being updated (`DeviceView.updating`): out of reach reads updating. */
@@ -729,9 +757,12 @@ export function placementWait(
     )
     .sort((a, b) => a.at - b.at)[0];
   if (opening) return placementHoursWait(opening.name, opening.at);
-  const [first, ...rest] = rows.flatMap((row) =>
-    row.rejections.map((reason) => reasonPart(reason, row)),
-  );
+  const [first, ...rest] = rows.flatMap((row) => {
+    if (!row.unread || row.rejections.length === 0)
+      return row.rejections.map((reason) => reasonPart(reason, row));
+    const known = row.rejections.filter((reason) => !UNREAD_REJECTIONS.includes(reason));
+    return [row.unread, ...known].map((reason) => reasonPart(reason, row));
+  });
   return first ? waitSaid("other", saidList([first, ...rest])) : UNCOMPARED_WAIT;
 }
 
@@ -811,10 +842,14 @@ const REASON_SAID = {
     named: "placeReasonModelPreferredElsewhere",
     here: "placeReasonModelPreferredElsewhereHere",
   },
+  unanswered: { named: "placeReasonUnanswered", here: "placeReasonUnansweredHere" },
+  failed: { named: "placeReasonFailed", here: "placeReasonFailedHere" },
+  reconnected: { named: "placeReasonReconnected" },
+  old: { named: "placeReasonOld", here: "placeReasonOldHere" },
   "cpu-busy": { named: "placeReasonCpuBusy", here: "placeReasonCpuBusyHere" },
   "memory-busy": { named: "placeReasonMemoryBusy", here: "placeReasonMemoryBusyHere" },
 } as const satisfies Record<
-  PlacementRejection | AwayReason,
+  PlacementRejection | PlacementUnread | AwayReason,
   { named: MessageName; here?: BareMessage }
 >;
 
@@ -824,7 +859,7 @@ function awayReason(row: PlacementWaitRow): "out-of-reach" | AwayReason {
   return row.reach === "connecting" ? "connecting" : "out-of-reach";
 }
 
-function reasonPart(reason: PlacementRejection, row: PlacementWaitRow): SaidPart {
+function reasonPart(reason: PlacementRejection | PlacementUnread, row: PlacementWaitRow): SaidPart {
   const messages: { named: MessageName; here?: BareMessage } =
     REASON_SAID[reason === "out-of-reach" ? awayReason(row) : reason];
   return row.here && messages.here
@@ -946,7 +981,9 @@ export function placementCandidateLines(snapshot: PlacementSnapshot): string[] {
             ) ||
             (snapshot.basis
               ? "compatible; the basis computer was preferred"
-              : "compatible, with less room to start");
+              : snapshot.computerId === CLOUD
+                ? "compatible"
+                : "compatible, with less room to start");
       const capacity = candidate.remaining
         ? ` After pending work: ${candidate.remaining.cpu.toFixed(1)} CPUs and ${gib(candidate.remaining.memoryBytes)} GiB memory available.`
         : "";

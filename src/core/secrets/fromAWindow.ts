@@ -27,6 +27,9 @@ export const SIGNED_SECRET_UPKEEP = "signed-secret-upkeep" as ContractChangeName
 export const LINUX_SEALED_SECRETS = "linux-sealed-secrets" as ContractChangeName;
 export const LINUX_TPM_ACCESS = "linux-tpm-access" as ContractChangeName;
 
+/** The keyring password typed on a phone, and what it reads of the store (`keyring-from-phone.md`). */
+export const KEYRING_FROM_PHONE = "keyring-from-phone" as ContractChangeName;
+
 export const PAIRED_SECRET_COPY = "paired-secret-copy" as ContractChangeName;
 
 export const SECRETS_FROM_A_VIEW = "secrets-from-a-view" as ContractChangeName;

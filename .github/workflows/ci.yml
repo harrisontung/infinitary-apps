@@ -1784,7 +1784,7 @@ jobs:
       # The run-root regression starts real Vitest Chromium too.
       - uses: ./.github/actions/browser-chromium
       - uses: ./.github/actions/linux-test-tools
-      - run: pnpm test --project integration --shard="$SHARD/$SHARDS"
+      - run: pnpm test --project integration --project integration-alone --shard="$SHARD/$SHARDS"
         shell: *own-session
         env:
           SHARD: ${{ matrix.shard }}

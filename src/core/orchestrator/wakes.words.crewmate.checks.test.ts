@@ -1,6 +1,6 @@
 /**
- * The words of the wakes a crewmate hears about checks: a repair assessed, a
- * main check observed, checks settled, a run watched and a job that exited
+ * The words of the wakes a crewmate hears about checks: a repair assessed or
+ * ended late, a main check observed, checks settled, a run watched and a job that exited
  * (INF-2625's plan, the wakes row; `tests/helpers/wakeWords.ts` says why),
  * byte for byte.
  */
@@ -70,6 +70,34 @@ const CASES: WordsCases<CrewmateChecksWakeKind> = {
       wake: { facts: { kind: "repair-assessed", head: "4be7c1d90a2f", verdict: "failed" } },
       words:
         "An independent assessment of your repair at 4be7c1d90a2f did not finish, so the captain's kept merge approval ended and they decide again. Drive the checks green on the change as it is now and put up a new merge card; do not declare the repair again.",
+    },
+  ],
+  "repair-ended-late": [
+    {
+      name: "with the answer its call would have had",
+      wake: {
+        facts: {
+          kind: "repair-ended-late",
+          from: "7f8d2e74860e",
+          to: "efd88abebd1e",
+          answer: "Repair declaration refused: toHead must be the head pushed there.",
+        },
+      },
+      words:
+        "The repair you declared from 7f8d2e74860e to efd88abebd1e has ended, after your infinitary-change-axi check call stopped waiting. Its answer:\n\nRepair declaration refused: toHead must be the head pushed there.",
+    },
+    {
+      name: "stopped without an answer",
+      wake: {
+        facts: {
+          kind: "repair-ended-late",
+          from: "7f8d2e74860e",
+          to: "efd88abebd1e",
+          stopped: "it had not ended after 60 minutes, at checking the commits that arrived",
+        },
+      },
+      words:
+        "The repair you declared from 7f8d2e74860e to efd88abebd1e has ended, after your infinitary-change-axi check call stopped waiting, without an answer: it had not ended after 60 minutes, at checking the commits that arrived. Read your task with infinitary-task-axi tasks to see whether the repair is recorded, and declare it again only if it is not. If it ends this way twice, report it as a blocker.",
     },
   ],
   "main-check-observed": [

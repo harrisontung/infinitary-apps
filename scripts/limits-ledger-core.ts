@@ -3,6 +3,13 @@ import { outside, physical, record } from "./limits-ledger.ts";
 
 /** The part of LIMITS for `src/core`. */
 export const CORE_LIMITS: Record<string, Record<string, LimitEntry>> = {
+  // A shell may write forever, and its screen is memory on the computer that
+  // runs it (docs/terminals.md, "Nothing lost, nothing twice").
+  "src/core/terminals/terminals.ts": {
+    LIMITS: physical(
+      "a window further back than the kept characters gets the kept screen and its lines whole, a shell that writes faster than they are drawn waits, and the end of an ended terminal's output stays in its step's thread",
+    ),
+  },
   // Chromium keeps the single-instance lock's socket in the temporary folder
   // on Linux (docs/saved-data/temporary-folder.md).
   "src/core/storage/temporaryFolder.ts": {
@@ -205,6 +212,11 @@ export const CORE_LIMITS: Record<string, Record<string, LimitEntry>> = {
   "src/core/placed/diskBrakeWindow.ts": {
     DISK_BRAKE_FLOOR_BYTES: physical("the approved free disk space floor for pausing a sustained writer"),
   },
+  "src/core/placed/linuxPressure.ts": {
+    LINUX_SHORT_MAX_BYTES: physical(
+      "a Linux computer with less available memory reads short: new heavy runs wait and the first mate hears; runs start again once memory is freed",
+    ),
+  },
   "src/core/placed/lineDisk.ts": {
     LINE_DISK_MAX_AGE_MS: record(
       "an older disk reading holds no heavy run, as a computer whose disk cannot be read; the next fresh reading under the floor holds new runs again",
@@ -365,14 +377,22 @@ export const CORE_LIMITS: Record<string, Record<string, LimitEntry>> = {
     DID_NAME_MAX: physical("clipped with an ellipsis on the line; the action itself is unchanged"),
   },
   "src/core/browser/diagnostics.ts": {
-    TEXT_MAX: physical("clipped; the rest of the console line or address is not kept"),
+    TEXT_MAX: physical("a console line is clipped and its rest not kept; an address is kept to 4,096 characters, hidden, then clipped where it is shown"),
+  },
+  "src/core/browser/hiddenValues.ts": {
+    HEAD_MIN: physical(
+      "a shorter value is always remembered whole; a longer one past the lengths kept is known by at least this much of its start, and what follows reads hidden",
+    ),
+    VALUE_MIN: physical(
+      "a shorter value is not remembered, since it is too often an ordinary number; it still reads hidden where the page's words show it",
+    ),
   },
   "src/core/browser/outline.ts": {
     FULL_TEXT_MAX: physical("clipped; the answer counts the characters left unread, no way on"),
     NAME_MAX: physical("cut short and marked so; snapshot @ref reads the passage in full"),
   },
   "src/core/browser/pageNotices.ts": {
-    NOTICE_MAX: physical("clipped with an ellipsis; the rest of the notice is not kept"),
+    NOTICE_MAX: physical("clipped with an ellipsis where it is shown; up to 4,096 characters are kept until then, so a key is hidden whole first"),
   },
   "src/core/browser/siteAsks.ts": {
     REACH_QUEUE_MAX: physical(

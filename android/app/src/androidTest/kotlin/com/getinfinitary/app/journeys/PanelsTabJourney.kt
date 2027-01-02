@@ -144,7 +144,11 @@ class PanelsTabJourney : TalkJourney() {
         mark.tapWhenStill()
         val retry = requireVisible(By.res("panel-status-phone-tally/retry"), "the details' Retry", 20_000)
         picture("panels-stopped-details")
-        retry.tapWhenStill()
+        // INF-20467's plan: only the computer can restart the work, so Retry shows it is working until the answer.
+        whileHeld("inf:plugins:retry", press = { retry.tapWhenStill() }) {
+            requireWords(By.res("panel-status-phone-tally/retry"), "Working…", "Retry at the tap")
+            picture("panels-retry-working")
+        }
         requireThat(waitForGone(By.res("panel-status-phone-tally"), 30_000), "Retry took the dot away")
         var retried = JSONObject()
         requireSoon("Retry lifted the stop on the computer: $retried") { retried = home("panel-state", method = "GET"); retried.isNull("stopped") }

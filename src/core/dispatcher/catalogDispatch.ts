@@ -23,7 +23,11 @@ import {
   parseInvokeRequest,
   type WorkInvokeChannel,
 } from "@shared/ipc";
-import type { KnowledgeDirectionChange, KnowledgeDirectionHeard } from "@shared/knowledge";
+import {
+  type KnowledgeDirectionChange,
+  type KnowledgeDirectionHeard,
+  standsAsYes,
+} from "@shared/knowledge";
 import { PANEL_LINE_WORDS, panelProjectsWords } from "@shared/panelActions";
 import {
   arrangePanels,
@@ -55,6 +59,7 @@ import { keepSeveralTimes } from "../connection/automationCompatibility";
 import { contractChange } from "../connection/contractChanges";
 import type { CoreServices } from "../coreServices";
 import { unstepped } from "../freeze/passSteps";
+import type { DirectionBy } from "../knowledge/directions";
 import { appPanelGatesOf } from "../personal/appPanelsServed";
 import { actionValue } from "../pi/appTools";
 import { listSurfaces, type SurfaceView } from "../pi/personalizeTool";
@@ -72,8 +77,8 @@ export type CoreHandlers = {
 
 /**
  * Where the captain's words for a direction change were heard is who asked,
- * never what the request says (docs/knowledge.md, "Heard from the
- * captain"): the captain's own window, or the words the first mate cited,
+ * never what the request says (docs/knowledge.md, "Where a direction
+ * was heard"): the captain's own window, or the words the first mate cited,
  * which `heardDirection` checked before the actor carried them. The first
  * mate's own Start now also wakes it when it fails (docs/forge.md, "Batch
  * controls"); the captain's shows on the panel alone.
@@ -86,14 +91,46 @@ export function heardFromActor<A extends readonly unknown[]>(
   if (channel === "inf:repos:batch-control" && actor.kind === "firstmate")
     return [...args, true] as unknown as A;
   if (channel !== "inf:knowledge:direction:set") return args;
-  const { heard: _claimed, ...change } = args[0] as KnowledgeDirectionChange;
+  const { heard: _claimed, ...change } = args[0] as KnowledgeDirectionChange & { heard?: unknown };
   const heard: KnowledgeDirectionHeard | undefined =
-    actor.kind === "captain" ? { from: "window" } : actor.heard;
-  // The words' time follows the request, off the published contract.
-  return [
-    heard ? { ...change, heard } : change,
-    actor.kind === "captain" ? undefined : actor.heardAt,
-  ] as unknown as A;
+    actor.kind === "captain"
+      ? actor.pressed
+        ? { from: "card", ...actor.pressed }
+        : { from: "window" }
+      : actor.heard;
+  const marked = heard && change.op !== "confirm" ? { ...change, heard } : change;
+  return [marked, directionBy(change.op, actor)] as unknown as A;
+}
+
+/**
+ * Whose click stands behind a direction change (`StandingDirections.change`):
+ * the press on the app's own card, the captain's own words typed in the
+ * window, or the first mate's citation of a click on a card that showed the
+ * exact words. A window's request to confirm or resume names no words it
+ * showed, so only the card's press does either.
+ */
+function directionBy(op: KnowledgeDirectionChange["op"], actor: ActionActor): DirectionBy {
+  if (actor.kind === "captain") {
+    if (actor.pressed) return { confirm: { from: "card", ...actor.pressed } };
+    return op === "add" || op === "revise" || op === "retire"
+      ? { confirm: { from: "window" } }
+      : {};
+  }
+  const ask = {
+    ...(actor.heardAt === undefined ? {} : { heardAt: actor.heardAt }),
+    ...(actor.heard && actor.asksOn ? { ask: actor.asksOn } : {}),
+  };
+  if (actor.clickedAt !== undefined && actor.heard?.card)
+    return {
+      ...ask,
+      clickedAt: actor.clickedAt,
+      confirm: {
+        from: "card",
+        card: actor.heard.card,
+        ...(actor.heard.title ? { title: actor.heard.title } : {}),
+      },
+    };
+  return ask;
 }
 
 /**
@@ -659,18 +696,33 @@ export function createCatalogDispatch({
       } else if (name === "private-site-allow") {
         trail(name, { site: addedPrivateSite(before.get(name), after) }, actor);
       } else if (name === "direction") {
-        const { op, direction, wasHeard } = result as InvokeResponse<"inf:knowledge:direction:set">;
-        trail(
-          name,
-          {
-            op,
-            text: direction.text,
-            heard: Boolean(direction.heard),
-            wasHeard: Boolean(wasHeard),
-          },
-          actor,
-        );
-        services.corrections?.cases.saved(direction.id);
+        const changed = result as InvokeResponse<"inf:knowledge:direction:set">;
+        const { op, direction, was, waits, waiting } = {
+          ...changed,
+          waiting: changed.direction.waiting,
+        };
+        if (!changed.unchanged)
+          for (const row of changed.confirmed ?? [direction])
+            trail(
+              name,
+              {
+                op,
+                // While a change waits, the direction keeps its old words and the ask holds the new ones.
+                text: waits && op === "revise" ? (waiting?.text ?? row.text) : row.text,
+                ...(was && op === "revise" ? { from: was.text } : {}),
+                moved:
+                  waits === true ||
+                  was?.scope !== row.scope ||
+                  was?.until?.taskId !== row.until?.taskId,
+                confirmed: standsAsYes(row),
+                wasConfirmed: was?.confirmed === true,
+                paused: row.paused !== undefined && was?.paused !== true,
+                waits: waits === true,
+              },
+              actor,
+            );
+        for (const row of changed.confirmed ?? [direction])
+          services.corrections?.cases.saved(row.id);
       } else if (name === "crew-reasoning") {
         trail(name, { key: args[0], slot: args[1], level: args[2] }, actor);
       } else if (name === "crew-slots-reset") {

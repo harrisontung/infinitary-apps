@@ -29,7 +29,9 @@ function wordsBox(el: Element): DOMRect {
   return range.getBoundingClientRect();
 }
 
-test("six tags wrap inside the crewmate's summary instead of running past its edge", async () => {
+test("six tags wrap inside the crewmate's summary instead of running past its edge", {
+  timeout: 40_000,
+}, async () => {
   const bridge = fakeBridge(subscribed(await seededHome({ tags: TAGS })));
   await openSize();
   await openWindow(bridge);

@@ -3,12 +3,15 @@ import { HomeMate } from "../app/HomeMate";
 import { HomePrompt } from "../app/HomePrompt";
 import { HomeScreen } from "../app/HomeScreen";
 import { useShellStore } from "../app/store";
+import { useAnyCallOn } from "../call/callController";
+import { useCallElsewhere } from "../call/callElsewhere";
 import { PhoneActivity } from "./PhoneActivity";
 import { PhoneBar } from "./PhoneBar";
 import { PhoneFilter } from "./PhoneFilter";
 import { PhonePanels, PhoneTasksEmpty, usePhonePanels } from "./PhonePanels";
 import { PhoneSaveNotice } from "./PhoneSaveNotice";
 import { followOpened, type PhoneTab, stageShown, usePhoneStore } from "./phoneStore";
+import { followReading, holdBars } from "./reading";
 import { PhoneSettings } from "./settings/PhoneSettings";
 import { followSwipes } from "./swipes";
 import "./phone.css";
@@ -42,6 +45,12 @@ export function PhoneShell({ focusHandled }: { focusHandled: RefObject<number> }
   }, [tab, chosen, show]);
   useEffect(() => followOpened(), []);
   useEffect(() => followSwipes(), []);
+  useEffect(() => followReading(), []);
+  const callHere = useAnyCallOn();
+  const onCall = useCallElsewhere() !== null || callHere;
+  useEffect(() => holdBars("call", onCall), [onCall]);
+  const undoes = useShellStore((s) => s.waitingPress !== null);
+  useEffect(() => holdBars("undo", undoes), [undoes]);
   useLayoutEffect(() => {
     usePhoneStore.setState({ drawn: true });
     return () => usePhoneStore.setState({ drawn: false });

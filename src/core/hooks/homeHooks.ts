@@ -34,7 +34,7 @@ import {
 import type { ResolveClaudeSettings } from "../claude/claudeAccess";
 import { hostPlatform } from "../platform";
 import { nativeHead, windowsProgram } from "../programFile";
-import { argParts, keptCopyPath, shellWord, unkeptScript } from "./hookCommand";
+import { argParts, fileRunThere, keptCopyPath, shellWord, unkeptScript } from "./hookCommand";
 import { otherProgram } from "./hookRunner";
 import { type FoundHookFiles, findHooks, type HookProject, missedField } from "./hookSources";
 import { organizationRows, organizationRuns } from "./organizationHooks";
@@ -219,6 +219,11 @@ export class HomeHooks {
     ];
   }
 
+  /** The folder of a project's hook, while this home has the project. */
+  private projectFolder({ project }: ApprovedHook): string | undefined {
+    return project && this.options.projects().find((each) => each.id === project.id)?.path;
+  }
+
   private policy(): ManagedPolicy {
     return this.options.policy?.() ?? UNMANAGED;
   }
@@ -292,11 +297,17 @@ export class HomeHooks {
     return {
       enabled: saved.enabled,
       rows: await Promise.all(
-        rows.map(async (row) =>
-          row.approved && (await otherProgram(hookRunOf(row.approved).files)) !== undefined
-            ? { ...row, stopsCalls: true as const }
-            : row,
-        ),
+        rows.map(async (row) => {
+          if (!row.approved) return row;
+          const run = hookRunOf(row.approved);
+          const file = await fileRunThere(run, this.projectFolder(row.approved));
+          const other = await otherProgram(run.files);
+          return {
+            ...row,
+            ...(file !== undefined ? { stops: true as const } : {}),
+            ...(other !== undefined ? { stopsCalls: true as const } : {}),
+          };
+        }),
       ),
       written: saved.written,
       organization: organizationRows(policy),
@@ -370,7 +381,7 @@ export class HomeHooks {
         if (hook.fingerprint !== change.fingerprint)
           throw new HooksRefused(m.settingsHooksRefusedChanged());
         this.keep(hook);
-        const { data: _data, notRun: _notRun, notRunField: _field, ...shown } = hook;
+        const { data: _data, notRun: _notRun, notRunField: _field, mayRun: _may, ...shown } = hook;
         const approved: ApprovedHook = {
           ...shown,
           event: hook.event as ApprovedHook["event"],

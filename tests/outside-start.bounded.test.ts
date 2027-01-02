@@ -42,11 +42,15 @@ import { freeSpentMemory } from "./helpers/spentMemory";
  * versions", and keeps the place of the pass it rests on (docs/outside-intake.md, "Check starts").
  * A passed version that conflicts with main is passed over, "keeping its place", and an author's push
  * that only brings main in "may keep the place, without letting an unreviewed change start checks".
+ * Such a version is handed to the crew "only when it is near the front of the line for checks", and over
+ * the orders of pass, conflict, push, hand-over and update "no version is handed over twice, none near
+ * the front is missed, and none starts while it conflicts". Near means that fewer than three stand
+ * before it: versions that can start, and ones handed over within the hour, whose updates are on their way.
  *
  * Two bounded checks on the real script. The first asks its verdict for every combination of the
  * rule's facts. The second runs the whole script over every order of events up to six long, on
- * four pull requests of three authors, and judges each write the moment it lands from GitHub's raw
- * rows. Both work out the expected answer here from the plan's words, never from the script.
+ * four pull requests of three authors, and judges each write and each hand-over the moment it lands
+ * from GitHub's raw rows. Both work out the expected answer here from the plan's words, never from the script.
  */
 
 /** Whether a version, and one that runs, were made before the split. */
@@ -301,6 +305,29 @@ const passedBefore = (world: World, pull: Pull) =>
       passedAt(world, each) < passedAt(world, pull),
   );
 
+/** Whether a version waits for a turn: its next step does, or it conflicted when it was pushed, so GitHub made it no runs. */
+const inLine = (world: World, pull: Pull) =>
+  isReady(pull) &&
+  passed(world, pull) &&
+  (waits(world, pull) || (pull.merges === false && runsAt(world, pull).length === 0));
+/** When a pull request's newest version was handed over, each time. */
+const handOversOf = (world: World, pull: Pull) =>
+  world.runs
+    .filter((run) => run.display_title?.endsWith(` #${pull.number} at ${pull.head.sha}`))
+    .map((run) => Date.parse(run.created_at));
+const handedLately = (world: World, pull: Pull) =>
+  handOversOf(world, pull).some((at) => at > world.now - HOUR);
+/** Whether a version that only main stands in the way of has fewer than three before it that can start or soon will. */
+const isNearAndConflicts = (world: World, pull: Pull) =>
+  inLine(world, pull) &&
+  pull.merges === false &&
+  world.pulls.filter(
+    (each) =>
+      inLine(world, each) &&
+      passedAt(world, each) < passedAt(world, pull) &&
+      (each.merges || handedLately(world, each)),
+  ).length < 3;
+
 /** Ends what still runs on a pull request's newest version, as GitHub does at a push, and names the next one. */
 const nextOf = (world: World, pull: Pull) => {
   for (const run of runsAt(world, pull).filter(active))
@@ -328,6 +355,15 @@ const merging = (number: number): Event => [
   (world) => {
     const pull = pullAt(world, number);
     bringMainIn(world, pull, nextOf(world, pull));
+    return true;
+  },
+];
+const pushingConflict = (number: number): Event => [
+  `#${number}'s author pushes a version that conflicts with main`,
+  (world) => {
+    const pull = pullAt(world, number);
+    addVersion(world, pull, nextOf(world, pull), []);
+    mainMoves(pull, false);
     return true;
   },
 ];
@@ -446,13 +482,46 @@ const WHILE_MAIN_MOVES: Event[] = [
   merging(FIRST),
 ];
 
-type Start = { earlier?: number; beside?: boolean; whole?: boolean };
+/** What brings a conflicting version to the front or takes it back: the events above, and the line before it moving. */
+const NEAR_THE_FRONT: Event[] = [
+  ...EVENTS.filter(([name]) =>
+    [`passes #${FIRST}`, `passes #${OTHER}`, `#${FIRST} is turned back`, `#${OTHER} turns`].some(
+      (words) => name.includes(words),
+    ),
+  ),
+  conflicting(FIRST),
+  conflicting(OTHER),
+  pushingConflict(FIRST),
+  merging(FIRST),
+  bringing(FIRST),
+  [
+    "the first in line closes",
+    (world) => {
+      const [first] = world.pulls
+        .filter((pull) => inLine(world, pull))
+        .toSorted((a, b) => (passedAt(world, a) < passedAt(world, b) ? -1 : 1));
+      if (!first) return false;
+      first.state = "closed";
+      return true;
+    },
+  ],
+  [
+    "an hour passes",
+    (world) => {
+      world.now += HOUR;
+      return true;
+    },
+  ],
+];
+
+type Start = { earlier?: number; beside?: boolean; whole?: boolean; before?: number };
 /**
  * Four pull requests, two of one author, with `earlier` other versions started an hour ago. `beside`
  * adds another version that runs since yesterday, when the fourth pull request's passed everything, its
- * Macs too. The first and third were made before the split when `whole`.
+ * Macs too. The first and third were made before the split when `whole`. `before` adds as many passed
+ * versions of other authors that wait in line already.
  */
-function worldWith({ earlier = 0, beside = false, whole = false }: Start): World {
+function worldWith({ earlier = 0, beside = false, whole = false, before = 0 }: Start): World {
   const world = emptyWorld();
   const form = whole ? { names: WHOLE } : {};
   addPull(world, FIRST, "ann", form);
@@ -477,6 +546,12 @@ function worldWith({ earlier = 0, beside = false, whole = false }: Start): World
     for (const run of runsAt(world, third))
       Object.assign(run, { ...allowed, conclusion: "success" });
   }
+  for (let index = 0; index < before; index++) {
+    const pull = addPull(world, 201 + index, `dee${index}`);
+    say(world, pull.number, passOf(pull.head.sha));
+    for (const each of world.comments[pull.number] ?? [])
+      each.created_at = iso(world.now - HOUR + index * MINUTE);
+  }
   for (let index = 0; index < earlier; index++)
     addRun(world, "ci", {
       conclusion: "success",
@@ -492,23 +567,27 @@ function worldWith({ earlier = 0, beside = false, whole = false }: Start): World
 /**
  * GitHub's rows with each time cut to what the rule reads of it: whether it is in the last day, for a
  * batch whether it passed in the last 10 minutes, for a comment whether it came after its pull request's
- * newest version did, and for the passes of the versions that wait, run or failed, or the ones whose
- * place their next pass would keep, which came first.
+ * newest version did, for a newest version's hand-over whether it was in the last hour, and for the
+ * passes of the versions that wait, run or failed, or the ones whose place their next pass would keep,
+ * which came first.
  */
 const shapeOf = (world: World) => {
   const recent = (time?: string) => time !== undefined && Date.parse(time) >= world.now - 24 * HOUR;
   return JSON.stringify([
     world.pulls,
-    world.runs.map((run) => [
-      run.head_sha,
-      run.name,
-      run.status,
-      run.conclusion,
-      run.run_attempt,
-      recent(run.allowed_at),
-      recent(run.run_started_at),
-      run.name === "batch" && ownBusy(world),
-    ]),
+    world.pulls.map((pull) => [handOversOf(world, pull).length, handedLately(world, pull)]),
+    world.runs
+      .filter((run) => run.display_title === undefined)
+      .map((run) => [
+        run.head_sha,
+        run.name,
+        run.status,
+        run.conclusion,
+        run.run_attempt,
+        recent(run.allowed_at),
+        recent(run.run_started_at),
+        run.name === "batch" && ownBusy(world),
+      ]),
     NUMBERS.map((number) =>
       (world.comments[number] ?? []).map((each) => [
         each.user.login,
@@ -517,7 +596,10 @@ const shapeOf = (world: World) => {
       ]),
     ),
     world.pulls
-      .filter((pull) => runsAt(world, pull).some((run) => run.conclusion !== "success"))
+      .filter((pull) => {
+        const runs = runsAt(world, pull);
+        return runs.length === 0 || runs.some((run) => run.conclusion !== "success");
+      })
       .map((pull) => ({
         ...{ number: pull.number, earlier: earlierOf(world, pull) },
         at: passedAt(world, pull) || passedAt(world, pull, earlierOf(world, pull) ?? ""),
@@ -543,10 +625,18 @@ const copyOf = (world: World): World => ({
 /** Ends the script where it would wait ten minutes before it looks again. */
 const NEXT_LOOK = new Error("The next look");
 
-/** Runs one look of the real script, judging each write as it lands, and gives what broke the rule. */
-async function tick(world: World): Promise<{ broken: string[]; writes: string[] }> {
+/** Runs one look of the real script, judging each write and hand-over as it lands, and gives what broke the rule. */
+async function tick(world: World) {
   const broken: string[] = [];
+  let handed = 0;
   const { github, writes } = outsideGitHub(world, {
+    onHandOver: (number, version) => {
+      handed++;
+      const pull = pullAt(world, number);
+      if (pull.head.sha !== version) broken.push(`handed over an old version of #${number}`);
+      if (handOversOf(world, pull).length > 0) broken.push(`handed over #${number} twice`);
+      if (!isNearAndConflicts(world, pull)) broken.push(`handed over #${number} too early`);
+    },
     onWrite: (kind, run) => {
       const pull = world.pulls.find((each) => runsAt(world, each).includes(run));
       if (!pull) return void broken.push(`${kind} on an old version`);
@@ -587,8 +677,10 @@ async function tick(world: World): Promise<{ broken: string[]; writes: string[] 
       broken.push(`left #${pull.number}'s Mac run`);
     if (mayStart(world, pull) && waits(world, pull)) broken.push(`left #${pull.number} waiting`);
     if (mayRerun(world, pull)) broken.push(`left #${pull.number} failed`);
+    if (isNearAndConflicts(world, pull) && handOversOf(world, pull).length === 0)
+      broken.push(`handed #${pull.number} to nobody`);
   }
-  return { broken, writes };
+  return { broken, writes, handed };
 }
 
 describe("the whole script over every order of events", () => {
@@ -604,14 +696,16 @@ describe("the whole script over every order of events", () => {
     ["another running and two made before the split", 5, { beside: true, whole: true }, BESIDE],
     ["main moving and 60 started before", 6, { earlier: 60 }, WHILE_MAIN_MOVES],
     ["main moving and none started before", 6, {}, WHILE_MAIN_MOVES],
+    ["two in line and 60 started before", 5, { earlier: 60, before: 2 }, NEAR_THE_FRONT],
   ])(
-    "never breaks the rule and never leaves a version it may start, %s, %i events",
+    "never breaks the rule and never leaves a version it may start or hand over, %s, %i events",
     async (_name, depths, start, events) => {
       const wrong: string[] = [];
       let orders = 0;
       let started = 0;
       let reran = 0;
       let deleted = 0;
+      let handedOver = 0;
       let reached = [{ world: worldWith(start), told: [] as string[] }];
       const seen = new Set<string>();
       for (let depth = 0; depth < depths; depth++) {
@@ -622,7 +716,8 @@ describe("the whole script over every order of events", () => {
             after.now += MINUTE;
             if (!act(after)) continue;
             orders++;
-            const { broken, writes } = await tick(after);
+            const { broken, writes, handed } = await tick(after);
+            handedOver += handed;
             await freeSpentMemory();
             started += writes.filter((write) => write.startsWith("approve")).length;
             reran += writes.filter((write) => write.startsWith("rerun")).length;
@@ -642,8 +737,10 @@ describe("the whole script over every order of events", () => {
       }
       expect(wrong).toEqual([]);
       expect(orders).toBeGreaterThan(1_000);
-      expect(started).toBeGreaterThan(0);
-      expect(reran).toBeGreaterThan(0);
+      // Nothing starts or runs again in the day of the last order, which looks at the line alone.
+      expect(started > 0).toBe(start.before === undefined);
+      expect(reran > 0).toBe(start.before === undefined);
+      expect(handedOver > 0).toBe([WHILE_MAIN_MOVES, NEAR_THE_FRONT].includes(events));
       expect(deleted > 0).toBe(start.beside === true);
     },
     120_000,

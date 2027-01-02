@@ -388,6 +388,12 @@
       "path": "src/core/terminalStep",
       "about": "Checks the exact command and target, opens a terminal or runs over SSH and records the outcome",
       "group": "Other computers"
+    },
+    {
+      "name": "terminals",
+      "path": "src/core/terminals",
+      "about": "The shells a card's terminal runs, each with its kept screen, and the way to them on any computer",
+      "group": "Other computers"
     }
   ],
   "outside": [
@@ -483,7 +489,7 @@
     {
       "name": "worker environments",
       "path": "worker-environments",
-      "about": "The draft standard, its container, Tart and cloud drivers and its check kit"
+      "about": "The draft standard, its container, Tart, cloud and Windows drivers and its check kit"
     },
     {
       "name": "cloud sandbox providers",
@@ -1119,7 +1125,7 @@
     {
       "from": "orchestrator",
       "to": "knowledge",
-      "why": "serves knowledge and directions in briefs"
+      "why": "serves knowledge and directions in briefs, and raises the cards that ask the captain to confirm a direction"
     },
     {
       "from": "orchestrator",
@@ -1369,7 +1375,7 @@
     {
       "from": "placed",
       "to": "workspace",
-      "why": "copies working copies in git bundles, and reads what each folder alone holds on a Mac disk"
+      "why": "copies working copies in git bundles, reads what each folder alone holds on a Mac disk, and which kinds of app a project holds"
     },
     {
       "from": "plugins",
@@ -2127,6 +2133,11 @@
       "why": "derives a project's key"
     },
     {
+      "from": "workspace",
+      "to": "session",
+      "why": "stops reading a version's change once the home gives up on the crewmate request it is for"
+    },
+    {
       "from": "devices",
       "to": "git",
       "why": "packs the home's committed source for a computer to build"
@@ -2134,12 +2145,12 @@
     {
       "from": "batches",
       "to": "git",
-      "why": "writes one commit per change, or one merge commit over an outside pull request, pushes the batch branch, and publishes and deletes practice versions under a name that is no branch"
+      "why": "writes one commit per change, or one merge commit over a reviewed pull request, pushes the batch branch, and publishes and deletes practice versions under a name that is no branch"
     },
     {
       "from": "batches",
       "to": "releaseNotes",
-      "why": "marks an outside pull request's merge commit with the trailer the release check reads"
+      "why": "marks a reviewed pull request's merge commit with the trailer the release check reads"
     },
     {
       "from": "batches",
@@ -2274,7 +2285,7 @@
     {
       "from": "claude",
       "to": "jobs",
-      "why": "runs a Claude crewmate's commands inside its environment"
+      "why": "runs a Claude crewmate's commands inside its environment, and a reporting setup's header command"
     },
     {
       "from": "claude",
@@ -2494,7 +2505,7 @@
     {
       "from": "homeMove",
       "to": "placed",
-      "why": "ends git a stopped app left copying, and lists or removes what moves set aside"
+      "why": "ends git a stopped app left copying, lists or removes what moves set aside, and tells a task's move that waits for an answer from one refused"
     },
     {
       "from": "dispatcher",
@@ -2504,7 +2515,7 @@
     {
       "from": "helper",
       "to": "homeMove",
-      "why": "answers the move's orders, starts the first mate, takes the sign-ins a first mate that moved away left, and checks, lists or removes the folders moves set aside there"
+      "why": "answers the move's orders, starts the first mate, sets aside the record and takes the sign-ins a first mate that moved away left, and checks, lists or removes the folders moves set aside there"
     },
     {
       "from": "main",
@@ -3073,6 +3084,16 @@
     },
     {
       "from": "dispatcher",
+      "to": "knowledge",
+      "why": "says whose click stands behind a direction change"
+    },
+    {
+      "from": "orchestrator",
+      "to": "dispatcher",
+      "why": "saves what the captain's press on a direction's card showed"
+    },
+    {
+      "from": "dispatcher",
       "to": "orchestrator",
       "why": "resolves a direction's until task and refuses a gone card choice"
     },
@@ -3270,6 +3291,51 @@
       "from": "helper",
       "to": "terminalStep",
       "why": "opens a named terminal step on a work computer"
+    },
+    {
+      "from": "terminalStep",
+      "to": "terminals",
+      "why": "starts a step's command in its card's terminal and hears how it ended"
+    },
+    {
+      "from": "dispatcher",
+      "to": "terminals",
+      "why": "passes a controlling window's reads, keys and size to a terminal"
+    },
+    {
+      "from": "helper",
+      "to": "terminals",
+      "why": "runs and answers the terminals a work computer holds"
+    },
+    {
+      "from": "terminals",
+      "to": "placed",
+      "why": "orders a work computer's terminal"
+    },
+    {
+      "from": "terminals",
+      "to": "helper",
+      "why": "finds the display a program in the shell may open on"
+    },
+    {
+      "from": "terminals",
+      "to": "terminalStep",
+      "why": "uses the login environment a step's own terminal gets"
+    },
+    {
+      "from": "terminals",
+      "to": "storage",
+      "why": "clears the module path a Windows shell must not inherit"
+    },
+    {
+      "from": "terminals",
+      "to": "shared",
+      "why": "reads terminal shapes and limits"
+    },
+    {
+      "from": "terminals",
+      "to": "the system",
+      "why": "runs the person's shell in a pseudoterminal"
     },
     {
       "from": "helper",
@@ -3554,7 +3620,7 @@
     {
       "from": "environments",
       "to": "tasks",
-      "why": "runs a closing task's stops inside"
+      "why": "runs a closing task's stops inside, and has a task's row sent again when its cloud sandbox changes"
     },
     {
       "from": "environments",
@@ -3584,7 +3650,7 @@
     {
       "from": "environments",
       "to": "storage",
-      "why": "keeps each account at a provider with its limit and the projects allowed there, and what each machine costs"
+      "why": "keeps each account at a provider with its limit and the projects allowed there, what each machine costs, and which directions Automatic may not ask about again"
     },
     {
       "from": "pi",
@@ -3614,7 +3680,7 @@
     {
       "from": "placed",
       "to": "environments",
-      "why": "asks a computer which container runtimes are ready"
+      "why": "asks a computer which container runtimes are ready, and whether a cloud sandbox could take a task that is about to start"
     }
   ],
   "machines": [
@@ -4183,7 +4249,7 @@
     {
       "name": "a plan's critique",
       "in": "orchestrator",
-      "about": "A second model's read of a ready plan card, started by the captain's Critique press",
+      "about": "A second model's read of a plan card, started by the captain's Critique press",
       "states": ["running", "done", "not run"],
       "moves": [
         {
@@ -4796,6 +4862,50 @@
           "to": "outside",
           "why": "the renamed folder and its older copies are deleted",
           "by": "reset"
+        }
+      ]
+    },
+    {
+      "name": "a standing direction",
+      "in": "knowledge",
+      "about": "A rule kept across tasks, the captain's yes only while confirmed",
+      "states": ["guidance", "confirmed", "paused", "retired"],
+      "moves": [
+        {
+          "from": "guidance",
+          "to": "confirmed",
+          "why": "the captain clicks a card showing its exact words and reach",
+          "by": "orchestrator"
+        },
+        {
+          "from": "confirmed",
+          "to": "paused",
+          "why": "the first mate pauses its yes at once",
+          "by": "knowledge"
+        },
+        {
+          "from": "paused",
+          "to": "confirmed",
+          "why": "the captain clicks Resume it or Change it",
+          "by": "orchestrator"
+        },
+        {
+          "from": "guidance",
+          "to": "retired",
+          "why": "the first mate retires it, or the task that ends it closes",
+          "by": "knowledge"
+        },
+        {
+          "from": "confirmed",
+          "to": "retired",
+          "why": "the captain clicks Retire it, or the task that ends it closes",
+          "by": "orchestrator"
+        },
+        {
+          "from": "paused",
+          "to": "retired",
+          "why": "the captain clicks Retire it, or the task that ends it closes",
+          "by": "orchestrator"
         }
       ]
     },

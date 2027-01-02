@@ -118,11 +118,13 @@ function pair(saved?: CaptainAction) {
     tell: (wake) => {
       wakes.push(renderWake(wake));
     },
-    computers: () => [{ id: "this-mac", name: "Studio", opens: true }],
+    computers: () => [{ id: "this-mac", name: "Studio", opens: true, terminals: "here" }],
     inFrontOf: () => false,
     open: () => {
       throw new Error("A remote press must not open a terminal.");
     },
+    startHere: () => Promise.reject(new Error("No terminal opens here.")),
+    endedHere: async () => ({ status: "unknown" }),
   });
   if (saved?.opened) terminalSteps.lost(source.task);
   const needsLinger = vi.fn(async () => state.linger);

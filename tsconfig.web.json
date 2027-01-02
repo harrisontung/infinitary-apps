@@ -91,6 +91,7 @@
     "tests/helpers/spentMemory.ts",
     // The seeded themes and looks the theme rules draw their cases from.
     "tests/helpers/themeLooks.ts",
+    "tests/helpers/panelTasks.ts",
     // The 280-tool stand-in's tool names, which the group rules' browser test draws.
     "tests/helpers/trackerTools.ts",
     // The window API and the shell's installed keys, which the browser layer
@@ -115,8 +116,13 @@
     // The main process's draft relay, which the window's bounded check runs beside the window's own side
     // (src/renderer/src/app/lendDraft.interleavings.bounded.test.ts).
     "src/main/overlayDraft.ts",
+    // The setup of a first mate the main process holds, which the browser layer's stand-in runs
+    // behind the window's channels (tests/browser/setUpRunStandIn.ts).
+    "src/main/setUpRun.ts",
     // The core's search of the public list, which the browser layer's stand-in home answers Find with
     // (tests/browser/sharedList.ts).
     "src/core/plugins/listingSearch.ts"
-  ]
+  ],
+  // It runs the host's own page code, which tsconfig.node.json checks.
+  "exclude": ["tests/browser/page-typing.test.ts"]
 }

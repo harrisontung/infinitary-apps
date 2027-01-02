@@ -58,6 +58,12 @@
   },
   "taskChecksIncomplete": "lectura incompleta",
   "taskChecksMergedOutside": "se fusionó fuera de la app",
+  "taskChecksNamedStartOnReady": {
+    "plural": "count",
+    "one": "{names} empieza al marcarla como lista",
+    "many": "{names} empiezan al marcarla como lista",
+    "other": "{names} empiezan al marcarla como lista"
+  },
   "taskChecksNeedsDecision": "necesita una decisión",
   "taskChecksNeedsDecisionCount": {
     "plural": "count",
@@ -110,6 +116,13 @@
     "one": "{count} omitida",
     "many": "{count} omitidas",
     "other": "{count} omitidas"
+  },
+  "taskChecksStartOnReady": "empieza al marcarla como lista",
+  "taskChecksStartOnReadyCount": {
+    "plural": "count",
+    "one": "{count} empieza al marcarla como lista",
+    "many": "{count} empiezan al marcarla como lista",
+    "other": "{count} empiezan al marcarla como lista"
   },
   "taskChecksTimedOut": "con tiempo agotado",
   "taskChecksTimedOutCount": {
@@ -201,6 +214,7 @@
   "taskNoteStepPutOff": "Pospusiste este paso con «Ahora no». {back}.",
   "taskNoteStepPutOffNothing": "Pospusiste este paso con «Ahora no». Nada está configurado para traer su tarjeta de vuelta; «Mostrar la tarjeta» en esta tarea la vuelve a mostrar.",
   "taskOverrideDirectionGone": "Tu directriz d:{direction} ya no está vigente, así que deja de superar {holds} en esta tarea.",
+  "taskOverrideDirectionPaused": "Tu directriz d:{direction} está en pausa o no la confirmaste con tu clic, así que deja de superar {holds} en esta tarea.",
   "taskOverrideDirectionRevised": "Tu directriz d:{direction} tiene una nueva versión, así que deja de superar {holds} en esta tarea.",
   "taskOverrideDirectionTask": "Tu directriz d:{direction} supera {holds} durante el resto de esta tarea, hasta que tenga una nueva versión o se retire: «{words}»",
   "taskOverrideDirectionVersion": "Tu directriz d:{direction} supera {holds} para el cambio tal como está ahora, hasta que tenga una nueva versión o se retire: «{words}»",

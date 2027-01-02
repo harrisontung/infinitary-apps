@@ -75,6 +75,12 @@ function lsofFiles(text: string): DiskFile[] {
   return files;
 }
 
+/**
+ * A process's set, or a regular file's at a numeric descriptor: the only sets `lsofFiles` reads,
+ * so a busy Mac's sockets, pipes and folders never count toward the reading's bound.
+ */
+const REGULAR_FILE_SETS = /^(?:p|f\d+(?=\0).*\0tREG\0)/s;
+
 async function procFiles(processes: readonly ProcessReading[]): Promise<DiskFile[]> {
   const files: DiskFile[] = [];
   const uid = process.getuid?.();
@@ -129,10 +135,14 @@ export async function readDiskOpenFiles(
     case "darwin": {
       const uid = process.getuid?.();
       if (uid === undefined) return [];
-      const text = await readLsof(["-u", String(uid), "-F0pcftasnDi"], {
+      // `-a` lists what both `-u` and `-d` select, where lsof would otherwise list either. `^txt`
+      // leaves out each file a program maps, such as every library it loads: it has no numeric
+      // descriptor and is most of a busy Mac's listing.
+      const text = await readLsof(["-a", "-u", String(uid), "-d", "^txt", "-F0pcftasnDi"], {
         timeoutMs: 3_000,
         maxBuffer: 16 * 1024 * 1024,
         requireComplete,
+        keep: REGULAR_FILE_SETS,
       });
       return text
         ? lsofFiles(text).map((file) => ({ ...file, program: basename(file.program) }))

@@ -9,6 +9,7 @@ import type { IntegrationsService } from "../integrations/service";
 import type { AppPaths } from "../paths";
 import type { PlacedSessions } from "../placed/placedSessions";
 import type { ScheduleRecord } from "../storage/scheduleStore";
+import { macAppDownload } from "../update/appDownload";
 import type { RepoRegistry } from "../workspace/repoRegistry";
 import type { PageKeys } from "./bringSource";
 import { appCommandFolders } from "./commandFolders";
@@ -70,6 +71,7 @@ export function startHomeSecrets({
   const { secrets, secretBrings } = startSecrets({
     host: host.secrets,
     install: hostSecretsInstall(host.app),
+    appDownload: macAppDownload(host.app.version),
     userData: paths.userData,
     worktreesDir: paths.worktreesDir,
     commandFolders: appCommandFolders(host.app),

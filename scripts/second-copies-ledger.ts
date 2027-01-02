@@ -210,6 +210,9 @@ export const LEDGER: Ledger = {
     "src/core/orchestrator/unaskedStopNotice.ts": [
       stands("owns", "a turn on another computer went on when this one's run stopped, so the notice names only the turns that ran here", 1),
     ],
+    "src/core/orchestrator/unsavedWrites.ts": [
+      stands("link", "a turn on a computer out of reach goes on there while the home holds no crewmate for it, so only a task the home runs is ended for having none", 1),
+    ],
     "src/core/orchestrator/useOnHold.ts": [
       stands("owns", "a plain account id on a task another computer runs is that computer's own, so its Use on is read where that computer binds it", 1),
     ],
@@ -241,7 +244,9 @@ export const LEDGER: Ledger = {
     "src/panels/now/boardTiles.ts": [stands("link", OUT_OF_REACH, 1)],
     "src/panels/now/cards/board.tsx": [stands("link", OUT_OF_REACH, 1)],
     "src/panels/now/row.tsx": [stands("link", OUT_OF_REACH, 3)],
+    "src/main/setUpRun.ts": [stands("link", "a setup hears the steps of the computer it is adding, which has no device id yet, and leaves those of a computer already on the list", 1)],
     "src/main/view/adminSteps.ts": [stands("link", "the paired window needs its device id to bind a reviewed SSH step to the same connection at execution", 1)],
+    "src/renderer/src/character/crew/computers.ts": [stands("one record", "a move names its two ends by id and the home by its own, so the crew drawing finds the group of each", 1)],
     "src/renderer/src/design/core/TaskStatusMark.tsx": [stands("link", OUT_OF_REACH, 2)],
     "src/renderer/src/settings/devicesState.ts": [stands("link", DEVICES, 3)],
     "src/renderer/src/settings/DevicesTab.tsx": [stands("link", DEVICES, 1)],
@@ -452,6 +457,8 @@ export const LEDGER: Ledger = {
   names: {
     "src/core/accounts/homeAccountCards.ts": [stands("owns", "a task on a computer that runs work has its account bound by that computer, which its session there reports", 2)],
     "src/core/browser/homeBrowsers.ts": [stands("link", HANDS_IN_ADAPTER, 3)],
+    "src/core/homeCrewReach.ts": [stands("link", HANDS_IN_ADAPTER, 2)],
+    "src/core/homeStartEnd.ts": [stands("link", HANDS_IN_ADAPTER, 4)],
     "src/core/integrations/homeSavedOutsideData.ts": [stands("link", HANDS_IN_ADAPTER, 3)],
     "src/core/orchestrator/hoursEndHost.ts": [stands("one record", NULL_IS_HOME, 1)],
     "src/core/orchestrator/crewSupervisorOptions.ts": [merges("secrets-there", 1)],

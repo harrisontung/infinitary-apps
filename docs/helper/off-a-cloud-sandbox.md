@@ -17,9 +17,9 @@ Then `ComputerMoves.leaveSandbox` goes in this order:
    the task's folders and each ignored file `keep` names arrive in the task's working copy here.
    Each submodule checked out in the sandbox is checked out here again.
    A sandbox that cannot be read, is gone with work in it, or is in the middle of a merge or a rebase stops the move there.
-   So does work that no reading carries, which the reason names (`submodulesInside`):
+   So does work that no reading carries, which the reason names (`uncarriedInside`):
    a git repository in the working copy that is no submodule and that git does not ignore,
-   a submodule with changes, or with commits, branches or saved work that its remote does not have,
+   a submodule with changes, or with commits, branches or saved work that its remote does not have, though it is no longer checked out,
    and in the task's folders a link, a git folder or a name on two lines.
    A sandbox answers that just before it stops, and the answer is the value of `home` in `environment.json` until a command runs in it again.
    So one that stopped with its work home is not started to be left, even while its account is paused or has used up its limit.

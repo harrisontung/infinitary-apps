@@ -26,6 +26,7 @@
   "refuseNoCardIsShownOrPutAside": "No card is shown or put aside",
   "refuseNoCardThreadIsReadAboveIts": "No card thread is read above its latest message",
   "refuseNoCardsAreOpen": "No cards are open",
+  "refuseNoChoiceToUndo": "No choice is waiting to be sent",
   "refuseNoMessageToRevert": "No message to revert: it is past a minute old or already reverted",
   "refuseNoOtherCardIsNew": "No other card is new",
   "refuseNoPageToPointAt": "No page is shown to point at",

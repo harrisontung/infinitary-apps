@@ -17,8 +17,11 @@ import { resetShell, settle } from "./storeTestKit";
 // replaced, and a read that fails.
 
 const STEPS = 7;
-/** Both starts together, so a step that stops being offered shows. */
-const CASES = 9_944;
+/**
+ * Both starts together, so a step that stops being offered shows. A Try again answered here takes the
+ * message's mark off at once, so no second press of it is offered while its read is out.
+ */
+const CASES = 6_044;
 
 const INTERRUPTED: LastTurnReply = { text: "Interrupted", interrupted: true };
 

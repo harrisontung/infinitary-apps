@@ -67,6 +67,8 @@ extension PhoneCardPane {
     /// While the chrome is hidden the scroller keeps one frame and its words run this much further, so the end zone's
     /// ride-in, which moves the foot and the card's edge up by as much, leaves the last line meeting the foot's top.
     var endZone: CGFloat { (hasFoot && pinsFrame ? footHeight : 0) + messageContext.chromeSpan }
+    /// The blank the scroller keeps past its words until the chrome is back.
+    var endMargin: CGFloat { tucked && messageContext.chromeEndRoom ? endZone + messageContext.returnRoom : 0 }
     /// How far the card's bottom edge stands above the stage's foot: none at rest; while hidden, what the end zone's
     /// ride has brought in.
     var edgeRise: CGFloat { tucked && messageContext.chromeHidden ? messageContext.chromeRide * messageContext.chromeSpan : 0 }
@@ -84,7 +86,7 @@ extension PhoneCardPane {
                 .accessibilityIdentifier("card-title")
             if let revised { Text(revised).font(PhoneFont.caption).foregroundStyle(PhoneTheme.secondary).accessibilityIdentifier("card-revised") }
             if let asked = card.asked {
-                PhoneAskedLine(asked: asked, open: $askedOpen, onOpenCard: { messageContext.openCard($0, in: session) })
+                PhoneAskedLine(asked: asked, open: $askedOpen, working: asked.cardId.map(session.bringing.contains) == true, onOpenCard: { messageContext.openCard($0, in: session) })
             }
             // A crewmate's card from an unsafe data reader: a link or request on it may be a stranger's.
             if card.value["unsafeData"].flag {
@@ -102,7 +104,7 @@ extension PhoneCardPane {
     /// The card's one minus, at the trailing end of its face's head and of its thread's head; Shift-Command-M presses
     /// the one on the side that shows.
     func putAsideButton(_ side: CardSide) -> some View {
-        Button(action: putAside) {
+        Button { putAside() } label: {
             Label(card.isPast ? PhoneCardWords.panelLeave : minusLabel, systemImage: "minus")
                 .labelStyle(.iconOnly).frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
         }
@@ -150,14 +152,19 @@ extension PhoneCardPane {
 private struct PhoneAskedLine: View {
     let asked: PhoneAsked
     @Binding var open: Bool
+    /// The computer is bringing the card this line names forward.
+    var working = false
     var onOpenCard: ((String) -> Void)? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             if let cardId = asked.cardId, let onOpenCard {
                 Button { onOpenCard(cardId) } label: {
-                    Text(asked.label()).font(PhoneFont.caption).foregroundStyle(PhoneTheme.muted)
-                        .underline().multilineTextAlignment(.leading)
+                    HStack(spacing: PhoneTheme.space2) {
+                        Text(asked.label()).font(PhoneFont.caption).foregroundStyle(PhoneTheme.muted)
+                            .underline().multilineTextAlignment(.leading)
+                        if working { ProgressView().controlSize(.mini).accessibilityLabel(PhoneMessages.phoneComposerWorking()) }
+                    }
                 }.buttonStyle(.plain)
                     .accessibilityIdentifier("card-asked-label")
             } else {

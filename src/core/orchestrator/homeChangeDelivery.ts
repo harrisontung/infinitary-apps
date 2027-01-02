@@ -71,7 +71,7 @@ export function startHomeChangeDelivery({
   forgeFor: ConstructorParameters<typeof WorkflowEvidenceService>[0]["forgeFor"];
   accountForge: ConstructorParameters<typeof GithubGatewayService>[0]["accountForge"];
   accountOfSignIn?: ConstructorParameters<typeof GithubGatewayService>[0]["accountOfSignIn"];
-  /** The standing directions, whose heard captain-origin rows a kept write may name as its yes. */
+  /** The standing directions, whose confirmed rows a kept write may name as its yes. */
   directions: Pick<StandingDirections, "standing">;
   placed: Pick<
     PlacedSessions,

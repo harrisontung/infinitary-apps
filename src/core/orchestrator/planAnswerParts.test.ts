@@ -59,7 +59,7 @@ async function approveAndFile(
   h: Harness,
   input: Parameters<Harness["supervisor"]["startPlan"]>[1] = {},
 ) {
-  h.supervisor.cardActions.act(h.plan.id, "build", "chrome", { answers: [] });
+  h.supervisor.cardActions.act(h.plan.id, "approve", "chrome", { answers: [] });
   await tick();
   const started = h.supervisor.startPlan(h.taskId, input);
   await tick();

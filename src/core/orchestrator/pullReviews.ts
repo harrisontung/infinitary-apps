@@ -8,7 +8,8 @@ import {
   reviewHolds,
   reviewWho,
 } from "@shared/pullReview";
-import type { ForgePull } from "../forge";
+import type { ForgeChange, ForgePull } from "../forge";
+import { READY_SETTLES_MS } from "../forge/awaitedWorkflows";
 import type { TaskService } from "../tasks/taskService";
 
 function sameReview(a: KeptPullReview | undefined, b: KeptPullReview | undefined): boolean {
@@ -168,7 +169,7 @@ export function observePullReview(
       : open && pull.readiness === "clean"
         ? undefined
         : refreshed;
-  observeReviewDraft(tasks, taskId, pull);
+  observeReviewDraft(tasks, taskId, pull, at);
   if (sameReview(before, next)) return;
   tasks.delivery.recordChangeEvidence(taskId, { pullReview: next });
   if (next?.state !== "changes-requested" || commentsWatched) return;
@@ -192,14 +193,45 @@ export function observePullReview(
 /**
  * Keep whether the crew's review draft is still a draft, as its host read it
  * just now (docs/forge.md, "A project whose merges need a review"): a person
- * may mark it ready, or return it to a draft, where the project lives.
+ * may mark it ready, or return it to a draft, where the project lives. A
+ * return after the click's own send stays on that send, except in its first
+ * minute, when a read may only trail the ready request.
  */
-function observeReviewDraft(tasks: TaskService, taskId: string, pull: ForgePull): void {
+function observeReviewDraft(tasks: TaskService, taskId: string, pull: ForgePull, at: number): void {
   const kept = tasks.get(taskId)?.delivery?.reviewDraft;
   if (!kept || kept.number !== pull.number) return;
   const draft = pull.state === "open" && !pull.merged && pull.readiness === "draft";
-  if (kept.draft === draft) return;
-  tasks.delivery.recordChangeEvidence(taskId, { reviewDraft: { ...kept, draft } });
+  const sent = draft ? sentReadAsDraft(kept.sent, at) : kept.sent;
+  if (kept.draft === draft && kept.sent === sent) return;
+  tasks.delivery.recordChangeEvidence(taskId, {
+    reviewDraft: { ...kept, draft, ...(sent ? { sent } : {}) },
+  });
+}
+
+/** The click's own send once its pull request reads as a draft at `at`. */
+function sentReadAsDraft(sent: ReviewDraft["sent"], at: number): ReviewDraft["sent"] {
+  return sent && !sent.returned && at - sent.at >= READY_SETTLES_MS
+    ? { ...sent, returned: true }
+    : sent;
+}
+
+/**
+ * Keep the same return from a reading of only the change, which a check
+ * watch's round makes while checks run and no one reads the whole pull
+ * request. Whether it is a draft now stays with the whole readings: a round
+ * that trails the ready request would put the draft back on its card.
+ */
+export function observeChangeDraft(
+  tasks: TaskService,
+  taskId: string,
+  change: Pick<ForgeChange, "number" | "draft">,
+  at: number,
+): void {
+  const kept = tasks.get(taskId)?.delivery?.reviewDraft;
+  if (!change.draft || !kept || kept.number !== change.number) return;
+  const sent = sentReadAsDraft(kept.sent, at);
+  if (sent && sent !== kept.sent)
+    tasks.delivery.recordChangeEvidence(taskId, { reviewDraft: { ...kept, sent } });
 }
 
 /** The kept review of the task's pull request `number` at `head` while it holds the merge. */

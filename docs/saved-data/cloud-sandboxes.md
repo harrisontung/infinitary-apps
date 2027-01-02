@@ -26,6 +26,13 @@ Removing an account takes its rows from all three.
 An account at a provider only a newer build knows is kept: it takes no task, and its key's entry is not forgotten.
 An account's name, Use on, pause and rules are the integrations' own, by its id (`docs/integrations.md`, "The record").
 
+The settings key `cloud-automatic-asks` holds what Automatic asks about projects a standing direction would send there:
+`asking`, one for each project with the task that raised it and the direction as the card quotes it,
+and `stopped`, each project and direction the person answered with Run on a computer (`automaticCloudAsksSchema`).
+An absent or unreadable value reads as nothing asked and nothing stopped, and an older build ignores the key.
+A task Automatic sent there keeps `cloud` as the place in its saved placement, and its `device_id` stays null, the first mate's computer.
+An older build, which refuses the profile only for its migrations, reads that place as a computer it does not know.
+
 `environment.json` of a task at a provider has `connection`,
 the account its machine is in,
 and `home` from when the files and commits a reading carries are on the computer until a command runs in it again (`left-cloud-sandboxes.md`).

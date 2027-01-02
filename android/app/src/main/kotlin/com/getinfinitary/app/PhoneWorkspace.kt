@@ -317,11 +317,14 @@ fun PhoneWorkspace(
     val stage by session.cards.collectPart(focus, panels) { cards -> focus.cards(onStage(cards)) + panels.stackCards }
     val stageIds = stage.map { it.id }
     SideEffect { keeper.onStage(stage) }
-    val lastStage = remember(session) { arrayOf(stageIds) }
-    LaunchedEffect(stageIds) {
+    val hold = rememberPressHold(session)
+    val openIds = stageIds - hold.hidden
+    val lastStage = remember(session) { arrayOf(openIds) }
+    LaunchedEffect(openIds) {
         // The last-card fidget: a stage this phone's own presses emptied has the crew scene it uncovers fidget once.
-        if (stageIds.isEmpty() && CharacterReactions.clearedByPress(lastStage[0])) CharacterReactions.fidgetOnNextSight()
-        lastStage[0] = stageIds
+        val left = lastStage[0] - setOfNotNull(hold.current?.version?.cardId)
+        if (openIds.isEmpty() && lastStage[0].isNotEmpty() && (left.isEmpty() || CharacterReactions.clearedByPress(left))) CharacterReactions.fidgetOnNextSight()
+        lastStage[0] = openIds
     }
     LaunchedEffect(palette.background) {
         val color = palette.background
@@ -348,19 +351,22 @@ fun PhoneWorkspace(
         pastBack = ask.back.takeIf { pastId != null }
     }
     LaunchedEffect(stageIds) { pastId?.let { if (it in stageIds) pastId = null } }
+    fun leavePast() { pastId = null; pastBack = null }
     fun hidePast() {
-        pastId = null
         pastBack?.let { tab = PhoneTab.Tasks; rail = PhoneTab.Tasks; record = it }
-        pastBack = null
+        leavePast()
     }
     val past = pastId?.let { id -> pastCards.firstOrNull { it.id == id } }
     val pastStage = remember(past) { past?.let(::listOf) }
     val homeStage = pastStage ?: stage
+    // What Home shows: the card whose choice waits for Undo leaves it at once.
+    val waiting by remember(hold) { derivedStateOf { hold.hidden } }
+    val homeCards = remember(homeStage, waiting) { if (waiting.isEmpty()) homeStage else homeStage.filter { it.id !in waiting } }
     // A call's voice runs its window moves on this window's stack (docs/live-voice.md, "From a phone").
     var homeCleared by remember { mutableIntStateOf(0) }
     val voiceMover = remember(session) { PhoneVoiceMover(session, scope) }
     SideEffect {
-        voiceMover.stage = homeStage
+        voiceMover.stage = homeCards
         voiceMover.front = { homeCard }
         voiceMover.pagerKeys = pagerKeys
         voiceMover.focus = focus
@@ -544,7 +550,7 @@ fun PhoneWorkspace(
             },
         ).let { if (direction == LayoutDirection.Rtl) it.mirrored() else it }
         val asked = PhonePages.Choices(
-            split = split, panelsShown = panelsChoice, maximized = maximizedChoice, cardShown = homeStage.isNotEmpty(),
+            split = split, panelsShown = panelsChoice, maximized = maximizedChoice, cardShown = homeCards.isNotEmpty(),
             typing = imeUp && !panelFocused, panelTyping = imeUp && panelFocused, stylusTop = stylus.top && stylusChoice,
         )
         val pages = PhonePages.pages(room, asked)
@@ -566,7 +572,7 @@ fun PhoneWorkspace(
         val rowFits by remember(chrome, contentWidth, call.onAnywhere) {
             derivedStateOf { chrome.pillWidth + PhoneTheme.space2.value + (if (call.onAnywhere) CALL_BOX_LEAST else BOX_LEAST) <= contentWidth - 2 * PhoneTheme.space4.value }
         }
-        val beside = onHome && !wide && compact && rowFits && pages is PhonePages.Pages.Column && homeStage.isNotEmpty() && !maximized
+        val beside = onHome && !wide && compact && rowFits && pages is PhonePages.Pages.Column && homeCards.isNotEmpty() && !maximized
             && !PhonePages.composerOnTop(pages, room, choices)
         val assistive = rememberAssistiveOn()
         val keyboardMoving = imeUp || ime.getBottom(density) > 0
@@ -636,7 +642,7 @@ fun PhoneWorkspace(
         val recordShown = record != null && (wide || tab != PhoneTab.Home) || overScene != null
         // An empty stage on a shown Home draws the crew scene under the whole window, as on the iPhone; a card on stage,
         // or another tab on a compact window, takes its place. A wide window's sidebar keeps its own panel over it.
-        val sceneShown = homeStage.isEmpty() && shown == PhoneTab.Home && overScene == null
+        val sceneShown = homeCards.isEmpty() && shown == PhoneTab.Home && overScene == null
         fun over(key: String, radius: androidx.compose.ui.unit.Dp) = if (sceneShown) OverScene(scene, key, radius) else null
         if (sceneShown) SceneSurface(scene.renderer, Modifier.fillMaxSize())
         else Box(Modifier.fillMaxSize().background(palette.background))
@@ -700,7 +706,7 @@ fun PhoneWorkspace(
                 if (on != null && !capture.rowSeen) CardCaptureChip(capture, on, Modifier.align(Alignment.CenterHorizontally).padding(vertical = 4.dp))
             }
             val panelShown = if (wide) !folded && !maximized else shown != PhoneTab.Home
-            val sizeControl = if (wide && homeStage.isNotEmpty()) CardSizeControl(maximized) { foldPrefs.maximize(!maximized) } else null
+            val sizeControl = if (wide && homeCards.isNotEmpty()) CardSizeControl(maximized) { foldPrefs.maximize(!maximized) } else null
             SideEffect { voiceMover.sizeOffered = sizeControl != null }
             CompositionLocalProvider(LocalStylus provides stylus, LocalCrewGrouping provides phoneGrouping, LocalHomeChrome provides chrome) {
             PhonePagesBox(room, choices, pages, keyboard, Modifier.weight(1f).fillMaxWidth(), stageOverRow = if (chrome.overRow) chrome.bottomSafe else null) {
@@ -740,6 +746,7 @@ fun PhoneWorkspace(
                     LocalWorkspaceFocus provides keys,
                     LocalStylusRoom provides onTop,
                     LocalCardOpeners provides cardOpeners,
+                    LocalBringing provides session.bringing.collectAsState().value,
                     LocalCardSize provides sizeControl,
                     LocalCardRowWidth provides if (maximized) contentWidth.coerceAtLeast(0f).dp else LocalCardRowWidth.current,
                 ) {
@@ -748,7 +755,7 @@ fun PhoneWorkspace(
                     // keeps the overlap.
                     Box(Modifier.layoutId(PagePart.Stage).zIndex(1f).waits(homeWaits)) {
                         HomeStage(session, homeStage, bodies, scene, focus.focus, Modifier.fillMaxSize(), panels, pagerKeys, frosted, ::openFromScene, keeper, ::hidePast, typing, fieldPhotos, pagerAside = cardTyping || (imeUp && onItsSide) || (beside && chrome.composerFocused), snug = imeUp && onItsSide,
-                            greetingDraft = { words -> draft.put(words) }, swipe = swipe) { card ->
+                            greetingDraft = { words -> draft.put(words) }, swipe = swipe, hold = hold, onUndo = ::leavePast) { card ->
                             inView = card
                             homeCard = card?.takeIf { it.panelEntryId == null }?.id
                         }
@@ -763,7 +770,7 @@ fun PhoneWorkspace(
                             .offset { IntOffset(0, if (chrome.inRow && barMoves) (rowAside * (1f - chrome.ride) * chrome.span.dp.toPx()).roundToInt() else 0) }
                             .graphicsLayer { alpha = if (chrome.inRow && !barMoves) 1f - rowAside * (1f - chrome.ride) else 1f },
                     ) {
-                        MessageBox(session, draft, focus.focus, cardUp = homeStage.isNotEmpty(), { PhoneMessageHint.fields(inView, recordTask) }, haze, frosted, over("message-box", 24.dp), ::openConversation, pastCard = past?.id, onItsSide = onItsSide, short = imeUp && onItsSide, aside = cardTyping, onTop = onTop, call = dial,
+                        MessageBox(session, draft, focus.focus, cardUp = homeCards.isNotEmpty(), { PhoneMessageHint.fields(inView, recordTask) }, haze, frosted, over("message-box", 24.dp), ::openConversation, pastCard = past?.id, onItsSide = onItsSide, short = imeUp && onItsSide, aside = cardTyping, onTop = onTop, call = dial,
                             beside = if (beside) chrome else null)
                     }
                 }
@@ -826,7 +833,7 @@ fun PhoneWorkspace(
 
         notice?.let { change ->
             LaunchedEffect(change.id) {
-                delay(4_000)
+                delay(8_000)
                 session.noticeShown(change)
             }
             Box(
@@ -882,6 +889,11 @@ fun PhoneWorkspace(
                     withTimeoutOrNull(RAISED_CARD_WAIT_MS) { session.cards.first { cards -> cards.any { it.id == id } } }
                     openCardOnHome(id, session, focus, scope)
                 }
+            },
+            openTask = { id ->
+                sheet = PhoneSheet.None
+                settingsAt = null
+                tab = PhoneTab.Tasks; rail = PhoneTab.Tasks; record = id; sceneRecord = null
             },
             onClose = { sheet = PhoneSheet.None; settingsAt = null },
         )

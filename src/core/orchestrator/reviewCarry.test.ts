@@ -6,11 +6,12 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { freshDatabase } from "../../../tests/helpers/database";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { seedDelivery } from "../../../tests/helpers/taskDelivery";
+import { underSignal } from "../session/requestLimit";
 import { recordValidation } from "../tasks/liveValidation";
 import { seedTask } from "../tasks/seedTask";
 import { TaskService } from "../tasks/taskService";
 import { readChangeReading } from "../workspace/changeReading";
-import { carryPassedReview, reviewCoversHead, sameFilesOf } from "./reviewCarry";
+import { carryPassedReview, reviewCoversHead, sameFilesOf, taskChangeReader } from "./reviewCarry";
 
 // INF-7520's approved plan, point 6: a version whose files are the same as
 // the reviewed one keeps both its code review and its accepted live proof;
@@ -217,5 +218,51 @@ describe("a version offered after a passed review and accepted proof", () => {
     expect(proof.missing).toBe(
       "The latest run is at another version and no review at this version judged it; the crewmate runs the scenarios again, or the reviewer reviews that the earlier run still reaches this version.",
     );
+  });
+
+  // A version only the computer that runs the task holds is read there. A read the home gave up
+  // on says nothing of the version: a review start that took it for one would start a second review.
+  it("is read on the computer holding it, and not once the home gave up on the request", async () => {
+    const unpushed = "b".repeat(40);
+    const asked: string[] = [];
+    const reading = tasks.get(TASK)?.delivery?.reviewChange;
+    const gaveUp = new Error("the home gave up");
+    const carry = (whileAsked?: () => never) => {
+      const record = tasks.get(TASK);
+      if (!record) throw new Error("the task is seeded");
+      const placed = { ...record, deviceId: "laptop" };
+      const read = taskChangeReader(
+        {
+          repos: { get: () => undefined },
+          machines: {
+            revision: async (_machine, _task, headSha = "") => {
+              asked.push(headSha);
+              whileAsked?.();
+              return { headSha, changeReading: reading };
+            },
+          },
+        },
+        placed,
+      );
+      return carryPassedReview({
+        ...{ tasks, taskId: TASK, record: placed, repoDir: repo, head: unpushed },
+        read,
+      });
+    };
+
+    await expect(underSignal(AbortSignal.abort(gaveUp), () => carry())).rejects.toThrow(gaveUp);
+    expect(asked).toEqual([]);
+
+    // That computer stops answering, and the home gives up while it is asked once more.
+    const request = new AbortController();
+    const cutOff = () =>
+      carry(() => {
+        if (asked.length === 2) request.abort(gaveUp);
+        throw new Error("the other computer did not answer");
+      });
+    await expect(underSignal(request.signal, cutOff)).rejects.toThrow(gaveUp);
+
+    expect(await carry()).toBe(true);
+    expect(asked).toEqual([unpushed, unpushed, unpushed]);
   });
 });

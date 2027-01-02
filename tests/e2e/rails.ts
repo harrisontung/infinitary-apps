@@ -192,10 +192,11 @@ export async function pressRow(page: Page, key: string, within?: string): Promis
 
 /**
  * Opens a collapsed Tasks group with a press inside its frame, and waits
- * until it is open. A group the panel always shows (`OPEN_BY_DEFAULT` in
+ * until it is open. A group the panel always shows (`ALWAYS_OPEN` in
  * `src/panels/now/rows.ts`) has a label for a header, with no
- * `aria-expanded` and nothing to press, so it is open already; a group an
- * earlier step opened is left open, since a press would fold it.
+ * `aria-expanded` and nothing to press, so it is open already; a group that
+ * starts open, or one an earlier step opened, is left open, since a press
+ * would fold it.
  */
 export async function openGroup(page: Page, group: NowGroup): Promise<void> {
   const header = nowFrame(page).locator(`[data-now-group-header="${group}"]`);
@@ -703,6 +704,16 @@ export function hideRecord(page: Page): Locator {
  */
 export function recordDrawings(page: Page, taskId: string): Locator {
   return page.locator(`[data-stage-entry] [data-task-record="${taskId}"]`);
+}
+
+/**
+ * Waits until the record a task was just dropped from is gone. The window
+ * closes it by itself once the host accepts the drop, and keeps it only when
+ * the drop is refused (`runOp`, RecordCard.tsx), so its Hide can go between a
+ * look at the card and the press: a journey presses nothing here.
+ */
+export async function expectDroppedRecordGone(page: Page, taskId: string): Promise<void> {
+  await expect(recordDrawings(page, taskId)).toHaveCount(0, { timeout: 15_000 });
 }
 
 /**

@@ -890,7 +890,7 @@ const CASES: WordsCases<CrewmateOtherWakeKind> = {
         "The captain took back their standing override on this task: asking first hold again, and their earlier words no longer stand in for your consent asks.",
     },
     {
-      // INF-7021: the words are a heard direction's, so the override lasts
+      // INF-7021: the words are a confirmed direction's, so the override lasts
       // only while that revision does.
       name: "standing from a direction",
       wake: {
@@ -1207,6 +1207,22 @@ const CASES: WordsCases<CrewmateOtherWakeKind> = {
       },
       words:
         "[fm-op] The captain's kept merge of your approved change stopped: GitHub cannot merge 0123456789abcdef0123456789abcdef01234567: it conflicts with, or is behind, the branch work goes into. Bring the branch up to date with that branch, run what your project's rules ask of a change rebuilt or brought up to date like this, which can be nothing before the push, or your validation again if no rule covers it, push, and read the current check facts. When you push a new version, declare it with infinitary-change-axi check conflictRepair from 0123456789abcdef0123456789abcdef01234567: impact none keeps the captain's approval and the app merges once its checks pass, with no new merge card; changed-work ends the approval and you put up a new merge card. The host's words: This branch has conflicts that must be resolved.",
+    },
+    {
+      name: "a reviewed pull request on a branch of the project, which the crew never rewrites (outside request #3698)",
+      wake: {
+        facts: {
+          kind: "kept-merge-stopped",
+          issuer: "captain",
+          projectBranch: true,
+          wait: "conflict",
+          head: "0123456789abcdef0123456789abcdef01234567",
+          place: "GitHub",
+          text: "This branch has conflicts that must be resolved.",
+        },
+      },
+      words:
+        "[fm-op] The captain's kept merge of the pull request you review stopped at 0123456789abcdef0123456789abcdef01234567. Its branch is the captain's or a teammate's in this project: never rebase or force-push it. Where it conflicts with, or is behind, the branch work goes into, merge that branch into it with an ordinary merge commit that only brings it up to date, push and declare that update with infinitary-change-axi check conflictRepair from 0123456789abcdef0123456789abcdef01234567, impact none, which keeps the captain's approval. Where its owner pushed past the approved version, that newer version needs a new review with infinitary-change-axi check pull and a new merge card. The host's words: This branch has conflicts that must be resolved.",
     },
     {
       name: "a queue's removal of the approved version",

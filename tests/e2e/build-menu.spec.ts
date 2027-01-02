@@ -49,7 +49,11 @@ const SHOTS = process.env.SHOT_DIR;
 const HERO = process.env.HERO_DIR;
 const HEAVY_KEY = `xai/${HEAVY}`;
 const BUILDER = { name: "builder", uid: (process.getuid?.() ?? 501) + 1000 };
-const COMPUTER = signInPlace({ name: "Mac mini", user: BUILDER.name, onThisMac: true }).label;
+const { label: COMPUTER, who: BUILDER_SAID } = signInPlace({
+  name: "Mac mini",
+  user: BUILDER.name,
+  onThisMac: true,
+});
 const [FIRST, PAGE] = PLAN_CRITIQUE_PARTS.map((part) => part.title) as [string, string];
 
 const apps: LaunchedApp[] = [];
@@ -249,9 +253,38 @@ test("keys open the approval's menu on Usual settings, picks stand in every wind
 
 test("a picked computer and start time hold every build for that time there, and its record says so", async () => {
   test.setTimeout(240_000);
-  const { page } = await planUp();
+  const { app, page } = await planUp();
   const mini = await joinComputer(page);
-  await pick(page, "computer", `computer:${mini}`);
+  await chevron(page).click();
+  await item(page, "computer").hover();
+  // Both real lines are read, the other computer's over its own connection, and nothing waits in either.
+  const idle = m.buildMenuHeavyRunsWaiting({ count: 0 });
+  await expect(item(page, "computer:this-mac")).toContainText(idle);
+  await expect(item(page, `computer:${mini}`)).toContainText(idle, { timeout: 15_000 });
+  await item(page, `computer:${mini}`).click();
+  await expect(menus(page)).toHaveCount(0);
+  await expect(plan(page).locator("[data-builds-elsewhere]")).toHaveText(
+    m.buildMenuBuildsElsewhere({
+      builds: BUILDER_SAID,
+      buildsWait: idle,
+      plan: "MacBook Pro",
+      planWait: idle,
+    }),
+  );
+  if (HERO) {
+    await chevron(page).click();
+    await item(page, "computer").hover();
+    await expect(menus(page)).toHaveCount(2);
+    await heroShot(app, page, {
+      region: plan(page),
+      anchors: [menus(page).first(), menus(page).last()],
+      name: "build-waits",
+      dir: HERO,
+    });
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
+    await expect(menus(page)).toHaveCount(0);
+  }
   await chevron(page).click();
   await item(page, "start").hover();
   const time = page.locator("[data-build-time]");

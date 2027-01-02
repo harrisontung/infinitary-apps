@@ -32,6 +32,11 @@ Do not assume this difference is the change in free RAM or swap.
 
 Restarting does not change your file contents, but applications watching files can miss changes, lose a watch or rescan files.
 Infinitary reopens its own long-running Claude Code attachments on their next turn once it observes a new copy, without interrupting the current turn.
+An attachment whose background commands or subagents still run,
+or wait for their turn to run,
+stays until a turn that starts after they end,
+since closing it would stop them;
+until then its own file watches may miss changes.
 It does not reopen other applications’ watches.
 
 ## The app's own folder watches

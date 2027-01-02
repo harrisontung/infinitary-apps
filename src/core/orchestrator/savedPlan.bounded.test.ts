@@ -36,18 +36,15 @@ fakeCrewTimersEachTest();
 
 const MOVES = ["save", "save-by-words", "start", "firstmate-start", "double", "restart"] as const;
 type Move = (typeof MOVES)[number];
-const BOUND = 3;
 
-/** Every order of up to `BOUND` moves that begins with `first`. */
-function ordersFrom(first: Move): Move[][] {
-  let longest: Move[][] = [[first]];
-  const all = [...longest];
-  for (let length = 2; length <= BOUND; length += 1) {
-    longest = longest.flatMap((order) => MOVES.map((move) => [...order, move]));
-    all.push(...longest);
-  }
-  return all;
-}
+/** One group for each one-move order and each pair with all its continuations. */
+const ORDER_GROUPS = MOVES.flatMap((first) => [
+  { prefix: first, orders: [[first]] },
+  ...MOVES.map((second) => ({
+    prefix: `${first}, ${second}`,
+    orders: [[first, second], ...MOVES.map((third) => [first, second, third])],
+  })),
+]);
 
 const SAVE = { kind: "word" as const, backlog: true as const };
 const PLAN = {
@@ -56,16 +53,7 @@ const PLAN = {
 <label><input type="radio" name="where" value="welcome"> Welcome</label>
 <label><input type="radio" name="where" value="other" data-inf-write-in> Something else</label>
 </fieldset>`,
-  actions: [
-    { id: "abandon", label: "Abandon", follows: "Its author takes it from here.", declines: true },
-    { id: "defer", label: "Save and defer", until: SAVE },
-    {
-      id: "build",
-      label: "Approve and build",
-      follows: "Its author takes it from here.",
-      default: true,
-    },
-  ],
+  actions: [],
   parts: [PRIVACY, GUARD],
   required_actions: [],
 };
@@ -80,16 +68,25 @@ const CHECK_QUESTION = `<fieldset data-inf-options-only><legend>Run the check on
 <label><input type="radio" name="check" value="skip"> Leave it out</label>
 </fieldset>`;
 const CHECK_ALLOWS = {
-  action: "build",
+  action: "approve",
   covers: "One check on the account you signed in.",
   when: [{ question: "check", values: ["run"] }],
 };
 const RUN_IT = { name: "check", values: ["run"], labels: ["Run it"], changed: true };
 
-/** A plan card the captain picked an answer on and has not sent. */
-async function pickedPlan(plan: Record<string, unknown> = PLAN, answers = [WELCOME]) {
+/**
+ * A plan card the captain picked an answer on and has not sent; `yes` marks
+ * one of its answers as a consent, as only a card from an older version does.
+ */
+async function pickedPlan(
+  plan: Record<string, unknown> = PLAN,
+  answers = [WELCOME],
+  yes?: typeof CHECK_ALLOWS,
+) {
   const h = await plannerWithPlanCard(plan);
   const cardId = h.plan.id;
+  if (yes)
+    h.tasks.delivery.offerAllowance(h.taskId, cardId, { ...yes, offer: h.plan.offerId ?? "" });
   h.cardDrafts.change(cardId, {
     since: 0,
     ...(h.plan.lifecycleId ? { lifecycle: h.plan.lifecycleId } : {}),
@@ -101,7 +98,7 @@ async function pickedPlan(plan: Record<string, unknown> = PLAN, answers = [WELCO
   const start = () => app.hostOps.runTaskOp(h.taskId, "start-task");
   const run: Record<Move, () => Promise<unknown> | unknown> = {
     save: () => {
-      if (shown()) app.cardActions.act(cardId, "defer", "chrome", { answers });
+      if (shown()) app.cardActions.act(cardId, "save-and-defer", "chrome", { answers });
     },
     "save-by-words": async () => {
       if (!shown()) return;
@@ -160,8 +157,8 @@ async function pickedPlan(plan: Record<string, unknown> = PLAN, answers = [WELCO
 }
 
 describe("a saved plan is the same task, in every order of saving and starting it", () => {
-  it.each(MOVES)("in every order that begins with %s", async (first) => {
-    for (const order of ordersFrom(first)) {
+  it.each(ORDER_GROUPS)("in orders beginning with $prefix", async ({ orders }) => {
+    for (const order of orders) {
       const h = await pickedPlan();
       let saved = false;
       for (const [index, move] of order.entries()) {
@@ -184,7 +181,7 @@ describe("a saved plan is the same task, in every order of saving and starting i
           expect(
             card.actions.map((action) => action.id),
             at,
-          ).toEqual(expect.arrayContaining(["abandon", "defer", "build"]));
+          ).toEqual(["save-and-defer", "abandon", "critique", "approve"]);
           expect(h.draft(), at).toMatchObject({
             lifecycle: card.lifecycleId,
             answers: [WELCOME],
@@ -203,9 +200,9 @@ describe("a saved plan is the same task, in every order of saving and starting i
         {
           ...PLAN,
           body: `${PLAN.body}${CHECK_QUESTION}`,
-          allows: CHECK_ALLOWS,
         },
         [RUN_IT, WELCOME],
+        CHECK_ALLOWS,
       );
       expect(h.draft()?.answers).toEqual([RUN_IT, WELCOME]);
       await h.move(save);
@@ -266,9 +263,9 @@ describe("a saved plan is the same task, in every order of saving and starting i
             when: { question: "check", values: ["run"] },
           },
         ],
-        allows: CHECK_ALLOWS,
       },
       answers,
+      CHECK_ALLOWS,
     );
     await h.move("save-by-words");
     const started = h.app().startPlan(h.taskId);
@@ -321,7 +318,7 @@ describe("a saved plan is the same task, in every order of saving and starting i
   it("hands the plan's own parts on when the captain approves the reopened card", async () => {
     const h = await pickedPlan();
     for (const move of ["save", "restart", "start"] as const) await h.move(move);
-    h.app().cardActions.act(h.cardId, "build", "chrome", { answers: [WELCOME] });
+    h.app().cardActions.act(h.cardId, "approve", "chrome", { answers: [WELCOME] });
     await tick();
     expect(h.tasks.get(h.taskId)?.status).toBe("done");
     const started = h.app().startPlan(h.taskId);

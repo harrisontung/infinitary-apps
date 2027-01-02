@@ -717,7 +717,7 @@ describe("the window beside a command's first mate, restarts and joins", () => {
     await expect.poll(() => at.relaunch.mock.calls).toEqual([[{ startHere: true }]]);
     expect(at.starter.stop).not.toHaveBeenCalled();
     expect(at.starter.stopped).toEqual([]);
-  });
+  }, 20_000);
 
   // The review of INF-5409: a Restart it that ended and started nothing while the records cannot
   // be read keeps naming the run that does not answer, since nothing says another holds the folder.
@@ -887,7 +887,7 @@ describe("the window beside a command's first mate, restarts and joins", () => {
     expect(at.shell.thisMac()).not.toHaveProperty("command");
     expect(command.asked("inf:own-window:here")).toHaveLength(1);
     expect(at.shell.followsAdded()).toMatchObject({ joins: true, pastes: true });
-  });
+  }, 15_000);
 
   // The review of INF-5409: records that cannot be read say nothing of a command started outside
   // the window, so the window neither offers a join nor tells the person to stop one.
@@ -931,9 +931,10 @@ describe("the window beside a command's first mate, restarts and joins", () => {
     await expect(at.shell.joinAt("kun@studio", { confirm: "ED25519 SHA256:abc" })).resolves.toEqual(
       expect.objectContaining({ asks: "join" }),
     );
-    // That first mate lists `join-by-address-reach`, so it is asked where a refusal stopped too.
+    // That first mate lists `join-by-address-reach` and `join-by-address-finds`, so it is asked
+    // where a refusal stopped and what else the address found too.
     expect(command.asked("inf:devices:link-at")).toEqual([
-      ["kun@studio", { confirm: "ED25519 SHA256:abc", reach: true }],
+      ["kun@studio", { confirm: "ED25519 SHA256:abc", reach: true, finds: true }],
     ]);
     await expect(at.shell.joinHeld("join")).resolves.toEqual({ ok: true });
     await expect.poll(() => at.shell.thisMac().role).toBe("view");

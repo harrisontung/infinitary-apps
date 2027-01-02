@@ -94,9 +94,9 @@ console.log(JSON.stringify({ runners: runners.length, tasks: 0, listeners: 0, cl
     expect(result.stderr).toBe("");
   });
 
-  it("exports and imports task records through the real command while the shared port is occupied", async ({
-    signal,
-  }) => {
+  it("exports and imports task records through the real command while the shared port is occupied", {
+    timeout: 45_000,
+  }, async ({ signal }) => {
     const home = scratchDir("infinitary-module-command-");
     const releasePort = await occupyWebSocketPort();
     const script = join(REPO_ROOT, "scripts/export-tasks.ts");

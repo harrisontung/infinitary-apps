@@ -266,7 +266,7 @@ export const BATCH_WORDS = {
 export type TurnBehind = {
   project: string;
   /** The turn running as the write was asked. */
-  kind: "pass" | "job" | "write" | "crew";
+  kind: "pass" | "job" | "write" | "crew" | "try";
   /** How long that turn had run, as "45s" or "9m". */
   ran: string;
   /** Writes asked earlier that still wait. */

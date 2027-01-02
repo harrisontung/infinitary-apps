@@ -5,7 +5,7 @@ import type { LeftoversReport } from "@shared/leftoverPrograms";
 import { namesOffering, offeringKey, parseOfferingKey, type Slot } from "@shared/modelSlots";
 import type { ModelSwitch, ModelSwitchView, SpentHold, SwitchOptions } from "@shared/modelSwitch";
 import { resetWhen } from "@shared/modelWhy";
-import { PROVIDER_CATALOG, providerEnters } from "@shared/providers";
+import { backendEnters, backendForProvider, PROVIDER_CATALOG } from "@shared/providers";
 import { servedModelKey, servedProviderOf } from "@shared/quota";
 import { moveOutOfReach } from "@shared/recordBar";
 import { levelDefaultReasoning, type WorkShape } from "@shared/routingPolicy";
@@ -672,8 +672,9 @@ export class TaskMoves {
     // Routing answers a named model whatever it can enter (`Router`), and a task moved to one
     // that cannot would lose its conversation for a new one that never opens.
     const runsIn = savedRunsIn(record.runsIn);
-    if (runsIn && !providerEnters(servedProviderOf(choice.provider))) {
-      const { text, said: why } = saidLine(notEntered(runsIn));
+    const backend = backendForProvider(servedProviderOf(choice.provider));
+    if (runsIn && !backendEnters(backend, runsIn)) {
+      const { text, said: why } = saidLine(notEntered(runsIn, backend));
       return { refused: text, said: why };
     }
     if (record.model === offeringKey(choice))

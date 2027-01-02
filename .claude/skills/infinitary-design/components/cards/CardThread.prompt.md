@@ -15,6 +15,10 @@ While a file, picture or queued note waits, the choices and a note's own Done, G
 The empty field shows Go to the card's reply (⇧⌘L) at its far end on the placeholder's line, as quiet mono text in the placeholder's color, not a keycap; it goes once the field has focus or words, it is hidden from assistive technology, and the field names that key in `aria-keyshortcuts`.
 A picture pasted into the field rides with the send the same way the main input does; a chip above the pill previews it.
 A refused picture shows the composer's shared notice under the reply field.
+A picture or file that waits for the card on another screen shows here as one line above the pill, where this screen's own chips sit, for each device that holds some: a 14px picture or file outline, then "1 picture waits on MacBook Pro.
+An answer from here goes without it.", in `--fg-2` at `--text-xs`, body leading, with `--accent` and warning colors kept out of it.
+Out of reach it reads "1 picture was waiting on MacBook Pro when it was last in reach, 2:14 PM."; in another window on this computer, "1 picture waits in another window on this computer."; with several devices the sentence about the answer follows the last line alone.
+It is information, never a control or a question, and no press waits on it.
 The row takes files like the main input (`components/voice/VoiceInput.prompt.md`, "Files"): an "Add files to this reply" icon button inside the field at its left end, as the main input holds it, the row's only control (Point at sits in the card's head, `ResponseCard.prompt.md`, "Point at"), the whole row (chips included, in the foot-of-card and thread-column layouts) as the drop target with an `--accent` inset border, named chips for pictures, text, and other files up to 25 MB, and reference chips ("Stays on this computer") for non-picture files over 25 MB up to 1 GB.
 Every card has the field and Chat except the welcome (FI3-1164), whose words send a new person to the message box under it, where a second box on the card was too much.
 A card shown while the first mate is down has both too: a reply there waits until the first mate is back, and the card stays until it answers in the thread.
@@ -95,7 +99,7 @@ While the reader is above the bottom, a jump down floats `--space-2` above the l
 It never animates, is a Tab stop with the focus ring, and a press goes to the first new message, or the bottom, cut under reduced motion; it leaves at the bottom.
 
 Nothing in the thread resolves the card.
-The footer's buttons stay pinned and enabled while a thread is open and while a reply is in flight; a reply is not an answer to the decision.
+The footer's buttons stay in place and enabled while a thread is open and while a reply is in flight; a reply is not an answer to the decision.
 
 **A collapsed thread** goes back into the card (the captain's FI3-1130 plan): the card returns to its lone width, and the field, with its draft, pictures, chips and focus, returns above the card's buttons under the hairline, reading "anything to add?", with Chat back at the row's right edge.
 The body is the same one, never rebuilt, and the cut is the move: no tween, as the thread opens.

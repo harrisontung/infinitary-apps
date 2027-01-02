@@ -116,8 +116,9 @@ Con **Tus paneles** desactivado, la lista aparece debajo del interruptor en **Aj
 - **Etiquetas de la tripulación** elige qué muestra la etiqueta de cada tripulante en la animación de la tripulación: **Modelo**, **Clave de tarea**, **Título corto** (la opción predeterminada), unas pocas palabras que nombran su tarea, o **Desactivado**.
   Las etiquetas se muestran mientras una órbita tiene 12 tripulantes o menos, y al señalar a un tripulante se sigue abriendo su resumen.
 - **Agrupar la animación de la tripulación** sienta a la tripulación en su animación **Por computadora**, la opción predeterminada, **Por proyecto**, los tripulantes de cada proyecto juntos sea cual sea la computadora que los ejecuta, o **Sin agrupar**, todos los tripulantes alrededor de tu primer oficial.
+  **Por computadora** también da a la tripulación en [sandboxes en la nube](/es/projects/#cloud-sandboxes) un grupo por cada proveedor, como **E2B**.
   Se ajusta solo en esta computadora, así que tus otras computadoras y teléfonos conservan su propia elección.
-  Aparece cuando tienes dos proyectos o más o una segunda computadora que ejecuta trabajo, y también puedes cambiarlo desde la búsqueda de comandos o pedírselo a tu primer oficial.
+  Aparece cuando tienes dos proyectos o más, una segunda computadora que ejecuta trabajo o tripulantes en un sandbox en la nube, y también puedes cambiarlo desde la búsqueda de comandos o pedírselo a tu primer oficial.
 - **Velo de la ventana**, en una Mac, define cuánto del color del tema cubre el fondo difuminado.
   40 % es el valor predeterminado, que mantiene el texto legible sobre un escritorio claro.
 - **Tema** es **Oscuro**, **Claro** o uno de trece temas con el nombre que les dio su autor, como **Dracula**, **Catppuccin Mocha** o **Rosé Pine Dawn**.

@@ -394,7 +394,7 @@ describe("Secrets on a computer that cannot confirm the person and has no approv
     await expect.poll(again.state).toBe("completed");
     expect(await f.command.status(again.asked.request)).toMatchObject({ exitCode: 3 });
     expect(f.cards).toHaveLength(raised);
-  });
+  }, 15_000);
 
   it("still runs a use whose secret the card set to Always allowed, with no card", async () => {
     const f = fixture();

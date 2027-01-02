@@ -1,3 +1,4 @@
+import { crewMoveWords } from "@shared/crewMoveWords";
 import { HERE } from "@shared/deviceNames";
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import { useAnyCallOn } from "../call/callController";
@@ -104,7 +105,8 @@ const readKick = () => useShellStore.getState().kick;
 export const HomeMate = memo(function HomeMate() {
   const orbit = crewOrbit();
   const thisMac = useShellStore((s) => s.thisMac);
-  const homeName = thisMac?.role === "view" ? thisMac.name : HERE.This;
+  const viewedHome = thisMac?.role === "view" ? thisMac.name : null;
+  const homeName = viewedHome ?? HERE.This;
   useSyncExternalStore(orbit.subscribe, () => orbit.version);
   useEffect(() => {
     let heard = false;
@@ -230,7 +232,7 @@ export const HomeMate = memo(function HomeMate() {
         style={{
           position: "absolute",
           left: "50%",
-          top: `var(--crew-camera-top, ${STAGE_TOP})`,
+          top: `var(--crew-camera-top, calc(${STAGE_TOP} - var(--stage-greeting-lift, 0px)))`,
           transform: "translate(-50%,-50%)",
           opacity: showCards ? 0 : 1,
           visibility: showCards ? "hidden" : "visible",
@@ -242,6 +244,7 @@ export const HomeMate = memo(function HomeMate() {
           names={names}
           labelsInMono={crewLabels === "key"}
           facts={facts}
+          moveWords={(id) => facts[id] && crewMoveWords(facts[id].task, viewedHome)}
           onOpen={openRecord}
           summaryRoom={crewSummaryRoom}
           observeSummaryRoom={observeCrewSummaryRoom}

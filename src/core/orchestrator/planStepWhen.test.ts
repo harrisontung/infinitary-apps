@@ -65,7 +65,7 @@ const ANDROID_PLAN = {
 describe("a plan's step with a when", () => {
   it("is left out and named when the answer misses it, and the part that needed it goes with it", async () => {
     const h = await plannerWithPlanCard(ANDROID_PLAN);
-    h.supervisor.cardActions.act(h.plan.id, "build", "chrome", {
+    h.supervisor.cardActions.act(h.plan.id, "approve", "chrome", {
       answers: [{ name: "devices", values: ["emulators"], changed: true }],
     });
     await tick();
@@ -99,7 +99,7 @@ describe("a plan's step with a when", () => {
       parts: [lane, journeys],
       required_actions: [{ ...BILLING, prerequisites: ["lab-lane"], at_merge: true }],
     });
-    h.supervisor.cardActions.act(h.plan.id, "build", "chrome", {
+    h.supervisor.cardActions.act(h.plan.id, "approve", "chrome", {
       answers: [{ name: "devices", values: ["emulators"], changed: true }],
     });
     await tick();
@@ -118,7 +118,7 @@ describe("a plan's step with a when", () => {
 
   it("is filed when the answer holds it, and include files it anyway, its task keeping no when", async () => {
     const h = await plannerWithPlanCard(ANDROID_PLAN);
-    h.supervisor.cardActions.act(h.plan.id, "build", "chrome", {
+    h.supervisor.cardActions.act(h.plan.id, "approve", "chrome", {
       answers: [{ name: "devices", values: ["lab"], changed: true }],
     });
     await tick();
@@ -138,7 +138,7 @@ describe("a plan's step with a when", () => {
     expect(filedStep?.action).not.toHaveProperty("when");
 
     const h2 = await plannerWithPlanCard(ANDROID_PLAN);
-    h2.supervisor.cardActions.act(h2.plan.id, "build", "chrome", {
+    h2.supervisor.cardActions.act(h2.plan.id, "approve", "chrome", {
       answers: [{ name: "devices", values: ["emulators"], changed: true }],
     });
     await tick();

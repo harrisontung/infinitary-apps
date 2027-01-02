@@ -26,7 +26,7 @@ A line the captain types in a task's Crewmate tab rides the same lane as the cap
 While the captain's kept merge approval stands on the task, the captain's reply, like the captain's line in the Crewmate tab, is guidance that holds that merge until the crewmate declares its impact (`docs/delivery-rigor.md`, "A kept merge approval").
 
 A reply resolves nothing, except a line its author signs off ("Signing off" below) or marks as settling its decision ("Settled by your reply" below).
-The buttons stay pinned; explicit choices, task endings and author withdrawals retire cards, while minus puts them away.
+The buttons stay on the card; explicit choices, task endings and author withdrawals retire cards, while minus puts them away.
 
 The captain’s minimize corner is presentation only (INF-1879): a decision or a note stays open, and a note is read only by its own Done or Got it (INF-2794).
 A minimized decision or pending note sends no close steer, and consent waits rather than becoming a refusal.
@@ -392,7 +392,12 @@ A merge card with no captain reply, a merge card of a pull request the task revi
 ## A plan card away for its critique
 
 INF-16580, the captain's words: "dismiss the plan card and let it come back when critique is done".
-The captain's Critique press on a ready plan card sends the card into its close-out wait at once, held for its critique (`CardService.sendAwayForCritique`, `StageHold.forCritique`), so it leaves the stack on every window and phone and the next card comes up; the details of the critique are in `docs/delivery-rigor.md`, "Critiquing a plan".
+The captain's Critique press on a plan card sends the card into its close-out wait at once,
+held for its critique (`CardService.sendAwayForCritique`,
+`StageHold.forCritique`),
+so it leaves the stack on every window and phone and the next card comes up;
+the details of the critique are in `docs/delivery-rigor.md`,
+"Critiquing a plan".
 The press writes one host line in the card's thread, Critique started, with any words sent with it, and the same words on the feed.
 `critiqueHolds` in `critiqueHold.ts` reads the hold from the planner's record alone, so after a restart a running critique still holds the card, and the restart, which ends every turn, is the close-out a finished one waits for: it holds while the critique runs, and after a clear or findings verdict until the planner's close-out; a critique that did not run, findings that cannot reach the planner, a planner that closed and the background-job bound (`JOB_BOUND_MS`, two hours) from the press each end it.
 `CardService.recheckHeld` returns the card on the record change that ends the hold and on every tick, once, unread; its `card_raised` event carries `returned`, so Decide automatically never takes it.
@@ -755,8 +760,11 @@ Without the declaration the report sorts like any other, and on a backend the ho
 
 Words that pass one of the app's holds, or tell the crewmate to go on without asking, are relayed the same way, with the card left up (INF-1216).
 The crewmate judges whether they are such words; if so, it reports them with `needs_firstmate`, naming the card, and carries on with what they already allow.
-The first mate records them as the captain's override in that relay turn with `update_task override` and `from` naming the card, and the host takes the words from the captain's own reply on the task's record (`docs/delivery-rigor.md`, "The holds").
-A click on one of the card's buttons is relayed the same way, and the host takes the button's words from the card's record.
+The first mate records them as the captain's override in that relay turn with `update_task override`,
+`from` naming the card and `quote` their exact words,
+which the host finds in the captain's own reply on the task's record (`docs/delivery-rigor.md`,
+"The holds").
+A click on one of the card's buttons is relayed the same way, and the host finds the button's words in the card's record.
 A line the captain types in the task's Crewmate tab is relayed the same way, with `from` as `crewmate-tab`.
 
 The crewmate names the card's id in its `needs_firstmate` (`CARD_REPLY`, `THREAD_STEER_PREAMBLE`).
@@ -923,7 +931,7 @@ Moved verbatim from `AGENTS.md` on 2026-09-24; `docs/README.md` lists this page.
 
 - Cards as threads (phase 1, captain-approved 2026-09-20 "cards-as-threads over a decision model - ship it"; the decided design is R4 of `fm3000-card-close-decision-model-s1/report.md`, `docs/card-threads.md` is the one home).
   Every card is the head of a thread between the captain and the card's AUTHOR: what the captain types under a card goes to that author, and the author always answers in the thread; a revision under the same id carries that answer as `reply`, after the host's one revision line.
-  A reply resolves nothing but its author's signed-off or settling line; the buttons stay pinned and explicit choices, task endings or author withdrawals retire cards.
+  A reply resolves nothing but its author's signed-off or settling line; the buttons stay on the card and explicit choices, task endings or author withdrawals retire cards.
   A reply keeps the card shown while its author answers; a revision is released at its writer's close-out, held in the core as `Card.awaiting` ("When a card reaches the stage").
   The record is `card_messages` (migration 38, owned by `CardStore` beside `card_revisions`, dying with its card in `deleteForTask`'s transaction) and `CardService.addMessage` is its ONE writer, so no row lands without the `inf:cards:thread` push that paints it; a captain reply on a crewmate's card is a captain STEER to that crewmate - the path a card click already takes - stamped `via: "thread"` with `THREAD_STEER_PREAMBLE` and the captain's words verbatim, delivered fire-and-forget the way a click's round-trip is.
   `CARD_REPLY` (contract v4.2) is the shared contract, stated ONCE the way `CARD_AUTHORING` is and included by every persona (`piResources.test.ts` pins both directions); the crewmate's `reply(card_id, text)` is its prose half on Pi and Claude, and the first mate's tool count stays 24.
@@ -1056,6 +1064,8 @@ The typed result's `leftOut` names the title,
 body or choices the write sent that differ from the card's,
 and `answering` true on a line that ends no captain question,
 and the receipt says each was left out.
+A revision that drops a field holding words the captain typed and has not sent carries `droppedWords`,
+which names the field and never the words (`docs/card-authoring.md`, "Words a revision has no field for").
 `firstmateLine.bounded.test.ts` checks the first mate's on five cards of someone else's and each state of seven fields (832 cases), and `sharedCards.test.ts` a crewmate's (32 cases).
 
 The record keeps who really wrote (migration `addCardContributions`).

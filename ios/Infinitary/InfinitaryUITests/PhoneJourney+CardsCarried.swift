@@ -10,7 +10,8 @@ extension PhoneJourney {
     /// footer names what goes with the choice, one tap on a choice takes the card away, the first mate's turn reads the
     /// choice with the note's comment and the photo's attached line and carries the photo as an image, the card's record
     /// keeps the note and the photo by name, and the card opened again as a past card shows both above its buttons, the
-    /// photo small and read from its kept copy (INF-7521's approved plan, part 3). A
+    /// photo small and read from its kept copy (INF-7521's approved plan, part 3). Undo on the choice while it waits
+    /// (#2904, #2781) brings the card back with both. A
     /// computer whose welcome leaves `choice-attachments` out holds every choice while a photo waits, with the Mac's words.
     /// Outside issue #2901: a choice on a card answered elsewhere before the press arrives leaves its words and photo in the message
     /// box, in front of what is typed there, unsent and without the keyboard, and the notice says why.
@@ -79,6 +80,19 @@ extension PhoneJourney {
         reveal(hold)
         waitUntilEnabled(hold)
         try await appearances("0-photo-and-note-go-with-the-choice", showing: line)
+        tapOnPhone(hold)
+        XCTAssertTrue(cardHeading(title).waitForAbsence(timeout: 10), app.debugDescription)
+        // Undo brings the card back with its note and its photo; the choice pressed again takes both.
+        let undo = app.buttons["swipe-undo"].firstMatch
+        XCTAssertTrue(undo.waitForPresence(timeout: 10), app.debugDescription)
+        tapOnPhone(undo, orbiting: true)
+        XCTAssertTrue(cardHeading(title).waitForPresence(timeout: 10), "Undo must bring the card back: \(app.debugDescription)")
+        waitForShownBodyRevealed()
+        XCTAssertEqual(app.buttons.matching(identifier: "reply-photo-chip").count, 1, "Undo must keep the photo: \(app.debugDescription)")
+        XCTAssertTrue(app.staticTexts["queued-notes-count"].exists, "Undo must keep the note: \(app.debugDescription)")
+        XCTAssertEqual(line.label, try XCTUnwrap(fixture["line"] as? String))
+        reveal(hold)
+        waitUntilEnabled(hold)
         tapOnPhone(hold)
         XCTAssertTrue(cardHeading(title).waitForAbsence(timeout: 10), app.debugDescription)
         // The first mate's turn read the choice with the note and the photo; the record kept both with the choice.

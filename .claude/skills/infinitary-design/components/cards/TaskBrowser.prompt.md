@@ -43,6 +43,7 @@ Hide sits in that corner on every tab of the task's card, in every state of the 
 - Back, Forward and Reload, 28 px icon buttons (Lucide `chevron-left`, `chevron-right`, `rotate-cw`).
   Navigation belongs to whoever has control, and watching is not control, so while the captain watches all three are marked off (`../core/IconButton.prompt.md`): dimmed, still Tab stops, their labels saying why (`Back the crewmate is driving`).
   While the captain has control they are enabled and move the captain's page.
+  From a press on one of them, a page picked in the tab strip or Close page until the browser answers, `WorkingMark` (`../core/Switch.prompt.md`) stands before the row's menu; Open again is a button of its own and reads `Working...` itself.
 - The address field takes the rest of the row, like a browser's address bar: a `--bg-1` field with a `--line-1` border and `--radius-m` corners.
   In order it holds:
   - the control button at its start, a small Button carrying the status dot before its words: `Take control` (secondary) while the crewmate drives or nobody does, `Take control` (primary) while the browser is paused for the captain's help, `Return control` (primary) while the captain has control, `Close page` (primary) on a page the captain's own click opened.

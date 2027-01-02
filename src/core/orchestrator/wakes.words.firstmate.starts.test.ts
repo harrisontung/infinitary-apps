@@ -399,7 +399,7 @@ const CASES: WordsCases<FirstmateStartWakeKind> = {
         },
       },
       words:
-        "[fm-op] the captain pressed Start on task 479823ee INF-2696 \"Restructure the wakes file\". It shows Starting and waits for you. Apply every standing direction that bears on it with infinitary-task-axi update (delivery, care, model, runs_on; merging when the merge decision use is off, or while it is on only from a heard direction naming this task's kind, with direction_item), passing direction with each direction's id, then infinitary-task-axi update start_now. Never decline their Start; if no direction applies, just start_now.",
+        "[fm-op] the captain pressed Start on task 479823ee INF-2696 \"Restructure the wakes file\". It shows Starting and waits for you. Apply every standing direction that bears on it with infinitary-task-axi update (delivery, care, model, runs_on; merging when the merge decision use is off, or while it is on only from a confirmed direction naming this task's kind, with direction_item), passing direction with each direction's id, then infinitary-task-axi update start_now. Never decline their Start; if no direction applies, just start_now.",
     },
     {
       // The captain's choice on the plan chain's review: Start on a saved plan's build behaves as
@@ -423,7 +423,7 @@ const CASES: WordsCases<FirstmateStartWakeKind> = {
         facts: { kind: "captain-start", task: { ...TASK, key: "INF-2696" }, move: "queue", at: AT },
       },
       words:
-        "[fm-op] the captain queued task 479823ee INF-2696 \"Restructure the wakes file\". Apply every standing direction that bears on it with infinitary-task-axi update (delivery, care, model, runs_on; merging when the merge decision use is off, or while it is on only from a heard direction naming this task's kind, with direction_item), passing direction with each direction's id. Do not start it: the host starts it when its wait ends.",
+        "[fm-op] the captain queued task 479823ee INF-2696 \"Restructure the wakes file\". Apply every standing direction that bears on it with infinitary-task-axi update (delivery, care, model, runs_on; merging when the merge decision use is off, or while it is on only from a confirmed direction naming this task's kind, with direction_item), passing direction with each direction's id. Do not start it: the host starts it when its wait ends.",
     },
   ],
   // The captain's "shouldn't queued starts still go through first mate?" (INF-9500's plan):
@@ -434,7 +434,7 @@ const CASES: WordsCases<FirstmateStartWakeKind> = {
       name: "asks for the go",
       wake: { facts: { kind: "ready-start", task: { ...TASK, key: "INF-2696" }, at: AT } },
       words:
-        "[fm-op] queued task 479823ee INF-2696 \"Restructure the wakes file\" is ready to start for the first time. It shows Starting and waits for you. Apply every standing direction that bears on it with infinitary-task-axi update (delivery, care, model, runs_on; merging when the merge decision use is off, or while it is on only from a heard direction naming this task's kind, with direction_item), passing direction with each direction's id, then infinitary-task-axi update start_now. Hold it only when a direction says when such work starts: infinitary-task-axi update start_policy on-request with that reason, or link it to the task it waits on. If no direction applies, just start_now; a turn that does neither starts it as it is.",
+        "[fm-op] queued task 479823ee INF-2696 \"Restructure the wakes file\" is ready to start for the first time. It shows Starting and waits for you. Apply every standing direction that bears on it with infinitary-task-axi update (delivery, care, model, runs_on; merging when the merge decision use is off, or while it is on only from a confirmed direction naming this task's kind, with direction_item), passing direction with each direction's id, then infinitary-task-axi update start_now. Hold it only when a direction says when such work starts: infinitary-task-axi update start_policy on-request with that reason, or link it to the task it waits on. If no direction applies, just start_now; a turn that does neither starts it as it is.",
     },
   ],
   // INF-8452, the captain's "assigned to first mate": a start the first mate

@@ -15,13 +15,14 @@ export async function joinAsView(
   home: LaunchedApp,
   env: Record<string, string>,
   through?: (at: string) => Promise<string>,
+  options: { gpuBenchmarking?: boolean } = {},
 ): Promise<LaunchedApp> {
   const invite = await home.page.evaluate(() => window.infinitary.devices.invite({ kind: "mac" }));
   const offered = parsePairingLink(invite.link);
   const link = through
     ? buildPairingLink({ ...offered, at: await through(offered.at), also: undefined })
     : invite.link;
-  const view = await launchApp({ env });
+  const view = await launchApp({ ...options, env });
   const { page } = view;
   await expect(page.locator('[data-first-run-gate="open"]')).toBeVisible();
   await chooseWhereFirstMateLives(page, "running");

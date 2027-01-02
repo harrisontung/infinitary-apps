@@ -12,6 +12,8 @@ import (
 	"sync"
 	"syscall"
 	"time"
+
+	"github.com/infinitary-labs/infinitary-apps/tailscale-helper/pace"
 )
 
 type command struct {
@@ -69,6 +71,9 @@ func main() {
 	if len(os.Args) > 1 && os.Args[1] == "--version" {
 		fmt.Println("infinitary-tailscale 1.106.4")
 		return
+	}
+	if len(os.Args) > 1 && os.Args[1] == "pace" {
+		os.Exit(pace.Main(os.Args[2:]))
 	}
 	if len(os.Args) > 2 && os.Args[1] == "hold" {
 		os.Exit(hold(os.Stdin, os.Stdout, os.Stderr, os.Args[2:]))

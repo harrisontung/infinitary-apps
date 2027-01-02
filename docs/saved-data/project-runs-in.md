@@ -2,7 +2,7 @@
 
 The migration `src/core/storage/migration-steps/project-runs-in.ts` adds one nullable column to two tables (`docs/worker-environments.md`, "In the app"):
 
-- `repos.runs_in`: the project's Runs in, `docker`, `podman`, `container`, `tart-linux` or `tart-macos`, and null for a working copy.
+- `repos.runs_in`: the project's Runs in, `docker`, `podman`, `container`, `tart-linux`, `tart-macos`, `wsl` or `hyperv`, and null for a working copy.
   A `cloud` saved here reads as Runs on Cloud sandbox with a working copy (`fromRow`,
   `src/core/workspace/repoRows.ts`);
   the project's next choice of Runs on clears it,
@@ -19,7 +19,7 @@ Only `RepoRegistry` writes the first and a task's start or that move the second 
 `TaskPlacement.commitComputerMove`),
 and no published view reads them.
 A task in a container also has a clone at its working copy's place with a note beside it,
-`<folder>.clone.json` (`src/core/workspace/taskCloneFile.ts`),
+`<folder>.clone.json` (`src/core/workspace/taskCloneFile.ts`; its second place is in `own-copy-note.md`),
 the git settings the app reads that clone by in `.clone-settings/<task>` beside it (`src/core/workspace/cloneSettings.ts`),
 and `environment.json` in its own folder,
 which its close removes.

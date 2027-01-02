@@ -14,6 +14,7 @@ import { trustedPlaces } from "../policy/trustedPlaces";
 import { openInMemoryDatabase } from "../storage/db";
 import { seedTask } from "../tasks/seedTask";
 import { TaskService } from "../tasks/taskService";
+import { folderKeyPlace } from "./addressKeyNote";
 import { git } from "./git";
 import { ProjectSetups } from "./projectSetups";
 import { RepoRegistry } from "./repoRegistry";
@@ -296,4 +297,28 @@ it("leaves out a key whose own marks end the address early", async () => {
   expect(started).toMatchObject({ fetch: "failed" });
   for (const each of [answered, started, record(), await trustedPlaces(folder)])
     expect(JSON.stringify(each)).not.toContain(KEY);
+});
+
+// Source: INF-23877's approved card: a start reads a project's folder for a key an earlier version saved.
+describe("whether a folder's own address holds a key", () => {
+  const folder = async (origin?: string) => {
+    const dir = scratchDir("infinitary-project-address-key-");
+    await git(dir, ["init", "--quiet"]);
+    if (origin) await git(dir, ["remote", "add", "origin", origin]);
+    return dir;
+  };
+
+  it("names where the key signs in", async () => {
+    const at = async (address: string) => folderKeyPlace(await folder(address));
+    expect(await at(`https://sam:${KEY}@git.example.com/bakery/site.git`)).toEqual({
+      place: "git.example.com",
+    });
+    expect(await at(`https://x:${KEY}@github.com/bakery/site.git`)).toEqual({ place: "GitHub" });
+  });
+
+  it("finds none without a password or an origin, and rejects a folder git cannot read", async () => {
+    expect(await folderKeyPlace(await folder("https://sam@git.example.com/site"))).toBeUndefined();
+    expect(await folderKeyPlace(await folder())).toBeUndefined();
+    await expect(folderKeyPlace(join(await folder(), "gone"))).rejects.toThrow();
+  });
 });

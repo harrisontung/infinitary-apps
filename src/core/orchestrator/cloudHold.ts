@@ -6,6 +6,7 @@ import { formatNumber } from "@shared/i18n/format";
 import * as m from "@shared/i18n/messages.generated";
 import {
   AUTOMATIC_COMPUTER,
+  directionQuote,
   type PlacementWait,
   placementCloudModelWait,
   placementCloudWait,
@@ -26,13 +27,20 @@ const TASK_USD = 0.05;
 export const cloudAskCardId = (repoId: string) => `cloud-ask-${repoId}`;
 
 /** A cloud sandbox a person must allow for a project before its waiting tasks start there. */
-type CloudAsk = { repoId: string; at: { id: string; name: string; limitUsd: number } };
+type CloudAsk = {
+  repoId: string;
+  at: { id: string; name: string; limitUsd: number };
+  /** The task Automatic would have sent there, by which direction. It runs on a computer meanwhile. */
+  automatic?: { task: string; direction: string };
+};
 
 /**
  * A task whose Runs on names a cloud sandbox that cannot take it now waits
  * and says why, and never starts on a computer instead (docs/helper.md, "Runs
  * on"). Where a person's yes to its project at that account is all it lacks,
- * one card for the project asks for it.
+ * one card for the project asks for it. The same card asks for a project a
+ * standing direction would have Automatic send there, whose tasks start on a
+ * computer until it is answered.
  *
  * Every waiting task is read from its record, so a restart asks again for
  * what still waits. The ready sweep tries each one again, as it does any wait.
@@ -43,14 +51,37 @@ export class CloudHolds {
 
   constructor(private readonly core: CrewCore) {}
 
-  async held(before: TaskRecord, ignoreAsk: boolean): Promise<boolean> {
+  /** Whether the start waits, or `freed` where Automatic had picked the sandbox and compares the computers now. */
+  async held(before: TaskRecord, ignoreAsk: boolean): Promise<boolean | "freed"> {
     const refused = await this.core.options.environments?.refusal(CLOUD, before.id);
     if (!refused) return false;
     const now = this.core.options.tasks.get(before.id);
     // Moved off the cloud, closed or started meanwhile: the start reads it afresh.
     if (now?.status !== "open" || !this.core.placement.inCloud(now)) return false;
+    if (this.freed(now)) return "freed";
     this.wait(before, placementCloudWait(refused), ignoreAsk);
     this.refresh();
+    return true;
+  }
+
+  /**
+   * Takes a task that has begun nothing off a sandbox Automatic picked for
+   * it: nobody named that place, so it never waits for it. One whose machine
+   * was made may have files there and keeps it.
+   */
+  private freed(record: TaskRecord): boolean {
+    const { cloud, tasks, automaticPlacement } = this.core.options;
+    const { placement } = record;
+    if (
+      !automaticPlacement ||
+      placement?.snapshot.computerId !== CLOUD ||
+      record.branch ||
+      record.sessionFile ||
+      cloud?.spent(record.id)
+    )
+      return false;
+    automaticPlacement.refusedThere(record.id, CLOUD);
+    tasks.placement.clearPlacement(record.id, placement.snapshot.orderId);
     return true;
   }
 
@@ -63,16 +94,18 @@ export class CloudHolds {
     routed: RouteResult,
     named: string | undefined,
     ignoreAsk: boolean,
-  ): boolean {
+  ): boolean | "freed" {
     if (this.core.tasks.has(before.id)) return false;
     const { choice } = routed;
     // A spent allowance keeps its own card and reset.
     const stopped = choice
-      ? !providerEnters(servedProviderOf(choice.provider))
+      ? !providerEnters(servedProviderOf(choice.provider), CLOUD)
       : !routed.spent &&
         !routed.levelsWait &&
         (routed.ownLevels || this.core.options.accountlessServes?.() === false);
     if (!stopped) return false;
+    const now = this.core.options.tasks.get(before.id);
+    if (now && this.freed(now)) return "freed";
     this.wait(before, placementCloudModelWait(named), ignoreAsk);
     if (named)
       this.core
@@ -110,7 +143,44 @@ export class CloudHolds {
       );
   }
 
-  /** One card for each project whose waiting tasks lack only a yes; a card nothing waits on any more goes. */
+  /** The newest comparison's word on one task (`CloudPlaces.wants`). */
+  wants(taskId: string, direction: string | undefined): void {
+    const { cloud, tasks } = this.core.options;
+    const repoId = tasks.get(taskId)?.repoId;
+    if (!cloud || !repoId) return;
+    const { asking, stopped } = cloud.automatic.asks();
+    const others = asking.filter((each) => each.taskId !== taskId);
+    const quote = direction && directionQuote(direction);
+    const about = (each: { repoId: string }) => each.repoId === repoId;
+    // The task that asked first stays the card's, so a project's next tasks never raise it again.
+    const asks =
+      quote &&
+      !others.some(about) &&
+      !stopped.some((each) => about(each) && each.direction === quote);
+    const next = asks ? [...others, { repoId, taskId, direction: quote }] : others;
+    if (JSON.stringify(next) === JSON.stringify(asking)) return;
+    cloud.automatic.keep({ asking: next, stopped });
+    this.refresh();
+  }
+
+  /** What Automatic still asks for: one whose task closed asks no more. */
+  private automatic(): { repoId: string; taskId: string; direction: string; title: string }[] {
+    const { cloud, tasks } = this.core.options;
+    if (!cloud) return [];
+    const { asking, stopped } = cloud.automatic.asks();
+    const open = asking.flatMap((each) => {
+      const task = tasks.get(each.taskId);
+      return task && !TaskService.isClosed(task) ? [{ ...each, title: task.title }] : [];
+    });
+    if (open.length < asking.length)
+      cloud.automatic.keep({
+        asking: open.map(({ title: _title, ...each }) => each),
+        stopped,
+      });
+    return open;
+  }
+
+  /** One card for each project that lacks only a yes, for the tasks that wait on it and those Automatic would send there; a card nothing waits on any more goes. */
   refresh(): void {
     const { cloud } = this.core.options;
     if (!cloud || this.core.disposed()) return;
@@ -121,6 +191,14 @@ export class CloudHolds {
       const id = cloudAskCardId(task.repoId);
       const entry = asks.get(id) ?? { ask: { repoId: task.repoId, at }, tasks: [] };
       entry.tasks.push(task);
+      asks.set(id, entry);
+    }
+    for (const { repoId, taskId, direction, title } of this.automatic()) {
+      const at = cloud.asks(taskId);
+      if (!at) continue;
+      const id = cloudAskCardId(repoId);
+      const entry = asks.get(id) ?? { ask: { repoId, at }, tasks: [] };
+      entry.ask.automatic = { task: title, direction };
       asks.set(id, entry);
     }
     for (const card of [...this.core.cards.values()])
@@ -138,7 +216,8 @@ export class CloudHolds {
 
   /** An account, a yes, a pause, a key or a limit changed: what waits on one is tried again now. */
   recheck(): void {
-    if (this.core.disposed() || this.waiting().length === 0) return;
+    if (this.core.disposed()) return;
+    if (this.waiting().length === 0 && this.automatic().length === 0) return;
     void this.core.watch.sweepGates(this.core.now());
   }
 
@@ -156,10 +235,22 @@ export class CloudHolds {
     this.recheck();
   }
 
-  /** The card's other choice: the tasks it listed run on a computer, and the project's next one asks again. */
+  /**
+   * The card's other choice: the tasks it listed run on a computer, and the
+   * project's next task named for a sandbox asks again. Automatic asks about
+   * the project no more by the direction the card quoted.
+   */
   runOnComputer(arg: string): void {
     const [repoId = "", ...tasks] = arg.split("|");
     this.drawn.delete(cloudAskCardId(repoId));
+    const { cloud } = this.core.options;
+    const kept = cloud?.automatic.asks();
+    const asked = kept?.asking.find((each) => each.repoId === repoId);
+    if (cloud && kept && asked)
+      cloud.automatic.keep({
+        asking: kept.asking.filter((each) => each !== asked),
+        stopped: [...kept.stopped, { repoId, direction: asked.direction }],
+      });
     for (const id of tasks) {
       const record = this.core.options.tasks.get(id);
       if (record?.status !== "open" || TaskService.isClosed(record)) continue;
@@ -197,7 +288,7 @@ export class CloudHolds {
   }
 
   private card(
-    { repoId, at }: CloudAsk,
+    { repoId, at, automatic }: CloudAsk,
     tasks: readonly TaskRecord[],
   ): Omit<Card, "author" | "priority" | "status" | "createdAt" | "replies"> {
     const project = this.core.options.repos.get(repoId)?.name ?? "";
@@ -215,12 +306,16 @@ export class CloudHolds {
       body: [
         ...(tasks.length === 1 && first
           ? [paragraph(m.cardCloudAskTask({ task: first.title }))]
-          : [
-              paragraph(m.cardCloudAskTasks()),
-              `<ul>${tasks.map((task) => `<li>${escapeHtml(`${task.key || task.id} ${task.title}`)}</li>`).join("")}</ul>`,
-            ]),
+          : tasks.length
+            ? [
+                paragraph(m.cardCloudAskTasks()),
+                `<ul>${tasks.map((task) => `<li>${escapeHtml(`${task.key || task.id} ${task.title}`)}</li>`).join("")}</ul>`,
+              ]
+            : []),
+        ...(automatic ? [paragraph(m.cardCloudAskAutomatic(automatic))] : []),
         paragraph(m.cardCloudAskCovers()),
         paragraph(m.cardCloudAskLimit(limit)),
+        ...(automatic ? [paragraph(m.cardCloudAskStops())] : []),
       ].join(""),
       actions: [
         {

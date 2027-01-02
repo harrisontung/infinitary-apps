@@ -63,7 +63,10 @@ The field draws no clearing cross of its own: Esc and Close search do that job.
 The filter keeps the reach of the focus ring's glow (18px) clear on every side, because the panel's frame cuts whatever is drawn past its edge.
 The search ignores case and reads a curly apostrophe or quote in a title as the plain one a keyboard types, so `what's new` finds `What’s new in …`.
 Chips keep the project key as the filter handle; row chrome uses the display name.
-Group headers are the design system's micro labels; a collapsed group's header carries its mono count (the two open groups are already counted on the header line).
+Group headers are the design system's micro labels; every group that folds carries its mono count, open or not.
+Waiting on you never folds, so no decision hides behind a fold, and carries no count.
+Working and Queued start open and stay folded through a restart once folded; Backlog and Done start collapsed again.
+Working's count leaves out its resting tasks, as the collapsed panel's does.
 Queued and backlog also count crew-filed rows the captain has not opened, as ` N new` beside the count, and such a row's one dim word is `found on <key>` unless it is blocked or held.
 A collapsible header ends with the host panel expand chevron: the same 14px down stroke the rail uses to collapse a panel, in `--fg-2`, turned 180° so it points up while the group is collapsed and down while it is open.
 In the app this is a Tier-2 frame template (`src/renderer/src/plugins/builtin/now/`), not this JSX; the look is the same, and with nothing to show there is no panel and no rail.
@@ -244,7 +247,7 @@ The action bar follows in a separate piece.
 ## Shared task facts (FI3-565, direction A, piece 2)
 
 The crew summary and the task record read one set of task facts: status, task, Now, Progress, then the fact strip - model, intelligence, reasoning, the change, its checks, its priority, a review - with the model's reason under it, and the browser.
-The summary draws them in that order, leaves the browser out, and adds a Project row under Task from the Tasks row's own project name, followed by where another computer runs it (`website on Mac mini`).
+The summary draws them in that order, leaves the browser out, and adds a Project row under Task from the Tasks row's own project name, followed by where another computer runs it (`website on Mac mini`) or the cloud sandbox it works in (`website in a sandbox at E2B`).
 Its fact strip is one row (INF-2528, the captain's direction B: "the preview should remain concise and only the most critical information"): MODEL, the name alone, DIFFICULTY, the task's own level as its `SlotBadge`, then PULL REQUEST, the change's label with its checks as one state and its time (`#813 ○ running for 11m`, `passed in 14m`, `failed after 9m`); with no change the second cell is CHECKS.
 The row never wraps, and a pull request's number and the checks' time are never cut; what gives way, and in which order, is `components/mate/Crewmate`'s; a second row holds PRIORITY, the record's word for a priority other than normal (`Urgent`, `High`, `Low`), then a review's verdict.
 Reasoning, the footnote, the check counts, a refusal's reason, how long ago the checks finished and each named watch are the record's alone; a check the app cannot read keeps the warning dot and says `cannot read all checks`.

@@ -221,6 +221,13 @@ The panel shows, top to bottom:
 
 Each choice builds the preview again; none sends.
 The preview carries the card's version it was built from, and each press sends it back: a card revised while the panel was open is refused as changed, sending nothing, and the panel draws the page again.
+A switch of a link already made,
+Show what I decide or a social preview,
+turns at the press,
+and a refused one goes back with why under it;
+making,
+updating and ending the link work until the share service answers (`primitives/predicted-changes.md`).
+A note removed from the notes that came in leaves at the press too, while the card's own count of votes and notes follows once the first mate's computer has said it.
 After Create link the panel offers Copy link, End link, Show what I decide, and Update link once the card was revised, a choice changed or the link's preview is not the one the switch asks for.
 
 ### The copy

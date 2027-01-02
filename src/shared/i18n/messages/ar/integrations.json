@@ -66,7 +66,7 @@
     "many": "{minutes} دقيقةً دون عمل",
     "other": "{minutes} دقيقة دون عمل"
   },
-  "integrationsCloudLeaseNote": "المدة التي تواصل فيها البيئة السحابية المعزولة العمل بعد آخر عمل لفرد الطاقم فيها. تبدأ من جديد عندما يستمر العمل، وتُحذف عندما تُغلَق المهمة، أو لدى E2B وAgent37 بعد 14 يومًا من توقفها.",
+  "integrationsCloudLeaseNote": "المدة التي تواصل فيها البيئة السحابية المعزولة العمل بعد آخر عمل لفرد الطاقم فيها. تبدأ من جديد عندما يستمر العمل، وتُحذف عندما تُغلَق المهمة، إلا إذا كان فيها ما لا يمكن أن يعود مع العمل، مثل مستودع Git خاص بها. ويحذفها E2B وAgent37 بعد 14 يومًا من توقفها.",
   "integrationsCloudLimit": "الحد الشهري",
   "integrationsCloudLimitAmount": "الحد الشهري بالدولار الأمريكي",
   "integrationsCloudLimitNote": "أقصى ما قد تكلّفه البيئات السحابية المعزولة لهذا الحساب في شهر ميلادي واحد، لكل مشاريعه معًا، وفق الأسعار المعلنة لدى {provider}. لا تبدأ أي منها ولا تواصل العمل بعده.",
@@ -80,9 +80,12 @@
   "integrationsCloudPauseDetail": "لا تبدأ أي بيئة معزولة هناك حتى تستأنفه، وتواصل البيئات العاملة حتى تتوقف",
   "integrationsCloudRefused": "المفتاح مرفوض",
   "integrationsCloudRemoveStuck": "يبقى {provider}: تعذّرت إعادة عمل {tasks} من هناك. لم يُنسَ شيء.",
+  "integrationsCloudRemoveStuckClosed": "يبقى {provider}: في البيئة المعزولة الخاصة بعمل مُغلَق ({tasks}) مستودع Git أو وحدة فرعية لا يمكن أن تعود معه: {names}. اطلب من نائب القبطان أن يتجاهل {tasks}، فتُحذف البيئة المعزولة بما فيها، ثم أزِل {provider} من جديد.",
   "integrationsCloudRemoveStuckLimit": "يبقى {provider}: عمل {tasks} في بيئة معزولة متوقفة، ولا متسع في الحد الشهري لتشغيلها. ارفع الحد، ثم أزِل {provider} من جديد.",
   "integrationsCloudRemoveStuckNotServed": "يبقى {provider}: عمل {tasks} في بيئة معزولة متوقفة، ولم يعد {provider} يخدم مشروعه. غيّر «الاستخدام في»، ثم أزِل {provider} من جديد.",
   "integrationsCloudRemoveStuckPaused": "يبقى {provider}: عمل {tasks} في بيئة معزولة متوقفة، ولا تبدأ أي بيئة هناك ما دام {provider} متوقفًا مؤقتًا. استأنف {provider}، ثم أزِله من جديد.",
+  "integrationsCloudRemoveStuckRepositories": "يبقى {provider}: في البيئة المعزولة الخاصة بـ {tasks} مستودع Git أو وحدة فرعية لا يمكن أن تعود مع العمل: {names}. اطلب من طاقمك حفظها في مكان آخر وحذفها من البيئة المعزولة، ثم أزِل {provider} من جديد.",
+  "integrationsCloudRemoveStuckUntil": "{why} ويحذف {provider} البيئة المعزولة بعد 14 يومًا من توقفها.",
   "integrationsCloudRemoveUnanswered": "لم يُجب {provider}، فلم يُزَل شيء. حاول مرة أخرى بعد قليل.",
   "integrationsCloudRemoveWords": "يعود عمل {tasks} من {provider} أولًا. ثم يحذف Infinitary البيئات المعزولة هناك وينسى المفتاح.",
   "integrationsCloudRunning": {

@@ -97,7 +97,8 @@ Infinitary fragt Antigravity direkt nach deiner Anmeldung, beim Start, alle paar
 Die Orchestrator-Modelle von Antigravity werden ausgelassen, weil Antigravitys eigene Einstellungen ihren Planer, ihren Ausführer und ihren Denkaufwand wählen und Infinitary diese weder wählen noch anzeigen kann.
 Die Claude-Modelle deines Tarifs starten unter **Nicht in Gebrauch** in **Modelle**, sodass deine Crew das Claude-Kontingent deines Tarifs erst verbraucht, wenn du selbst eines einer Stufe zuordnest.
 Auf der **Modelltafel** listet das Denkaufwand-Menü jedes Antigravity-Modells die Stufen auf, die Antigravity diesem Modell anbietet, einschließlich **Sehr hoch** und **Max.**; ein Modell ohne Stufen zeigt **Modellstandard**.
-Sein Kontingent wird alle fünf Minuten gelesen, solange deine Crew damit arbeitet, und wenn du **Intelligenz** öffnest oder auf **Aktualisieren** drückst.
+Sein Kontingent wird beim Start von Infinitary und danach alle fünf Minuten gelesen, wie bei Claude und Codex, und wenn du **Intelligenz** öffnest oder auf **Aktualisieren** drückst.
+Auf einem Mac braucht die Abfrage nach diesem Zeitplan Antigravity CLI 1.6.1 oder neuer; mit einer älteren Version entfällt nur die geplante Abfrage.
 Google gibt jeder Gruppe von Modellen ein eigenes Wochenkontingent und in manchen Tarifen zusätzlich ein Fünf-Stunden-Kontingent.
 Die Zeile zeigt für jedes Kontingent eine Anzeige, für die Gemini-Modelle getrennt von den Claude- und GPT-Modellen.
 Ist eine Gruppe aufgebraucht, pausieren nur die Crewmitglieder auf den Modellen dieser Gruppe, bis ihr Kontingent zurückgesetzt wird, und die andere Gruppe arbeitet weiter.
@@ -201,6 +202,7 @@ Amazon Bedrock und Verbindungen über eine eigene API werden so nicht geprüft.
 Um ein Konto sofort zu prüfen, öffne sein Menü **⋯** und wähle **Nach neuen Modellen suchen**.
 Das verbraucht kein Kontingent, und die Zeile sagt danach **Gerade geprüft** oder warum die Prüfung nicht laufen konnte.
 Die Prüfung läuft auch, während dein erster Offizier oder deine Crew mit diesem Konto arbeiten; nur während die Anmeldung des Kontos aktualisiert wird, wartet sie und prüft danach von selbst erneut.
+Bei einem Antigravity-Konto wartet sie außerdem, bis eine laufende Abfrage des Kontingents beendet ist, die Infinitary nach seinem eigenen Zeitplan gestartet hat, und prüft dann.
 Bei einem Codex- oder Grok-Konto nennt die Zeile außerdem das Datum von Infinitarys Liste der Modelle, die es ausführen kann.
 Bei einem Codex-Konto nennt sie die Codex-Version, als die Infinitary gefragt hat, jedes Modell, das dein Konto anbietet und Infinitary noch nicht ausführen kann, und jedes, das mit einem ChatGPT-Konto nie läuft, etwa GPT-5.5.
 Bei einem Claude-Konto nennt sie die Claude-Code-Version, die geantwortet hat.

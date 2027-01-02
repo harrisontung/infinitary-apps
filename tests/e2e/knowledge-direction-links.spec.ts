@@ -25,6 +25,7 @@ import { readKnowledgeData } from "./savedData";
 import {
   cardSurface,
   clickInBody,
+  expectNoCard,
   SHOWN_ENTRY,
   showCard,
   shownCard,
@@ -252,7 +253,7 @@ test("a direction a card names is a link: resting shows its words, and a click o
       await shownCard(page, ASK)
         .getByRole("button", { name: /^(Done|Got it)$/ })
         .click();
-      await expect(shownCard(page, ASK)).toHaveCount(0);
+      await expectNoCard(page, ASK);
       const past = await showPast(page);
       await expect(linkedReferences(past)).toHaveText([cited(ASKS)]);
       await expect(past.locator("body")).not.toContainText(ASKS.text);

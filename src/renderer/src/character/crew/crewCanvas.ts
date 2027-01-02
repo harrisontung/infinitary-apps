@@ -2,6 +2,7 @@ import { drawMeteorSky, type MeteorFrame } from "../meteors";
 import { drawSupernovaBlast, type SupernovaFrame } from "../supernova";
 import { drawWarpBackdrop, type WarpFrame } from "../warp";
 import { HOME_COMPUTER } from "./computers";
+import { drawCrewMove } from "./crewMovePaint";
 import {
   type CrewColors,
   drawConstellation,
@@ -167,6 +168,7 @@ export function paintFrame(
     );
   }
   for (const cm of frame.crew) {
+    if (cm.crossing) continue;
     // The far leg goes behind the character; a spark still inside the
     // core (early travel) stays in front, where the eyes' light lives.
     const inFront = cm.depth >= 0.5 || cm.spark > 0.7;
@@ -174,6 +176,7 @@ export function paintFrame(
     if (cm.web) drawWebCrewmate(ctx, cm, cx, cy, colors, now, inspected === cm.id);
     else drawCrewmate(ctx, cm, cx, cy, colors, now);
   }
+  for (const move of frame.moves ?? []) drawCrewMove(near.ctx, far.ctx, move, cx, cy, colors);
   if (frame.web) drawWebPulses(near.ctx, frame.web, byId, cx, cy, colors);
   for (const p of frame.packets) drawPacket(near.ctx, p, cx, cy, colors);
   // The storm's nearest streaks fall in front of the crew and the first mate.

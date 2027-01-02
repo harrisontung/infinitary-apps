@@ -6,12 +6,14 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
+import { RUNS_ON_THIS_MAC } from "@shared/repos";
 import type { TaskBrowserFact } from "@shared/taskBrowser";
 import { afterEach, beforeEach, expect, vi } from "vitest";
 import type { CrewSupervisor } from "../../src/core/orchestrator/crewSupervisor";
 import type { CrewSupervisorOptions } from "../../src/core/orchestrator/crewSupervisorOptions";
 import { crewmateEvidenceDir } from "../../src/core/paths";
 import { PI_CONTROL_PROFILE } from "../../src/core/pi/controlProfile";
+import type { MoveRefusal } from "../../src/core/placed/automaticPlacement";
 import type { CrewMachines } from "../../src/core/placed/crewMachines";
 import type { SessionSpec } from "../../src/core/session/session";
 import type { TaskService } from "../../src/core/tasks/taskService";
@@ -110,6 +112,8 @@ export function computerMoveHome() {
       rehearsal?: { current: LandingCheck | Error };
       /** An error the computer's fresh read of what it serves fails with now; absent, it answers. */
       servedFresh?: { fails?: Error };
+      /** Why the computer a move goes to cannot take the task for what it runs now, as read there; none where absent. */
+      runsThere?: { refusal?: MoveRefusal };
     } = {},
   ) {
     const crewmate = fakeCrewmate();
@@ -264,6 +268,16 @@ export function computerMoveHome() {
         ? { prepareReturnedFiles: options.prepareReturnedFiles }
         : {}),
       ...(options.crewmates ? { crewmates: options.crewmates } : {}),
+      ...(options.runsThere
+        ? {
+            automatic: {
+              choose: async () => {
+                throw new Error("No task here is placed automatically.");
+              },
+              moveRefusal: async () => options.runsThere?.refusal,
+            },
+          }
+        : {}),
       ...(options.jobs ? { hasRunningJobs: () => options.jobs?.running === true } : {}),
       ...(options.moveChangedLine ? { moveChangedLine: options.moveChangedLine } : {}),
       ...(options.accounts ? { accounts: options.accounts } : {}),
@@ -335,6 +349,8 @@ export function computerMoveHome() {
       title: "Fix the meter",
       intent: intentOf("Fix the meter's unit."),
       repoId: repo.id,
+      // Named, so the placement `runsThere` stands in for compares no computers as it starts.
+      ...(options.runsThere ? { shape: { runs_on_ask: RUNS_ON_THIS_MAC } } : {}),
     });
     h.taskId = taskId;
     await vi.waitFor(() => expect(crewmate.promptCalls).toHaveLength(1), REAL_GIT_WAIT);

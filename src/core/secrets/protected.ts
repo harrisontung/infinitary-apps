@@ -1213,6 +1213,11 @@ export class ProtectedSecrets implements SecretsBackend {
     return this.unsettled;
   }
 
+  /** Whether a restore or Start over holds this owner or ended it: the store itself is not what keeps it shut. */
+  beingReplaced(): boolean {
+    return this.recovering || (this.retired && !this.unsettled);
+  }
+
   /** Whether this computer's store gave no answer the last time anything asked it. */
   silent(): boolean {
     return this.options.custody.silent?.() ?? false;

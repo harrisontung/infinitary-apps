@@ -136,7 +136,7 @@ export const cardActionSchema = z.object({
    */
   withoutApproval: z.literal(true).optional(),
   /**
-   * Critique on a ready plan card (#426, docs/delivery-rigor.md "Critiquing
+   * Critique on a plan card (#426, docs/delivery-rigor.md "Critiquing
    * a plan"): the press starts a critique of the plan shown and resolves
    * nothing, so no automatic choice or swipe presses it. Only the host adds
    * it, and a body's script cannot press it.
@@ -150,12 +150,24 @@ export const cardActionSchema = z.object({
    */
   advise: z.literal(true).optional(),
   /**
-   * The approval of a ready plan card that files builds (docs/task-graph.md,
+   * The approval of a plan card that files tasks (docs/task-graph.md,
    * "Settings picked at approval"): its arrow opens the settings those builds
    * start with. Only the host adds it, so no agent offers the menu and only
    * the person's own press of this button carries its picks.
    */
   builds: z.literal(true).optional(),
+  /**
+   * Why the app draws this button off, its press doing nothing: Critique
+   * while one runs. Only the host adds it (`planCards.ts`); a window or phone
+   * that does not know the reason draws the button as usual.
+   */
+  off: z.enum(["critique-running"]).optional().catch(undefined),
+  /**
+   * Why this approval's settings menu is off while its press works: a plan of
+   * steps alone starts no crewmate. The host adds it in place of `builds`, so
+   * a window or phone from before it draws the plain button.
+   */
+  menuOff: z.enum(["no-crewmate"]).optional().catch(undefined),
   /** Only the host binds this send to a draft observation; it carries no merge effect. */
   sendDraft: z.string().optional(),
   /** The choice says no to every other one (INF-3108); a decision with none gets `withAppDecline`'s. */
@@ -733,9 +745,9 @@ export const cardSchema = z.strictObject({
   replies: z.literal(false).optional(),
   /**
    * True on a note Infinitary wrote from its own copy rather than about the
-   * person's work (`cards.app_note`): the startup note and the first
-   * crewmate's note, which `CardService.addRecordedFirstmateNote` alone
-   * marks. Its arrival makes no notification on any surface, though an answer
+   * person's work (`cards.app_note`; docs/saved-data/card-app-note.md lists
+   * those notes), which `CardService.addRecordedFirstmateNote` alone marks.
+   * Its arrival makes no notification on any surface, though an answer
    * to a reply under it does (`CardNotifier`, #656). A note put off until
    * later comes back without the mark, so its return notifies
    * (`CardService.putOffs`).
@@ -764,8 +776,8 @@ export const cardSchema = z.strictObject({
   /** Declared by the author: replies stay shown; each arrival comes forward. Choices still close. */
   holdsPlace: z.literal(true).optional(),
   /**
-   * The planner declared this card still asks a question and is not the
-   * ready plan. Absent means it did not. The host does not infer it.
+   * The author declared this card asks a question; parts it declares still
+   * make it a plan card. Absent means it did not. The host does not infer it.
    */
   asking: z.literal(true).optional(),
   /**
@@ -953,7 +965,7 @@ export function cardPresentation(card: Pick<Card, "author" | "actions">): CardPr
  * one host line) or with a prose message in the thread.
  *
  * A reply never closes a card and never resolves a decision: the buttons
- * stay pinned, and a card still leaves the stage on a button, a settle, the
+ * stay on it, and a card still leaves the stage on a button, a settle, the
  * captain's close or the author's withdrawal - all
  * host code.
  */
@@ -1050,6 +1062,12 @@ export const cardMutationSchema = z.object({
    * its words alone (`card-mutation-left-out.md`).
    */
   leftOut: z.array(z.string()).optional(),
+  /**
+   * What the writer is told of the captain's unsent words its revision has
+   * no field for, naming the fields and never the words
+   * (`card-mutation-dropped-words.md`).
+   */
+  droppedWords: z.string().optional(),
   display: z.enum(["available", "held"]),
   responseId: z.string().optional(),
   refusal: z.string().optional(),

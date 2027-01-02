@@ -3,6 +3,7 @@ import { allowKindSchema } from "./allowMenu";
 import { storedBuildSettingsSchema } from "./buildSettings";
 import { cardNotesSchema } from "./cardNotes";
 import { CARD_MAX_ANSWERS, CARD_REPLY_MAX_CHARS } from "./cards";
+import { waitingElsewhereSchema } from "./filesWaiting";
 import { type FrameAnswer, frameAnswerSchema } from "./plugins/bridge";
 import { storedReviewModelPickSchema } from "./reviewModelPick";
 
@@ -73,6 +74,14 @@ export const cardDraftSchema = z.strictObject({
    * window whose hello lists that change.
    */
   buildSettings: storedBuildSettingsSchema.optional(),
+  /**
+   * The pictures and files that wait in the card's field on each page that
+   * holds some (`files-waiting-elsewhere.md`): counts only. Empty in the one
+   * live frame that says none waits any more, else absent while none does. It
+   * counts no revision, so a card with nothing else drafted reads at revision
+   * 0. Sent only to a client whose hello lists that change.
+   */
+  waiting: z.array(waitingElsewhereSchema).max(1_000).optional(),
 });
 export type CardDraft = z.infer<typeof cardDraftSchema>;
 
@@ -127,6 +136,10 @@ export const cardDraftChangedSchema = z.union([
   z.strictObject({ refused: z.enum(["closed", "too-large"]) }),
 ]);
 export type CardDraftChanged = z.infer<typeof cardDraftChangedSchema>;
+
+/** Whether a draft says only what waits on other pages, so it holds no pick, word or note to take. */
+export const onlyWaiting = (draft: CardDraft) =>
+  draft.revision === 0 && draft.waiting !== undefined;
 
 export function emptyDraft(cardId: string): CardDraft {
   return { cardId, revision: 0, answers: [], words: "", notes: [] };

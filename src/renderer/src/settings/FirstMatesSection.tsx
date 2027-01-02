@@ -1,9 +1,10 @@
 import { FACT_GAP } from "@shared/factGap";
 import type { FirstMateRow, FirstMatesView, ShowFirstMateRefusal } from "@shared/firstMates";
 import * as m from "@shared/i18n/messages.generated";
+import { remoteAllowsLine } from "@shared/remoteAccessWords";
 import { useEffect, useState } from "react";
 import { useShellStore } from "../app/store";
-import { Button } from "../design";
+import { Button, MicroLabel } from "../design";
 import {
   reachTone,
   reachWords,
@@ -11,7 +12,9 @@ import {
   showFirstMate,
   takeOverWhy,
 } from "../devices/FirstMateSwitcher";
-import { JoinAnotherMac } from "../devices/JoinAnotherMac";
+import { JoinAnotherMac, plusIcon } from "../devices/JoinAnotherMac";
+import { CommandsRoute } from "../devices/SetUpCommands";
+import { SetUpThere } from "../devices/SetUpThere";
 import { isView, type ViewMac } from "../devices/viewWords";
 import "./devices.css";
 import { pendingWhile } from "./PressedButton";
@@ -26,7 +29,9 @@ import { TakeOverCopyLines, TakeOverRowView, useTakeOver } from "./TakeOverSecti
  * and Leave on every one that is another computer's, shown or not, Take
  * over on one that cannot be switched to while it
  * offers it (docs/view.md, "A computer that cannot control"), then Add
- * another first mate. A computer that keeps
+ * another first mate, a named Settings place: a row that sets a new one up on
+ * another computer and a row of the ways to connect to an existing one, or this computer's organization's rule where it lets
+ * no other be shown. A computer that keeps
  * only one other computer's first mate shows today's Controlling row
  * instead, and this section holds only Add another first mate.
  */
@@ -47,6 +52,7 @@ export function FirstMatesSection({ addOnly = false }: { addOnly?: boolean }) {
       view={view}
       mac={isView(thisMac) ? thisMac : null}
       addOnly={addOnly}
+      addsComputers={!isView(thisMac) || !thisMac.devicesNeedUpdateThere}
       refused={refused}
       onShow={(id) => showFirstMate(id, { menu: false })}
       onLeave={(id) => window.infinitary.devices.leave(id)}
@@ -59,6 +65,8 @@ export type FirstMatesSectionViewProps = {
   /** The shown first mate's state where it is another computer's, which its Leave question reads. */
   mac: ViewMac | null;
   addOnly?: boolean;
+  /** Whether + A computer stands under this section, for the shown first mate: a setup's form links to it. */
+  addsComputers?: boolean;
   /** The first mate a switch was just refused for, with why, which its row says. */
   refused?: { id: string; refused: ShowFirstMateRefusal } | null;
   /** Resolves once the switch is answered; a switch that is made starts the window over. */
@@ -71,22 +79,25 @@ export function FirstMatesSectionView({
   view,
   mac,
   addOnly = false,
+  addsComputers = true,
   refused = null,
   onShow,
   onLeave,
 }: FirstMatesSectionViewProps) {
-  const add = (
-    <div data-first-mates-add="" style={{ marginTop: addOnly ? SECTION_GAP : "var(--space-3)" }}>
-      <JoinAnotherMac
-        another
-        followStatus={{
-          afterAdd: "keeps",
-          joins: view.joinsByAddress,
-          pastes: true,
-          outside: false,
-        }}
-      />
+  const add = view.organizationAllows ? (
+    <div
+      data-first-mates-closed=""
+      data-setting="add-first-mate"
+      style={{ marginTop: SECTION_GAP }}
+    >
+      <SectionLabel>{m.devicesFirstMatesAdd()}</SectionLabel>
+      <div className="fm-devices-say" role="status">
+        <div>{remoteAllowsLine(view.organizationAllows)}</div>
+        <div>{m.settingsFirstMatesOrganization()}</div>
+      </div>
     </div>
+  ) : (
+    <AddFirstMate view={view} addsComputers={addsComputers} />
   );
   if (addOnly) return add;
   return (
@@ -107,6 +118,105 @@ export function FirstMatesSectionView({
         ))}
       </div>
       {add}
+    </div>
+  );
+}
+
+/** What stands open under Add another first mate; a setup under way opens its own. */
+type AddOpen =
+  | { at: "set-up"; address?: string }
+  | { at: "commands" }
+  | { at: "join"; opens?: "address" | "paste"; address?: string }
+  | null;
+
+/**
+ * The two ways to add a first mate: set up a new one on another computer, or
+ * connect to an existing one. One form stands open at a time, except that a
+ * setup under way is always drawn, and each hands the other its address.
+ */
+function AddFirstMate({ view, addsComputers }: { view: FirstMatesView; addsComputers: boolean }) {
+  const asked = useShellStore((s) => s.firstMateAdd);
+  const running = useShellStore((s) => s.setUpRun !== null);
+  const [open, setOpen] = useState<AddOpen>(null);
+  // Each form opened from outside it is a new one, with the address it was handed.
+  const [form, setForm] = useState(0);
+  const show = (next: AddOpen) => {
+    setOpen(next);
+    setForm((count) => count + 1);
+  };
+  // Picked in the menu, or by another form's link, the section opens at that form.
+  useEffect(() => {
+    if (!asked) return;
+    useShellStore.setState({ firstMateAdd: null });
+    const { way, address } = asked;
+    const at = address ? { address } : {};
+    if (way === "set-up") setOpen(view.setsUp ? { at: "set-up", ...at } : null);
+    else setOpen({ at: "join", ...(view.joinsByAddress ? { opens: "address", ...at } : {}) });
+    setForm((count) => count + 1);
+  }, [asked, view.setsUp, view.joinsByAddress]);
+  const shown = view.rows.find((row) => row.id === view.shown)?.name ?? "";
+  const settingUp = open?.at === "set-up" || (running && open?.at !== "commands");
+  const joining = open?.at === "join" ? open : null;
+  return (
+    <div data-first-mates-add="" data-setting="add-first-mate" style={{ marginTop: SECTION_GAP }}>
+      <SectionLabel>{m.devicesFirstMatesAdd()}</SectionLabel>
+      {view.setsUp && !settingUp && open?.at !== "commands" && (
+        <div className="fm-join-row" data-first-mates-set-up="">
+          <MicroLabel>{m.devicesFirstMatesSetUp()}</MicroLabel>
+          <div className="fm-connect-chips" data-connect-chips="stage">
+            <button
+              type="button"
+              className="fm-connect-chip"
+              data-set-up-first-mate=""
+              onClick={() => show({ at: "set-up" })}
+            >
+              {plusIcon}
+              <span>{m.devicesFirstMatesSetUpChip()}</span>
+            </button>
+          </div>
+        </div>
+      )}
+      {settingUp && (
+        <SetUpThere
+          key={`set-up-${form}`}
+          {...(open?.at === "set-up" && open.address ? { address: open.address } : {})}
+          onCommands={() => show({ at: "commands" })}
+          onConnect={(address) => show({ at: "join", opens: "address", address })}
+          settings={{
+            shown,
+            onClose: () => setOpen((now) => (now?.at === "set-up" ? null : now)),
+            ...(addsComputers
+              ? {
+                  onAdd: (address: string) => {
+                    setOpen(null);
+                    useShellStore.setState({ computerAdd: { address } });
+                  },
+                }
+              : {}),
+          }}
+        />
+      )}
+      {open?.at === "commands" && (
+        <CommandsRoute
+          onPaste={() => show({ at: "join", opens: "paste" })}
+          onBack={() => show({ at: "set-up" })}
+        />
+      )}
+      <JoinAnotherMac
+        key={`join-${joining ? form : "chips"}`}
+        another
+        {...(joining?.opens ? { opens: joining.opens } : {})}
+        {...(joining?.address ? { address: joining.address } : {})}
+        {...(view.setsUp
+          ? { onSetUpFrom: (address: string) => show({ at: "set-up", address }) }
+          : {})}
+        followStatus={{
+          afterAdd: "keeps",
+          joins: view.joinsByAddress,
+          pastes: true,
+          outside: false,
+        }}
+      />
     </div>
   );
 }

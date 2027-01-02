@@ -20,6 +20,7 @@ import { FIRST_CONTACT_TIMEOUT_MS } from "./helperContact";
 import { type HelperRun, startHelper } from "./helperRun";
 import { type LaunchedApp, launchApp } from "./launch";
 import { resizeWindow } from "./layout";
+import { endLoadRun } from "./loadRunEnd";
 import { MOCK_PROVIDER_ID, mockModelsJson } from "./mockModels";
 import { heroShot, regionShot } from "./pictures";
 import {
@@ -371,6 +372,7 @@ test("a heavy run that waited half an hour in a full line moves its task to the 
         dir: evidence,
       });
     }
+    await endLoadRun(dataDir, task.id, join(there, LOAD_RUN_RELEASE));
   } finally {
     await restore();
     if (existsSync(there)) writeFileSync(join(there, LOAD_RUN_RELEASE), "done");

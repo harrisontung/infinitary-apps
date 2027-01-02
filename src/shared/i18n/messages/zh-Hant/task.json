@@ -48,6 +48,10 @@
   },
   "taskChecksIncomplete": "讀取不完整",
   "taskChecksMergedOutside": "已在 Infinitary 之外合併",
+  "taskChecksNamedStartOnReady": {
+    "plural": "count",
+    "other": "{names} 在標記為就緒後啟動"
+  },
   "taskChecksNeedsDecision": "需要決定",
   "taskChecksNeedsDecisionCount": {
     "plural": "count",
@@ -86,6 +90,11 @@
   "taskChecksSkippedCount": {
     "plural": "count",
     "other": "{count} 項已略過"
+  },
+  "taskChecksStartOnReady": "標記為就緒後啟動",
+  "taskChecksStartOnReadyCount": {
+    "plural": "count",
+    "other": "{count} 項在標記為就緒後啟動"
   },
   "taskChecksTimedOut": "已逾時",
   "taskChecksTimedOutCount": {
@@ -167,6 +176,7 @@
   "taskNoteStepPutOff": "你用「暫時不要」延後了此步驟。{back}。",
   "taskNoteStepPutOffNothing": "你用「暫時不要」延後了此步驟。沒有設定任何內容讓卡片回來；在此任務上按「顯示卡片」可再次顯示。",
   "taskOverrideDirectionGone": "你的指引 d:{direction} 已不再有效，它在這項任務上不再越過{holds}的暫緩。",
+  "taskOverrideDirectionPaused": "你的指引 d:{direction} 已暫停或沒有經你點按確認，它在這項任務上不再越過{holds}的暫緩。",
   "taskOverrideDirectionRevised": "你的指引 d:{direction} 有了新的修訂，它在這項任務上不再越過{holds}的暫緩。",
   "taskOverrideDirectionTask": "你的指引 d:{direction} 讓這項任務在餘下的時間裡越過{holds}的暫緩，直到它被修訂或停用：「{words}」",
   "taskOverrideDirectionVersion": "你的指引 d:{direction} 讓這個版本越過{holds}的暫緩，直到它被修訂或停用：「{words}」",

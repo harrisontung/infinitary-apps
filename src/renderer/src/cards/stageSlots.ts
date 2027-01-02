@@ -5,10 +5,10 @@
  * - `shown`: the selected entry, in flow. It appears once it is ready.
  * - `outgoing`: the drawing the captain was looking at, kept inert while the
  *   shown entry gets ready and through the crossfade, then retired.
- * - `warm`: the entry a close would bring up (`dismissalSuccessor`),
- *   prepared invisibly while the captain reads and promoted in place.
+ * - `warm`: the put-aside card pointed at, else the entry a close would
+ *   bring up (`entryToPrepare`), prepared invisibly and promoted in place.
  *
- * The ordinary pair is an outgoing drawing or prepared successor plus the
+ * The ordinary pair is an outgoing drawing or prepared entry plus the
  * selected entry. An owner may additionally retain one populated document
  * (`parked`) during its visit. It stays inert and hidden, in birth order:
  * moving an iframe in the DOM reloads its document. Releasing the owner
@@ -31,7 +31,7 @@ export type StageSlots<V> = {
   revealed: boolean;
   /** The retained drawing, and the view it was last shown with. */
   outgoing: (Slot & { view: V }) | null;
-  /** The prepared successor. */
+  /** The prepared entry: the card pointed at, else the successor. */
   warm: Slot | null;
   /** A populated document retained only while its owner remains selected. */
   parked: (Slot & { view: V }) | null;
@@ -78,7 +78,7 @@ export function emptySlots<V>(): StageSlots<V> {
 
 /**
  * The slots for this render: `shown` is the selected entry's id, `warm`
- * the successor the stage would prepare (already filtered for what may be
+ * the entry the stage would prepare (already filtered for what may be
  * prepared), `lastView` the view the previously shown entry was drawn with.
  * Returns the same object when nothing changed.
  *
@@ -180,7 +180,7 @@ function select<V>(
       ? { ...previous, view: lastView }
       : state.outgoing;
   let born = state.next;
-  // The prepared successor keeps its document; anything else is born now,
+  // The prepared entry keeps its document; anything else is born now,
   // even an entry whose own drawing is still fading out.
   const selected =
     shown === null

@@ -1,6 +1,6 @@
 import { formatNumber } from "@shared/i18n/format";
 import * as m from "@shared/i18n/messages.generated";
-import { type KeyboardEvent, useLayoutEffect, useRef } from "react";
+import { type KeyboardEvent, useEffect, useLayoutEffect, useRef } from "react";
 import { projectFocus, useProjectFocus } from "../app/projectFocus";
 import { useShellStore } from "../app/store";
 import { GEAR_ICON } from "../app/TopBar";
@@ -10,6 +10,7 @@ import { useCatchUp } from "../devices/RemoteControl";
 import { freshnessOf, isView, pillWords, sinceWhen, type ViewMac } from "../devices/viewWords";
 import { CLOSE, FilterIcon, TAB_ICONS } from "./icons";
 import { type PhoneTab, usePhoneStore } from "./phoneStore";
+import { holdTopBar } from "./reading";
 import { openPhoneSettings } from "./settings/place";
 
 const tabTitle = (tab: PhoneTab): string =>
@@ -160,6 +161,11 @@ function ReachLine() {
   const mac = isView(thisMac) ? thisMac : null;
   const catchUp = useCatchUp(mac);
   const words = mac ? reachWords(mac, catchUp) : null;
+  const shows = words !== null;
+  useEffect(() => {
+    holdTopBar(shows);
+    return () => holdTopBar(false);
+  }, [shows]);
   if (!mac || !words) return null;
   const away = freshnessOf(mac, catchUp) === "out-of-reach" || mac.readOnly !== null;
   return (

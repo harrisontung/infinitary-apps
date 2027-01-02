@@ -53,6 +53,11 @@
   },
   "taskChecksIncomplete": "unvollständig gelesen",
   "taskChecksMergedOutside": "außerhalb der App zusammengeführt",
+  "taskChecksNamedStartOnReady": {
+    "plural": "count",
+    "one": "{names} startet, sobald er bereit ist",
+    "other": "{names} starten, sobald er bereit ist"
+  },
   "taskChecksNeedsDecision": "braucht eine Entscheidung",
   "taskChecksNeedsDecisionCount": {
     "plural": "count",
@@ -98,6 +103,12 @@
     "plural": "count",
     "one": "{count} übersprungen",
     "other": "{count} übersprungen"
+  },
+  "taskChecksStartOnReady": "startet, sobald er bereit ist",
+  "taskChecksStartOnReadyCount": {
+    "plural": "count",
+    "one": "{count} startet, sobald er bereit ist",
+    "other": "{count} starten, sobald er bereit ist"
   },
   "taskChecksTimedOut": "Zeit überschritten",
   "taskChecksTimedOutCount": {
@@ -184,6 +195,7 @@
   "taskNoteStepPutOff": "Du hast diesen Schritt mit „Nicht jetzt“ verschoben. {back}.",
   "taskNoteStepPutOffNothing": "Du hast diesen Schritt mit „Nicht jetzt“ verschoben. Nichts ist eingestellt, um seine Karte zurückzubringen; „Karte anzeigen“ in dieser Aufgabe zeigt sie wieder an.",
   "taskOverrideDirectionGone": "Deine Vorgabe d:{direction} gilt nicht mehr, daher halten diese Punkte die Aufgabe wieder zurück: {holds}.",
+  "taskOverrideDirectionPaused": "Deine Vorgabe d:{direction} ist pausiert oder nicht durch deinen Klick bestätigt, daher halten diese Punkte die Aufgabe wieder zurück: {holds}.",
   "taskOverrideDirectionRevised": "Deine Vorgabe d:{direction} hat eine neue Revision, daher halten diese Punkte die Aufgabe wieder zurück: {holds}.",
   "taskOverrideDirectionTask": "Wegen deiner Vorgabe d:{direction} halten diese Punkte die Aufgabe für den Rest ihrer Laufzeit nicht mehr zurück: {holds}. Das gilt, bis die Vorgabe eine neue Revision bekommt oder zurückgezogen wird: „{words}“",
   "taskOverrideDirectionVersion": "Wegen deiner Vorgabe d:{direction} halten diese Punkte diese Version nicht mehr zurück: {holds}. Das gilt, bis die Vorgabe eine neue Revision bekommt oder zurückgezogen wird: „{words}“",

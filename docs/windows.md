@@ -9,14 +9,14 @@ The earlier hosted investigation and what it observed are `docs/windows-feasibil
 ## What is built
 
 `electron-builder.win.yml` extends the shared `electron-builder.yml` and builds one NSIS installer, `Infinitary-<version>-windows-x64-setup.exe`, and a zip of the same app folder, `Infinitary-<version>-windows-x64.zip`.
-It keeps only Windows x64's own native code: the speech library, koffi's addon, the SQLite build and the terminal helper.
+It keeps only Windows x64's own native code: the speech library, koffi's addon, the SQLite build, the terminal helper and node-pty's ConPTY files.
 The speech library imports the Visual C++ v14 runtime,
 which a fresh Windows 11 lacks,
 so the build's afterPack step copies `msvcp140.dll`,
 `msvcp140_1.dll`,
 `vcruntime140.dll` and `vcruntime140_1.dll` unmodified from the build machine's Visual Studio redist folder beside `onnxruntime_binding.node` (`scripts/place-windows-vc-runtime.mjs`),
 and fails the build when no Visual Studio with the C++ build tools is there.
-Native modules are not rebuilt, as on Linux: better-sqlite3 carries a Node-API build for Windows x64 that Electron loads as it is.
+Native modules are not rebuilt, as on Linux: better-sqlite3 and node-pty carry a Node-API build for Windows x64 that Electron loads as it is.
 The load supervisor (`scripts/load-supervisor.c`) is a POSIX program, so a Windows build skips it and the installer ships no `load-bin`.
 The installer and the program carry the committed `packaging/build/icon.ico`, rendered from the same picture as the Mac and Linux icons (`scripts/render-app-ico.mjs`); electron-builder ships it unchanged, so the build runs no icon tool of its own.
 The task commands (`resources/axi-bin/`) are POSIX shell scripts that talk to the app over loopback with curl, so they run in Git Bash unchanged; each crew task command also ships an identical `.cmd` launcher beside it (found by name through `PATHEXT` from PowerShell and Command Prompt) that runs the script in the app's Git Bash through `infinitary-crew-shell`, while `infinitary-axi` gets none (`docs/axi-commands.md`, "The launcher").
@@ -257,6 +257,9 @@ and hooks with `args` under none ([hooks](hooks.md),
 which runs a hook's program where it is installed with the DLL it loads,
 its folder named in any letter case too ([hooks](hooks.md),
 "Kept copies"),
+`src/core/hooks/hookLaunchersWindows.bounded.test.ts`,
+which runs hooks whose script `call`, `cmd /c`, `start` or PowerShell starts ([hooks](hooks.md),
+"Paths on Windows"),
 and `src/core/integrations/providers/mcp/windowsRuns.integration.test.ts`,
 which starts MCP servers from Runs lines written as a person on Windows writes them ([integrations](integrations.md),
 "MCP servers");
@@ -282,6 +285,10 @@ And `src/main/awakeHold.windows.integration.test.ts` runs the stay-awake hold in
 It runs `src/main/host/chrome/chromePictures.windows.integration.test.ts`, which takes a task browser's pictures one after another on a fresh page in the machine's own Edge, and in Chrome where it is installed (`docs/task-browser.md`, "Google Chrome as a second engine").
 It runs `src/main/host/taskBrowserPictures.windows.integration.test.ts` too (`docs/task-browser.md`, "The page itself").
 It takes the built-in task browser's pictures in a real Electron, one after another on a fresh page and after a scroll.
+It runs `src/main/host/chrome/chromeRows.integration.test.ts` and `src/main/host/taskBrowserRows.windows.integration.test.ts` too,
+which click the rows a page makes clickable by their refs,
+in the same Edge and Chrome and in the built-in task browser (`docs/task-browser.md`,
+"What a crewmate reads").
 It runs `src/main/host/panelCapture.windows.integration.test.ts` too ([personal panels](personal-panels.md), "Build, live").
 It photographs a docked personal panel in both themes in a real Electron, beside the app's window shown and minimized.
 It runs `src/main/crashFile.windows.integration.test.ts` too, where a run in a real Electron lets go of its crash files and Windows deletes the folder they are in (`docs/crash-file.md`).
@@ -294,6 +301,7 @@ which keeps a copy of read-only files and moves one off this computer inside tha
 whose `rmSync` refuses a read-only file on Windows (`docs/devices.md`,
 "Keeping a copy on another computer").
 It runs `src/core/helper/windowsHeldTask.windows.integration.test.ts` too, the PowerShell that starts a PC's work while Windows holds the start back (`docs/helper/a-start-windows-holds-back.md`).
+It runs `tests/windows/oneTask.windows.integration.test.ts` too, which reads one scheduled task, and runs a step under the fresh Windows check's shell, while two programs add and delete other tasks.
 It runs `src/core/placed/loadCancel.windows.integration.test.ts` too, which cancels a heavy run of a native program and one of a Git Bash script by its id through the real launcher under Git Bash and expects each to exit 143 with the ended line ([heavy runs](heavy-runs.md), "Cancelling a run").
 It runs `src/core/browser/pageStarts.windows.integration.test.ts` too,
 which keeps a task page's Node listener started by `--start` serving through a crewmate's turn when its browser stops during the turn,
@@ -335,6 +343,9 @@ The job makes each fresh machine over into a PC a person has, so it must only ev
 - `.github/windows-person/person-step.ps1` is the shell of every step that runs the project's code or the app:
   Task Scheduler starts the step in that person's session with that person's rights,
   and the job gets its output and exit code.
+  It watches that task through `Schedule.Service`, which reads one task by its name:
+  Get-ScheduledTask reads every task to find one and fails when the app deletes another meanwhile.
+  The journeys read a task the same way (`runTask`, `tests/windows/windowsMachine.ts`), and only Task Scheduler's own not-found answer counts as no task.
 - `.github/windows-person/read-machine.ps1`, run as that person before anything installs, fails the job when they are an administrator, have no Explorer, or can reach a Git or a runtime file.
 
 The machine is Windows Server 2025, not Windows 11: GitHub's hosted Windows 11 is Arm only, where the x64 app would run emulated.
@@ -359,6 +370,7 @@ That journey checks, in order:
    The journey then presses its install button through Windows' accessibility tree, and the pinned Git installs for this person, the app's saved data appears and its window shows.
    That first window started no command, since a run could not have found Git then.
    Opened again from the Start menu, the window starts the command with no window through this person's Task Scheduler (`docs/run.md`, "On Windows"): the run's task runs `Infinitary.exe run --agent <label>` as this person in their session, its sign-in trigger off, and closing the window leaves that run going until a stop asked through the data folder ends it.
+   The command's program runs seconds before its doors open, so each time it starts the journey asks nothing of it until its `run.json` says it is `connected` (`expectRunning`).
    `Infinitary.exe start-at-boot` then turns the task's sign-in trigger on and starts it, and `start-at-boot --off` takes the task away; Task Scheduler's own answer for that task, which a refused removal reads, is there before and not found after.
    Windows then suspends that running command whole,
    twice:
@@ -399,7 +411,10 @@ That journey checks, in order:
    The PC's first mate offers no add by address, since Windows' own ssh keeps no control connection.
    A run asked with `home_link`, a one-use link from a throwaway home on another computer, also has the window join that home over the network, run its work until that home removes the PC, and end it.
    These steps are in `tests/windows/homeJoins.ts`.
-7. The removal entry's own command removes the app silently, as Settings does: the program, its removal entry and its Start menu entry are gone, and `%APPDATA%\infinitary` still holds the saved data.
+7. A step's command runs in the terminal inside its card and ends with a failing status;
+   then, while a second run waits, F6 takes the keyboard out of the terminal, where Ctrl+Q would go to the shell, and Ctrl+Q quits the app,
+   which ends that command (`docs/terminals.md`, "The installed app").
+8. The removal entry's own command removes the app silently, as Settings does: the program, its removal entry and its Start menu entry are gone, and `%APPDATA%\infinitary` still holds the saved data.
 
 The card overlay's own job installs the checked installer, silently and without opening it, and runs `tests/windows/card-overlay-windows.spec.ts`, the card overlay's journey (`docs/card-overlay.md`, "On Windows").
 Its machine has no Git for Windows, so the app would offer it at the overlay's launch: the job closes the window the install opened and unpacks its own pinned portable Git, the same release, into `%LOCALAPPDATA%\Programs\Git`, where the app's offer installs it, before installing the app again.

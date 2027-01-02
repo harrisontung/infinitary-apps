@@ -278,8 +278,9 @@ describe("the plan-to-build handoff reaches every agent that acts on it", () => 
   it("serves requested-plan acceptance and recovery safeguards to every agent", () => {
     reaches(
       [
-        'A read-only planner defaults a product change to "Approve and build"',
-        'and an operation to "Start the next step", beside "Save and defer" and "Abandon", with changes by reply',
+        "A card that declares parts, or required_actions alone on a planning task, is a plan card: give it no actions.",
+        'The app draws its buttons and their words: "Save and defer", which puts this same task back in the backlog with its card and picks, "Abandon", Critique, and "Approve and build", or "Start the next step" when no part ships a change.',
+        "A finer choice is a question in the body, and changes come by reply.",
         "Read-only limits the planner, not its authorized successor.",
       ],
       ["firstmate", "planner"],

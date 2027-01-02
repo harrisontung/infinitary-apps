@@ -56,7 +56,7 @@
     "plural": "minutes",
     "other": "作業がないまま {minutes} 分"
   },
-  "integrationsCloudLeaseNote": "乗組員が最後に作業してから、クラウドサンドボックスが動き続ける時間です。作業が続くと再び動き始め、タスクが閉じると削除されます。E2B と Agent37 では、停止から 14 日後にも削除されます。",
+  "integrationsCloudLeaseNote": "乗組員が最後に作業してから、クラウドサンドボックスが動き続ける時間です。作業が続くと再び動き始め、タスクが閉じると削除されます。ただし、独自の Git リポジトリなど、作業と一緒に持ち帰れないものがあれば残ります。E2B と Agent37 では、停止から 14 日後に削除されます。",
   "integrationsCloudLimit": "月間上限",
   "integrationsCloudLimitAmount": "月間上限（米ドル）",
   "integrationsCloudLimitNote": "このアカウントのクラウドサンドボックスに、すべてのプロジェクトを合わせて暦の 1 か月でかけられる最大の金額です。{provider} の定価で計算します。これを超えて始まることも、動き続けることもありません。",
@@ -70,9 +70,12 @@
   "integrationsCloudPauseDetail": "再開するまで新しいサンドボックスは始まりません。動作中のものは止まるまで続きます",
   "integrationsCloudRefused": "キーが拒否されました",
   "integrationsCloudRemoveStuck": "{provider} は残ります。{tasks} の作業をそこから持ち帰れませんでした。何も削除していません。",
+  "integrationsCloudRemoveStuckClosed": "{provider} は残ります。閉じたタスク（{tasks}）のサンドボックスに、作業と一緒に持ち帰れない Git リポジトリまたはサブモジュールがあります: {names}。一等航海士に {tasks} の破棄を頼むと、サンドボックスが中身ごと削除されます。その後、{provider} をもう一度削除してください。",
   "integrationsCloudRemoveStuckLimit": "{provider} は残ります。{tasks} の作業は停止したサンドボックスにあり、月間上限にはそれを始める余裕がありません。上限を上げてから、{provider} をもう一度削除してください。",
   "integrationsCloudRemoveStuckNotServed": "{provider} は残ります。{tasks} の作業は停止したサンドボックスにあり、{provider} はそのプロジェクトでは使われなくなりました。「使用先」を変えてから、{provider} をもう一度削除してください。",
   "integrationsCloudRemoveStuckPaused": "{provider} は残ります。{tasks} の作業は停止したサンドボックスにあり、{provider} が一時停止中はそこで何も始まりません。{provider} を再開してから、もう一度削除してください。",
+  "integrationsCloudRemoveStuckRepositories": "{provider} は残ります。{tasks} のサンドボックスに、作業と一緒に持ち帰れない Git リポジトリまたはサブモジュールがあります: {names}。乗組員に別の場所へ保存してからサンドボックスから削除するよう頼み、{provider} をもう一度削除してください。",
+  "integrationsCloudRemoveStuckUntil": "{why}{provider} では、停止から 14 日後にサンドボックスが削除されます。",
   "integrationsCloudRemoveUnanswered": "{provider} から応答がなかったため、何も削除していません。少し待ってからもう一度お試しください。",
   "integrationsCloudRemoveWords": "まず {tasks} の作業を {provider} から持ち帰ります。その後、Infinitary がそこのサンドボックスを削除し、キーを破棄します。",
   "integrationsCloudRunning": {

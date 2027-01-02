@@ -60,7 +60,7 @@
     "many": "{minutes} minutes sans travail",
     "other": "{minutes} minutes sans travail"
   },
-  "integrationsCloudLeaseNote": "Combien de temps une sandbox cloud continue de tourner après le dernier travail de l’équipier. Elle redémarre quand le travail reprend, et elle est supprimée à la fermeture de la tâche ou, chez E2B et Agent37, 14 jours après son arrêt.",
+  "integrationsCloudLeaseNote": "Combien de temps une sandbox cloud continue de tourner après le dernier travail de l’équipier. Elle redémarre quand le travail reprend, et elle est supprimée à la fermeture de la tâche, sauf si elle contient quelque chose qui ne peut pas revenir avec le travail, comme un dépôt Git à part. E2B et Agent37 la suppriment 14 jours après son arrêt.",
   "integrationsCloudLimit": "Limite mensuelle",
   "integrationsCloudLimitAmount": "Limite mensuelle en dollars américains",
   "integrationsCloudLimitNote": "Le maximum que les sandbox cloud de ce compte peuvent coûter sur un mois civil, tous ses projets réunis, aux tarifs publics de {provider}. Aucune ne démarre ni ne continue au-delà.",
@@ -74,9 +74,12 @@
   "integrationsCloudPauseDetail": "Aucune sandbox n’y démarre tant que vous ne le reprenez pas ; celles qui tournent continuent jusqu’à leur arrêt",
   "integrationsCloudRefused": "clé refusée",
   "integrationsCloudRemoveStuck": "{provider} reste : le travail de {tasks} n’a pas pu en revenir. Rien n’a été oublié.",
+  "integrationsCloudRemoveStuckClosed": "{provider} reste : la sandbox de tâches fermées ({tasks}) contient un dépôt ou un sous-module Git qui ne peut pas revenir avec le travail : {names}. Demandez à votre second d’abandonner {tasks}, ce qui supprime la sandbox avec son contenu, puis retirez {provider} à nouveau.",
   "integrationsCloudRemoveStuckLimit": "{provider} reste : le travail de {tasks} est dans une sandbox arrêtée, et la limite mensuelle ne laisse pas de place pour la démarrer. Augmentez la limite, puis retirez {provider} à nouveau.",
   "integrationsCloudRemoveStuckNotServed": "{provider} reste : le travail de {tasks} est dans une sandbox arrêtée, et {provider} ne sert plus son projet. Modifiez « Utiliser pour », puis retirez {provider} à nouveau.",
   "integrationsCloudRemoveStuckPaused": "{provider} reste : le travail de {tasks} est dans une sandbox arrêtée, et aucune n’y démarre tant que {provider} est en pause. Reprenez {provider}, puis retirez-le à nouveau.",
+  "integrationsCloudRemoveStuckRepositories": "{provider} reste : la sandbox de {tasks} contient un dépôt ou un sous-module Git qui ne peut pas revenir avec le travail : {names}. Demandez à votre équipage de l’enregistrer ailleurs et de le supprimer de la sandbox, puis retirez {provider} à nouveau.",
+  "integrationsCloudRemoveStuckUntil": "{why} {provider} supprime la sandbox 14 jours après son arrêt.",
   "integrationsCloudRemoveUnanswered": "{provider} n’a pas répondu, donc rien n’a été retiré. Réessayez dans un instant.",
   "integrationsCloudRemoveWords": "Le travail de {tasks} revient d’abord de {provider}. Ensuite, Infinitary y supprime les sandbox et oublie la clé.",
   "integrationsCloudRunning": {

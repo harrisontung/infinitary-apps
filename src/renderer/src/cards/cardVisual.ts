@@ -1,12 +1,13 @@
 import { boundCommand, type KeyPress, keysOf, type MoveKey } from "@shared/keyboard";
 import { useEffect } from "react";
 import { create } from "zustand";
+import { coveredEdges } from "../design/cards/phoneCard";
 import { installedBindings, installedKeymap } from "../design/core/installedKeys";
 import { focusWithRing } from "../design/focus";
 import { controllerOf } from "../plugins/frames/frameFocus";
 import { offersPointAt } from "./annotationBridge";
+import { bodyReadingTop } from "./bodyReadingTop";
 import { bringIntoView, shownStageEntry } from "./cardFind";
-import { readingScrollTop } from "./cardKeys";
 import { CARD_BUTTONS, onCardButtons } from "./footerLift";
 
 /**
@@ -63,6 +64,10 @@ export function shownBodyFrame(): HTMLIFrameElement | null {
   return cardBodyFrame(entry);
 }
 
+/** Whether a frame draws words of the card's body: a phone's card scrolls its footer's checks in the same scroller. */
+const inCardBody = (frame: HTMLIFrameElement): boolean =>
+  frame.closest("[data-card-body]") !== null && frame.closest("[data-card-foot]") === null;
+
 /** The frame drawing a shown entry's own body. */
 export function cardBodyFrame(entry: HTMLElement): HTMLIFrameElement | null {
   return entry.closest("[inert]") ? null : bodyFrameOf(entry);
@@ -75,6 +80,7 @@ export function bodyFrameOf(entry: HTMLElement): HTMLIFrameElement | null {
   const body = Array.from(
     entry.querySelectorAll<HTMLIFrameElement>("[data-card-body] iframe"),
   ).find((frame) => {
+    if (!inCardBody(frame)) return false;
     const inert = frame.closest("[inert]");
     return !inert || inert.contains(entry);
   });
@@ -91,8 +97,9 @@ function sightIn(frame: HTMLIFrameElement): { top: number; page: number } {
     const overflow = getComputedStyle(at).overflowY;
     if (overflow !== "auto" && overflow !== "scroll" && overflow !== "hidden") continue;
     const box = at.getBoundingClientRect();
-    top = Math.max(top, box.top + at.clientTop);
-    bottom = Math.min(bottom, box.top + at.clientTop + at.clientHeight);
+    const covered = coveredEdges(at);
+    top = Math.max(top, box.top + at.clientTop + covered.above);
+    bottom = Math.min(bottom, box.top + at.clientTop + at.clientHeight - covered.below);
   }
   return {
     top: Math.max(0, (top - rect.top) / (scale || 1)),
@@ -268,7 +275,7 @@ export function startCardCursor(initialMove?: string): void {
   const cardId = entry.getAttribute("data-stage-entry-id") ?? "";
   const vim = vimModeEnabled();
   const defaultCursor = isVimCursorDefault();
-  const annotate = !!frame.closest("[data-card-body]") && offersPointAt(cardId);
+  const annotate = inCardBody(frame) && offersPointAt(cardId);
   attachVisualHandlers(frame, vim, defaultCursor, annotate);
   const bodyEl = entry.querySelector<HTMLElement>("[data-card-body]");
   if (document.activeElement !== entry && document.activeElement !== bodyEl) {
@@ -307,7 +314,7 @@ export function startCardCursorAtWordsEnd(frame: HTMLIFrameElement | null): bool
   const cardId = entry.getAttribute("data-stage-entry-id") ?? "";
   const vim = vimModeEnabled();
   const defaultCursor = isVimCursorDefault();
-  const annotate = !!frame.closest("[data-card-body]") && offersPointAt(cardId);
+  const annotate = inCardBody(frame) && offersPointAt(cardId);
   attachVisualHandlers(frame, vim, defaultCursor, annotate);
   const bodyEl = entry.querySelector<HTMLElement>("[data-card-body]");
   if (document.activeElement !== entry && document.activeElement !== bodyEl) {
@@ -356,7 +363,7 @@ export function selectCardWords(): void {
   const cardId = shownStageEntry()?.getAttribute("data-stage-entry-id") ?? "";
   const vim = vimModeEnabled();
   const defaultCursor = isVimCursorDefault();
-  const annotate = !!frame.closest("[data-card-body]") && offersPointAt(cardId);
+  const annotate = inCardBody(frame) && offersPointAt(cardId);
   attachVisualHandlers(frame, vim, defaultCursor, annotate);
   useCardVisual.setState({
     frame,
@@ -407,7 +414,7 @@ export function stepCardCursorQuestion(step: 1 | -1): boolean {
   const defaultCursor = isVimCursorDefault();
   const cardId = entry.getAttribute("data-stage-entry-id") ?? "";
   const vim = vimModeEnabled();
-  const annotate = !!frame.closest("[data-card-body]") && offersPointAt(cardId);
+  const annotate = inCardBody(frame) && offersPointAt(cardId);
   attachVisualHandlers(frame, vim, defaultCursor, annotate);
   requestCursor(frame, onButtons ? ["card"] : ["buttons"], true);
   controller.cursorQuestion({ step, fromButtons: !!onButtons, ...sightIn(frame) });
@@ -436,11 +443,7 @@ function scrollBodyAndCarry(
 ): boolean {
   const body = entry.querySelector<HTMLElement>("[data-card-body]");
   if (!body) return false;
-  const top = readingScrollTop(key, shift, {
-    top: body.scrollTop,
-    height: body.clientHeight,
-    scrollHeight: body.scrollHeight,
-  });
+  const top = bodyReadingTop(body, key, shift);
   if (top === null) return false;
   body.scrollTo({ top });
   if (carry) {

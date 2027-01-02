@@ -219,7 +219,8 @@ describe("a working copy kept on a computer that runs work", () => {
       asked += 1;
       throw new Error("git cannot read closed.txt, so its container stays.");
     });
-    const closeLine = "working copy kept - its work could not be saved first; discard to remove it";
+    const closeLine =
+      "working copy kept - discard to remove it. git cannot read closed.txt, so its container stays.";
 
     home.tasks.close("t-refused", { status: "dropped", reason: "cancelled", actor: "captain" });
     await expect.poll(() => saidOf(home, "t-refused")).toEqual([closeLine]);

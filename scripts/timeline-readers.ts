@@ -131,10 +131,17 @@ export const LASTING_KEYS: Readonly<Record<string, Keeps>> = {
   startPolicyChanged: "beside",
   reviewTaskId: "beside",
   lastAt: "compacted",
+  allowanceWithdrawn: "drawn",
+  captainAllowances: "drawn",
+  captainWordsCard: "drawn",
   observation: "drawn",
   originId: "drawn",
+  override: "drawn",
+  overrideWithdrawn: "drawn",
   said: "drawn",
   summary: "drawn",
+  validationDecision: "drawn",
+  wordsCard: "drawn",
   checks: "folds",
 };
 

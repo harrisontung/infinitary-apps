@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 import { COMMITS_UNDER_READ } from "@shared/work";
 import { heldIn, readableCommits } from "./ancestry";
 import { isAncestor } from "./changeReading";
-import { APP_GIT_EMAIL, APP_GIT_NAME, git } from "./git";
+import { APP_GIT_EMAIL, APP_GIT_NAME, git, NO_LAZY_FETCH } from "./git";
 
 /** A version a merge approval covers, and the commit its merge put on the branch it went into, once it merged. */
 export type ApprovedVersion = { head: string; landed?: string | undefined };
@@ -114,13 +114,17 @@ async function versionsUnder(
 
 /** The commits `args` select, each before the ones it builds on. */
 async function listed(repoDir: string, args: readonly string[]): Promise<Listed[]> {
-  const said = await git(repoDir, [
-    "log",
-    "--topo-order",
-    "--no-show-signature",
-    "--format=%H%x00%P%x00%an%x00%ae%x00%at%x00%s",
-    ...args,
-  ]);
+  const said = await git(
+    repoDir,
+    [
+      "log",
+      "--topo-order",
+      "--no-show-signature",
+      "--format=%H%x00%P%x00%an%x00%ae%x00%at%x00%s",
+      ...args,
+    ],
+    { env: NO_LAZY_FETCH },
+  );
   return said
     .split("\n")
     .filter(Boolean)

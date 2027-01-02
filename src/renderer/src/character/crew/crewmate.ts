@@ -41,6 +41,7 @@ import type { Slot } from "@shared/modelSlots";
 import { noise1, TAU } from "../face";
 import { FLICKER_TUNING, filamentWaver } from "../flicker";
 import { CONSTELLATION } from "./constellation";
+import { hopAt, hopCool, hoppedWire } from "./crewMoveWires";
 import { FIXED_STARS } from "./fixedStars";
 import type { DustMote } from "./largeFleet";
 import type { CrewmateFrame, DependencyLink, PacketFrame, ProgramFrame } from "./orbit";
@@ -480,6 +481,38 @@ export function drawStarJoin(
   ctx.restore();
 }
 
+/** What a crewmate's seat says of it, around the solid: its star's glint, the beacon and the wait ring. */
+export function drawCrewmateRings(
+  ctx: CanvasRenderingContext2D,
+  f: CrewmateFrame,
+  px: number,
+  py: number,
+  colors: CrewColors,
+): void {
+  drawGlint(ctx, f, px, py, colors);
+  drawCaptainRing(ctx, f, px, py, colors);
+  drawWaitRing(ctx, f, px, py, colors);
+}
+
+/** The little light a working crewmate carries of its own. */
+export function drawCrewmateHalo(
+  ctx: CanvasRenderingContext2D,
+  color: Rgb,
+  alpha: number,
+  radius: number,
+  px: number,
+  py: number,
+): void {
+  if (alpha <= 0.005) return;
+  const g = ctx.createRadialGradient(px, py, 0, px, py, radius);
+  g.addColorStop(0, rgba(color, alpha));
+  g.addColorStop(1, rgba(color, 0));
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.arc(px, py, radius, 0, TAU);
+  ctx.fill();
+}
+
 /** The light a spark or a packet carries: the Firstmate's accent lifted toward white. */
 function sparkColor(colors: CrewColors): Rgb {
   return mixRgb(colors.accent, WHITE_HOT, 0.4);
@@ -564,9 +597,7 @@ export function drawCrewmate(
   }
   if (f.unfold <= 0.01) return;
 
-  drawGlint(ctx, f, px, py, colors);
-  drawCaptainRing(ctx, f, px, py, colors);
-  drawWaitRing(ctx, f, px, py, colors);
+  drawCrewmateRings(ctx, f, px, py, colors);
   const work = f.work;
   const flick = f.flicker;
   const light = crewmateLight(colors, work, f.wait, f.captain, f.job);
@@ -575,16 +606,7 @@ export function drawCrewmate(
   // whisper of it spills here (../flicker `glowSpill`).
   const spill = flick * FLICKER_TUNING.glowSpill;
   const haloA = (0.14 * work + 0.5 * spill) * f.alpha * f.unfold;
-  const haloR = s * (0.95 + 0.2 * spill);
-  if (haloA > 0.005) {
-    const g = ctx.createRadialGradient(px, py, 0, px, py, haloR);
-    g.addColorStop(0, rgba(light.color, haloA));
-    g.addColorStop(1, rgba(light.color, 0));
-    ctx.fillStyle = g;
-    ctx.beginPath();
-    ctx.arc(px, py, haloR, 0, TAU);
-    ctx.fill();
-  }
+  drawCrewmateHalo(ctx, light.color, haloA, s * (0.95 + 0.2 * spill), px, py);
 
   const col = mixRgb(light.color, WHITE_HOT, Math.min(1, f.flash * 0.5 + spill * 0.4));
   // Double rotation; the spin rate already carries the
@@ -611,6 +633,14 @@ export function drawCrewmate(
   ctx.lineCap = "round";
   ctx.strokeStyle = rgba(col, 1);
   const seedOff = Math.floor(f.seed * 8);
+  // A wire that hops toward the destination of a move that waits, off the body and cooling as it goes.
+  const hopping = (n: number, P: readonly number[], Q: readonly number[]) => {
+    const out = f.hop ? hopAt(f.hop, n, solid.e.length) : 0;
+    if (!f.hop || out <= 0.002) return undefined;
+    const from = { x: P[0] as number, y: P[1] as number };
+    const to = { x: Q[0] as number, y: Q[1] as number };
+    return { ...hoppedWire(from, to, f.hop, out, s), cool: hopCool(out) };
+  };
   for (let ei = 0; ei < solid.e.length; ei++) {
     const [p, q] = solid.e[ei] as Edge;
     const P = pts[p];
@@ -626,10 +656,13 @@ export function drawCrewmate(
       alpha *= 1 + 0.9 * fw;
     }
     ctx.globalAlpha = Math.min(1, alpha);
+    const hop = hopping(ei, P, Q);
+    if (hop) ctx.strokeStyle = rgba(mixRgb(col, crewmateLight(colors, 0).color, hop.cool), 1);
     ctx.beginPath();
-    ctx.moveTo(P[0], P[1]);
-    ctx.lineTo(Q[0], Q[1]);
+    ctx.moveTo(hop?.a.x ?? P[0], hop?.a.y ?? P[1]);
+    ctx.lineTo(hop?.b.x ?? Q[0], hop?.b.y ?? Q[1]);
     ctx.stroke();
+    if (hop) ctx.strokeStyle = rgba(col, 1);
   }
   // The filament tick: one edge at a time lights white-hot, walking the
   // solid - the working crewmate's "hands busy" cue, the rig's own filament.
@@ -638,16 +671,18 @@ export function drawCrewmate(
     const ph = cycle - Math.floor(cycle);
     if (ph < TICK_ON) {
       const k = Math.sin((ph / TICK_ON) * Math.PI) * work * f.alpha;
-      const edge = solid.e[Math.floor(cycle) % solid.e.length];
+      const lit = Math.floor(cycle) % solid.e.length;
+      const edge = solid.e[lit];
       const P = edge ? pts[edge[0]] : undefined;
       const Q = edge ? pts[edge[1]] : undefined;
       if (P && Q) {
         ctx.globalAlpha = k;
         ctx.strokeStyle = rgba(mixRgb(light.color, WHITE_HOT, 0.75), 1);
         ctx.lineWidth = lw * 0.6;
+        const hop = hopping(lit, P, Q);
         ctx.beginPath();
-        ctx.moveTo(P[0], P[1]);
-        ctx.lineTo(Q[0], Q[1]);
+        ctx.moveTo(hop?.a.x ?? P[0], hop?.a.y ?? P[1]);
+        ctx.lineTo(hop?.b.x ?? Q[0], hop?.b.y ?? Q[1]);
         ctx.stroke();
         ctx.lineWidth = lw;
       }

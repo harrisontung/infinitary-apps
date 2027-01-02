@@ -410,7 +410,14 @@ A command that gets Infinitary from this Mac alone keeps ten minutes, and the ex
 `inf:devices:invite` with `command` (`another-mac` or `another-user`) answers the link and the command (`joinCommand`, `src/core/devices/joinCommand.ts`): the command for another Mac carries a link for kind `mac`, and the one for another user a link for kind `work`.
 A Mac joined by its command can open Infinitary there any time to control this one, with no new link (`docs/view.md`, "A Mac that runs work"), and its Terminal says so.
 A Linux computer joins a Mac or a Linux home by the command for another computer, with or without a screen (INF-1181); one with a screen may instead paste a link into its own Infinitary at its first launch (`docs/view.md`, "Joining"), and a Mac joins a Linux home either way: each runs its own system's Infinitary, and its work runs in that system's background (`docs/helper.md`, "In the background").
-On Linux with no display (neither `DISPLAY` nor `WAYLAND_DISPLAY`), Infinitary's window does not start: it says "Infinitary's window needs a screen, and this computer has none." and "To run your first mate's work here, use Run a command there in Devices on your other computer, then run that command here.", and exits 1 (`src/main/noScreen.ts`).
+On Linux with no display (neither `DISPLAY` nor `WAYLAND_DISPLAY`),
+Infinitary's window does not start:
+it says "Infinitary's window needs a screen,
+and this computer has none." and "To run your first mate's work here,
+use Run a command there in Devices on your other computer,
+then run that command here.",
+names `infinitary help` for the commands that start it with no window,
+and exits 1 (`src/main/noScreen.ts`).
 The command for another computer runs on a Mac or on a Linux computer with an x64 or ARM64 chip, and gets Infinitary for that computer's system (below, "Infinitary for another system").
 A Mac with no Infinitary to send for any system - a development run, or an installed one that is no release - refuses to make it at once: "This copy of Infinitary cannot send itself to another computer; only an installed one can."
 A Linux home with none to send still makes it, since a Linux computer with Infinitary installed joins with that copy; on any other computer the command says "MacBook Pro cannot send Infinitary for this computer.", "Install Infinitary here, then run this command again." and "Nothing changed on this computer." once the home answers it has nothing to send.
@@ -1005,7 +1012,17 @@ Infinitary at its first launch joins the first mate on another computer by the a
 It signs in there with the person's own SSH, as adding a computer does, and runs one fixed command, `COMPUTER_LINK_COMMAND` in `src/shared/phoneLink.ts`, one line for any login shell under the same rule as the phone's.
 That command asks the same door for `/link?for=computer`, as `infinitary link` does, and prints `infinitary-computer-link 1 answer <json> <status>`, or `infinitary-computer-link 1 none <why>` (`readComputerLinkAnswer`).
 Its reasons are the phone's - no app open, one too old to have a door, or a Linux computer with no curl - and `controls`, a running app that controls another computer: it opens no door, and keeps that computer's grant in `joined/home.json`.
-A door that answers 404 is an Infinitary from before `/link`, read as too old; one that made no link answers its 503, read as refused.
+With no door, two more facts are read first.
+An open Infinitary whose organization closes every network kind leaves its process number in `phone-door-closed`,
+beside the door's folder (`sayDoorClosed`),
+read as `organization` while that process runs.
+An account with no first mate of its own that runs work for one elsewhere (`work/home.json`,
+in an older data folder too while it has not moved) answers `works-for` and that home's public pin,
+and nothing else of the grant.
+A door that answers 404 is an Infinitary from before `/link`,
+read as too old;
+one that made no link answers its 503,
+read as `organization` when the managed policy refused it and as refused otherwise.
 `RemoteLogin.linkAt` runs it with no feed line, and refuses a link that carries this app's own pin.
 The link stays in the main process (`ShellJoins.joinAt`, `src/main/shellJoin.ts`, `inf:devices:join-at`): the window reads only the paste path's question, and `inf:devices:join-held` joins with the held link as a pasted one joins, dialing first the host SSH reached (`linkDialingFirst`).
 Beside a command the window started, the command's first mate runs `RemoteLogin.linkAt` and answers the link over the local door with `inf:devices:link-at`, which only the window's program asks: the window's page is served no such request, and `infinitary-axi` reaches none (`PROGRAM_ONLY_CHANNELS`, `src/shared/ipc.ts`; `docs/run.md`, "Joining another computer").
@@ -1013,15 +1030,47 @@ No log, feed line, record entry or file carries it.
 
 ## Setting the first mate up from a first launch
 
-The welcome screen's Another computer sets the first mate up on a computer by its address (`docs/first-launch.md`, "Setting it up from here"), as one core request on this computer alone, `inf:devices:home-at` (`reach: "home"`), asked again with each answer: the key line, the password once, the yes to an `infinitary` account after a root sign-in on Linux, Infinitary already running there, a stop at a step, or the first mate started there.
+The welcome screen's Another computer sets the first mate up on a computer by its address (`docs/first-launch.md`,
+"Setting it up from here"),
+and any window does the same as Set up a new first mate (`docs/view.md`),
+as one core request on this computer alone,
+`inf:devices:home-at` (`reach: "home"`,
+asked by the window's program,
+never its page),
+asked again with each answer:
+the key line,
+the password once,
+the yes to an `infinitary` account after a root sign-in on Linux,
+Infinitary already running there,
+a stop at a step,
+or the first mate started there.
 `RemoteLogin.homeAt` (`src/core/devices/homeAt.ts`) reuses adding a computer's key read, sign-in, look, Ubuntu package and copies; the look also says whether a Linux computer runs systemd (`farSystems.ts`).
 The copy goes into that account's `~/Applications` (`homeReceive`, `src/core/devices/farHome.ts`), then `HOME_START` runs its `start-at-boot` and says whether that computer has a private-network address, the firewall `firewallKeepsOut` would name there, whether a Mac account is logged in and whether a Linux account lingers.
 `MAKE_ACCOUNT` makes the ordinary account, keeps an existing one, adds root's authorized keys to it as that account (`su`), so a link the account placed in its `.ssh` never leads root to another file, stops when the account has no home folder, and turns linger on; the key line said yes to is remembered under the new address too, the look's checks run again as that account, and the Ubuntu package is installed over root's sign-in, since the new account has no `sudo`.
-A look whose account already runs work for a first mate, or whose closed window joined one (`joined`, `windowHome`), stops it as `already-joined`, before an account is made and again as that account.
-The link request that finds Infinitary already running there lets the setup go on only when it answers that none is open; one that controls another computer, an answer with no link or one it cannot read stops it.
+A look whose account already runs work for a first mate,
+or whose closed window joined one (`joined`,
+`windowHome`),
+stops it as `already-joined`,
+before an account is made,
+again as that account and again just before the start,
+and names that first mate by its public pin (`home`,
+`own`;
+`src/core/devices/farLook.ts`).
+The look also asks whether anything answers at the connection port there,
+which stops it as `another-account`,
+and an organization that closes connections stops it as `organization`;
+`start-at-boot --for-window` reads that rule in the sent copy and exits 77 before it starts anything,
+and the copy is deleted.
+The link request that finds Infinitary already running there lets the setup go on only when it answers that none is open;
+one that works for another first mate stops it as `already-joined`,
+and one that controls another computer,
+an answer with no link or one it cannot read stops it.
 An SSH failure while making the account, sending the copy or starting it names its step and port as adding a computer's does (`refusedOver`), and a stop after an account was made or the package went in says so (`changed`), so the window does not say nothing changed there.
-`inf:devices:home-at-cancel` asks it to stop at the next step, deleting the copy it sent when nothing started yet; the window sends it too when the screen goes away mid-setup, and only the run under way clears it.
-It adds no computer here: the window then joins by its address (above), and the feed carries the same setup lines adding a computer does.
+`inf:devices:home-at-cancel` asks it to stop at the next step,
+deleting the copy it sent when nothing started yet;
+the shell sends it when a first launch's screen goes away mid-setup or the app quits,
+and only the run under way clears it.
+It adds no computer here: the shell then joins by its address (above), and the feed carries the same setup lines adding a computer does.
 
 ## One computer, one entry
 
@@ -1225,6 +1274,8 @@ Such a computer is still asked, but its link stays on this computer's SSH whatev
 Only the Ready list Settings -> Devices reads (`inf:home-move:ready`) asks them: Move now's own read (`start`) asks no device again, since none of these lines blocks, and Ready to take over and Look for space to free read the list without them.
 A computer that stops answering while each started task is read against it, out of reach or its facts unanswered, is one line of its own saying it stopped answering while Infinitary checked it and to try again in a moment (`devicesMoveStoppedAnswering`), and never a reason a task cannot move: a task's refusal carries that fact beside its words (`MoveRefusal`, `src/core/placed/automaticPlacement.ts`; `readMoveOptions`, `src/core/orchestrator/computerMoves.ts`).
 A computer that answers on a version too old to say what it runs keeps its task's own line.
+Move now stays off while that line stands, like any line that blocks.
+When Move now's own read is the first to find that computer silent, the move starts all the same, since its first step asks that computer again before it gives up (below, "What crosses").
 The map shows the destination’s own paired work service as part of Home, not as another computer.
 After the move it is part of Home: the first mate arriving there takes its work over (below, "The work already there").
 A note says what will differ after the move:
@@ -1308,6 +1359,13 @@ A home on a version without `home-move-steps` sends no steps, and the window sho
 ### What crosses
 
 The move first sends every started task on this computer to the destination, as a captain's move of each would (`requestComputerMove`), so each keeps its key, branch, files and record; a task that cannot move, or whose move waits on a problem or stops, stops the move before anything else crosses.
+A destination that gives no answer about a task, as it is read, as it is asked to move or as its own move asks at its safe pause, refused nothing,
+and neither did one out of reach once that is all a task's move waits for (`waitsForDestination`, `src/core/orchestrator/computerMoveEligibility.ts`):
+the move says that computer is not answering,
+asks again every two seconds,
+a task's waiting move included (`lookAgain`),
+and gives up only once it has stayed silent for a minute (`TASKS_SILENCE_MS`,
+`src/core/homeMove/outgoing.ts`).
 Each project folder outside the data folder, and the local-only repository of tasks with no project (`default-workspace/`), crosses as a git bundle of every ref, with its remotes as saved in its git config (never as a `url.<base>.insteadOf` rule rewrites them, which `git remote get-url` applies), and is cloned there under the same place relative to the home folder or data folder, or in `fleet/` when it lay elsewhere; a folder already there is never written over, and the project lands beside it.
 The destination reads the old home's paths with the old home's own path rules, which the manifest's data folder names (`pathRulesOf`): a Windows home's `C:\...` paths on Linux or a Mac, or a Linux or Mac home's on Windows, so a project lands under its relative place or as `fleet/<its folder's name>`, never in a folder named after its whole old path.
 A project carries at most `MOVED_PROJECT_REMOTES` (32) remotes, which is all a destination reads: origin first, then the project's own remotes, then the app's task remotes (`taskRemoteName`, `infinitary-<branch>`), so a project with 32 or more live tasks still keeps origin and its own remotes, and leaves out task remotes past the limit (`carriedRemoteNames`, `src/core/homeMove/outgoingProjectReads.ts`).
@@ -1524,6 +1582,7 @@ keeps the grant,
 and starts again as a Mac of the new home:
 a window of it that also runs its work (`ShellHome.homeMoved`,
 `src/main/shellHome.ts`).
+A record it cannot set aside is tried again, and the window says which file is held (below, "The computer it leaves").
 Its work keeps the sign-ins the first mate had there (below, "The computer it leaves").
 Run by a command with no window, the old home's run ends for good and forgets its background (`docs/run.md`).
 On the destination, its window starts again as the home itself, never as a window of the first mate it now keeps (`windowFromWork`, `src/core/helper/fromWindow.ts`).
@@ -1552,7 +1611,11 @@ is started as it is,
 never replaced by an older one.
 Start at login and every later start name that copy, and the first mate updates it in place as any copy in Applications.
 Where the copy cannot be placed, the arrive logs why in `work.log` and starts the first mate from the kept copy, as the Ready list warned.
-A first mate already running from a kept copy, moved by a version before this one, stays there until it is installed into Applications and started from there.
+A first mate already running from a kept copy,
+moved by a version before this one,
+stays there until Infinitary is installed into Applications;
+that copy's window then offers to restart the first mate from itself (docs/run.md,
+"A first mate on the work's kept copy").
 
 ### The work already there
 
@@ -1654,6 +1717,29 @@ and the Antigravity program's own folder goes at the next start (`docs/task-rete
 ### The computer it leaves
 
 The computer the first mate leaves, by a move or by stepping down after a takeover, starts again as a Mac of the new home that runs its work (above, "Every device follows"), and keeps the sign-ins the first mate had there, since a move never carries them.
+It keeps the new home's grant first, so a quit from here on opens as a window of the new home.
+It then closes the record's databases, its knowledge's too, before it sets the record aside,
+since Windows refuses to move a file a program has open,
+its own included (`Core.closeRecord`;
+`putRecordAside`,
+`src/core/homeMove/leaveRecord.ts`).
+A try another program's hold refuses is made again every half second for 15 seconds, and then this computer follows the new home with the record still in place.
+Before the first try it marks the record with the move's id in `record-leaving.json`, which goes aside last, so the mark stands exactly as long as anything of that record is still there.
+While it stands, each of these tries again, once:
+
+- the work run at its start, before it takes the sign-ins below, so a restart finishes it with nobody there;
+- the window of the new home as it opens, as it comes back to the front, and on Try again;
+- a first mate about to start there, which starts only once the record is aside and otherwise says which file is held (`RecordLeftError`), so it never opens the old record as its own.
+
+None of them touches anything while a move arrives there, and a move or a takeover that arrives sets the mark aside with the record.
+Nothing is deleted: what was made again at a path already set aside goes to `made-since/` in the move's folder.
+Until it is done,
+the window says which file could not move,
+with Try again (`recordLeft` on `inf:devices:this-mac`,
+`RecordLeftNotice.tsx`),
+and a run with no window says it as it ends (`RUN_WORDS.recordLeft`).
+A task's stops cross to the work before it starts, from the record in place where it could not go aside.
+A record an earlier version left in place has no mark, and stays.
 A code-host sign-in the first mate kept in Secrets is sealed into its file under this computer's own key at the move's stop, and its entry forgotten, so the work half opens it and the record carries no entry for it; after a step-down it stays an entry the work half cannot open, so it asks for that sign-in again (`docs/forge.md`, "Where a sign-in is kept").
 Its work run takes them at its start, under its folder's lock and before any sign-in loads (`takeSignInsLeftHere`, `src/core/homeMove/leavingSignIns.ts`), with the same steps as the hand-over above the other way (`src/core/homeMove/handOverSignIns.ts`):
 
@@ -2215,9 +2301,17 @@ A work request not yet answered is asked once of the home that welcomes it, as a
 
 ### Before an act that cannot be undone
 
-Before a merge, a push, a secret use, or telling a computer that runs work what was kept, the home waits until each copy in reach holds every change so far (`SettledBeforeAct`, `src/core/standby/settled.ts`; `StandbyStream.settled`).
-A copy out of reach, or one whose version cannot keep a copy, holds nothing up, and the wait has no timer: it ends when the copies answer or leave reach.
-A computer that takes over then finds the act recorded, and checks it rather than repeating it.
+Before a merge,
+a push,
+a secret use,
+or telling a computer that runs work what was kept,
+the home waits until its own disk and each copy in reach hold every change so far (`SettledBeforeAct`,
+`src/core/standby/settled.ts`;
+`OnDisk.saved`;
+`StandbyStream.settled`).
+A copy out of reach, or one whose version cannot keep a copy, holds nothing up, and the wait has no timer: it ends when the disk and the copies answer or leave reach.
+A disk that refuses is logged and the act goes on, so a failing disk stops no merge or push, though a power cut right then can still forget one.
+The home after a power cut, or a computer that takes over, then finds the act recorded, and checks it rather than repeating it.
 
 ### The goodbye
 
@@ -3431,6 +3525,20 @@ A link that expires with nothing paired stops the listener.
   `src/core/homeMove/undoHeld.windows.integration.test.ts`: a file another program holds open on Windows named,
   and the undo finished once it lets go;
   it runs only on Windows, in the Windows check's tests job (`.github/windows-tests/undo-held.yml`).
+  `src/core/homeMove/tasksSilence.bounded.test.ts`:
+  across every run of up to four answers about a started task,
+  each a yes,
+  a silence or a refusal,
+  and then a destination that answers or stays silent,
+  a silence never told as a refusal,
+  asked again each time,
+  and the move given up only on a refusal or a silence that lasts.
+  `src/core/homeMove/leaveRecord.bounded.test.ts`:
+  the old computer's record held at each of its files in turn,
+  and cut off at each step,
+  all of it aside at the next look with nothing deleted,
+  and another first mate's record never touched.
+  `src/core/homeMove/leaveRecord.windows.integration.test.ts`: the same on Windows, over its own open database and a file another program holds (`.github/windows-tests/leave-record.yml`).
   `tests/e2e/move-undo-refusal.spec.ts`: the window and the command run while a move is placed or taken back.
 - `src/core/homeMove/handOverObjects.property.test.ts`: after every run of up to two pieces of work in a copy, each of a commit, an amend, a dropped commit, a staged edit, a file to add later and a rebase with a conflict, git's own whole check finds nothing missing in the project once the copy is re-linked, nor once the repair ran over what an earlier version left behind; `src/core/homeMove/handOverRepair.test.ts`: git's cleanup stopping in a project an earlier version left short, and finishing after the repair, which is taken again when the clone could not be read; `src/core/core.boot.test.ts`, "a project folder an earlier hand-over left short": the first mate's start runs it.
 - `src/core/standby/leftCopy.bounded.test.ts`:
@@ -3623,10 +3731,12 @@ naming those facts in its first reply even when a crewmate checks the rest.
 The computer app can join the person's Tailscale network as its own device (`infinitary-<computer>`) via a bundled Go helper (`tailscale-helper/`, `tsnet`, BSD-3-Clause) shipped outside `app.asar` beside bundled git (`Contents/Resources/tailscale/`) and started through `hostEnv()`.
 It is off by default, keeps private state and its shared `enabled.json` on/off store under `userData/tailscale` (mode `0700`), and compiles out Tailscale log upload (`ts_omit_logtail`).
 Turning it on in Settings → Devices (also with Sign in to Tailscale in Control from a web browser,
-or through the first mate's `device-tailscale` consent card) opens sign-in on Tailscale's own page,
+through the first mate's `device-tailscale` consent card,
+or by `infinitary tailscale on` in the home's terminal (`docs/run.md`, "Tailscale by command")) opens sign-in on Tailscale's own page,
 never with a typed key.
 Until Tailscale gives the page's link, its row reads "Waiting for Tailscale's sign-in page…": Tailscale reaches its control service first, and keeps trying on its own when it cannot.
 Once a try fails, Tailscale raises its login-state health warning with the error, which the helper carries on its status line (`loginError`, read from the IPN bus's health state) and the status as `error`, a field a computer on an older version already reads; the row then reads "This computer could not reach Tailscale's sign-in service.", shows Tailscale's own words under What Tailscale said, and offers Try again, which turns it on again so the helper starts over and tries at once.
+Signed in to a network that approves new devices, it reads "starting", with no page, until someone approves this computer there.
 A link or Running drops the error, since Tailscale keeps its last one after a later try brings a link; a control service that takes the connection and never answers raises no error, so its row keeps waiting.
 Every connected desktop computer uses the same flow from the home or any controlling app: a controlling computer has its own built-in Tailscale on its own row in that list, standing alone while that list cannot be read ("Tailscale on this computer", `LocalTailscaleRow`, `ThisComputerAlone`, `inf:devices:local-tailscale:*`), the home computer has its row under Ways to reach, and every connected desktop computer row in Settings → Devices (`DeviceRow`) shows the same switch, Tailscale sign-in link, status, and Sign out button (`DeviceTailscaleHub`, routing to an open controlling window via `ViewWindows` or to a headless work computer via `inf:tailscale:*` work orders, with live status pushed over `inf:view:tailscale` and `inf:work:tailscale` to `inf:devices:tailscale:devices`).
 Each computer keeps one helper per `userData/tailscale` state folder (`owner.json` and `dial-proxy.json`, mode `0600`): the controlling window or home owns the helper while open, and the work helper on that computer (`dirname(dataDir)/tailscale`) reuses the live `dial-proxy.json` when open or starts a single dial-only helper when headless, yielding automatically if a window takes ownership or `enabled.json` turns off, and keeping its watch active for its whole run so it starts its device again once a live window or home owner exits while `enabled.json` is on.

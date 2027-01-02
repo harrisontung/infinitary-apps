@@ -108,7 +108,7 @@ export type EmittedCard = {
   requiredActions?: RequiredAction[];
   /** A plan card's parts and what each needs (`parts`; docs/task-graph.md, "An approved plan's chain"). */
   planParts?: PlanPart[];
-  /** Declared: this card still asks a question and is not the ready plan. */
+  /** Declared: this card asks a question. Parts it declares still make it a plan card. */
   asking?: boolean;
   /** Declared: this offer is design-only. Not inferred from its sentences. */
   designOnly?: boolean;

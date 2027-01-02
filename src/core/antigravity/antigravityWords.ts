@@ -8,6 +8,13 @@ import * as m from "@shared/i18n/messages.generated";
  */
 export const AGY_OLDEST_SERVED = [1, 5, 1] as const;
 
+/**
+ * The oldest program a Mac reads with nobody asking. Before 1.6.1 one run
+ * that renews the sign-in could save it twice at once and lose it (the
+ * program's changelog; its issue 2380).
+ */
+export const AGY_OLDEST_UNATTENDED_MAC = "1.6.1";
+
 /** What a failed or refused session says, read when said so it speaks the current language. */
 export const ANTIGRAVITY_WORDS = {
   get missing() {

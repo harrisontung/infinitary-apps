@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "affected-journeys-split",
+      "reason": "Internal: what a journey imports and the words of a change's diff move out of the journey chooser into files of their own; nothing a person sees changes."
+    }
+  ]
+}

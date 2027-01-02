@@ -8,7 +8,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { readingScrollTop } from "./cardKeys";
+import { bodyReadingTop } from "./bodyReadingTop";
 import { handleCardCursorKey } from "./cardVisual";
 import { messageDrawn, noteMessageDrawn } from "./drawnMessages";
 
@@ -28,10 +28,10 @@ export type StageRole = "shown" | "warm" | "outgoing" | "parked";
  * One stack entry on the stage, keyed by entry id - never by revision,
  * geometry or pager state - so a prepared entry is promoted in place and a
  * shown one stays mounted while it leaves. Entrance eligibility is captured
- * at birth: only an entry born shown on an empty stage after the boot read
- * takes the surface entrance; a replacement crossfades instead
+ * at birth, or as a prepared entry is first shown: only one shown on an empty
+ * stage after the boot read takes the surface entrance; a replacement crossfades instead
  * (docs/renderer.md). Only the shown entry is the card: a prepared
- * successor and a leaving drawing are inert and hidden from assistive
+ * entry and a leaving drawing are inert and hidden from assistive
  * technology. The shown entry is the selected card even before it is ready
  * to appear; the stage keeps it transparent and out of the pointer's way
  * until then (`app/stage/CardLayer.tsx`). The shown entry is also one of the
@@ -59,9 +59,12 @@ export function StageEntry({
   style?: CSSProperties;
   children: ReactNode;
 }) {
-  const [reveal] = useState(
-    () => role === "shown" && enabled && (!initial || initialSurfacePainted),
-  );
+  const entrance = enabled && (!initial || initialSurfacePainted);
+  const [reveal] = useState(() => role === "shown" && entrance);
+  // A card prepared for an empty stage takes the same entrance as it comes
+  // forward; what it holds was drawn before, so its body plays none.
+  const [forward, setForward] = useState(role === "shown" ? false : null);
+  if (role === "shown" && forward === null) setForward(entrance);
   // The arrival plays when the entry first comes into sight. An unready shown
   // entry is held at inline opacity 0, which the arrival's animation would
   // override: it would fade in undrawn, vanish when the animation ends, then
@@ -80,7 +83,7 @@ export function StageEntry({
           <div
             data-stage-entry={role}
             data-stage-entry-id={entryId}
-            data-stage-reveal={reveal && arrived ? "entrance" : "static"}
+            data-stage-reveal={(reveal || forward) && arrived ? "entrance" : "static"}
             inert={role !== "shown" || !ready}
             aria-hidden={role === "shown" && ready ? undefined : true}
             data-window-region={role === "shown" ? "card" : undefined}
@@ -118,11 +121,7 @@ function scrollBodyByKey(event: React.KeyboardEvent<HTMLDivElement>): void {
 export function scrollCardBody(entry: HTMLElement, key: string, shift = false): boolean {
   const body = entry.querySelector<HTMLElement>("[data-card-body]");
   if (!body) return false;
-  const top = readingScrollTop(key, shift, {
-    top: body.scrollTop,
-    height: body.clientHeight,
-    scrollHeight: body.scrollHeight,
-  });
+  const top = bodyReadingTop(body, key, shift);
   if (top === null) return false;
   body.scrollTo({ top });
   return true;

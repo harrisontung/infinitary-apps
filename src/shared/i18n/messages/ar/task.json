@@ -73,6 +73,15 @@
   },
   "taskChecksIncomplete": "القراءة غير مكتملة",
   "taskChecksMergedOutside": "دُمج خارج التطبيق",
+  "taskChecksNamedStartOnReady": {
+    "plural": "count",
+    "zero": "يبدأ بعد وضع علامة جاهز: {names}",
+    "one": "يبدأ بعد وضع علامة جاهز: {names}",
+    "two": "يبدأ بعد وضع علامة جاهز: {names}",
+    "few": "يبدأ بعد وضع علامة جاهز: {names}",
+    "many": "يبدأ بعد وضع علامة جاهز: {names}",
+    "other": "يبدأ بعد وضع علامة جاهز: {names}"
+  },
   "taskChecksNeedsDecision": "يحتاج إلى قرار",
   "taskChecksNeedsDecisionCount": {
     "plural": "count",
@@ -146,6 +155,16 @@
     "few": "متخطّى: {count}",
     "many": "متخطّى: {count}",
     "other": "متخطّى: {count}"
+  },
+  "taskChecksStartOnReady": "يبدأ بعد وضع علامة جاهز",
+  "taskChecksStartOnReadyCount": {
+    "plural": "count",
+    "zero": "يبدأ بعد وضع علامة جاهز: {count}",
+    "one": "يبدأ بعد وضع علامة جاهز: {count}",
+    "two": "يبدأ بعد وضع علامة جاهز: {count}",
+    "few": "يبدأ بعد وضع علامة جاهز: {count}",
+    "many": "يبدأ بعد وضع علامة جاهز: {count}",
+    "other": "يبدأ بعد وضع علامة جاهز: {count}"
   },
   "taskChecksTimedOut": "انتهت مهلته",
   "taskChecksTimedOutCount": {
@@ -252,6 +271,7 @@
   "taskNoteStepPutOff": "أجّلتَ هذه الخطوة بـ«ليس الآن». {back}.",
   "taskNoteStepPutOffNothing": "أجّلتَ هذه الخطوة بـ«ليس الآن». لم يُضبط شيء لإعادة بطاقتها؛ «عرض البطاقة» في هذه المهمة يعيدها.",
   "taskOverrideDirectionGone": "لم يعد توجيهك d:{direction} قائمًا، فتوقّف عن تجاوز {holds} في هذه المهمة.",
+  "taskOverrideDirectionPaused": "توجيهك d:{direction} متوقف مؤقتًا أو غير مؤكّد بنقرتك، فتوقّف عن تجاوز {holds} في هذه المهمة.",
   "taskOverrideDirectionRevised": "صار لتوجيهك d:{direction} تعديل جديد، فتوقّف عن تجاوز {holds} في هذه المهمة.",
   "taskOverrideDirectionTask": "يتجاوز توجيهك d:{direction} {holds} طوال ما تبقّى من هذه المهمة، إلى أن يُعدَّل أو يُستبعَد: «{words}»",
   "taskOverrideDirectionVersion": "يتجاوز توجيهك d:{direction} {holds} في هذه النسخة، إلى أن يُعدَّل أو يُستبعَد: «{words}»",

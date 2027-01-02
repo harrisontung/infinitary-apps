@@ -133,7 +133,7 @@ export const SEQ_NOT_REPRODUCED_WAYS = ["Fix it anyway", "Stop here"] as const;
  * A plan the captain asks for on its own and saves for later (HANDOFF's
  * Save and defer): the planner offers Approve and build, Save and defer,
  * which puts its own card and task off until the captain reopens them, and
- * Abandon. Its card declares the two parts Approve and build files, the
+ * Abandon, all three drawn by the app. Its card declares the two parts Approve and build files, the
  * second behind the first, and the Firstmate files them with start_plan.
  */
 export const SEQ_SAVED_ASK = "plan a calmer about page, I may build it later";

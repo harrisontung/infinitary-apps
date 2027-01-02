@@ -537,6 +537,24 @@ export class CardEvidenceStore {
     return row?.at ?? undefined;
   }
 
+  /** What the version `writtenAt` dates offered: the one its author wrote, before the app's own redraws. */
+  writtenOffer(
+    cardId: string,
+    lifecycleId: string,
+    offerId: string,
+  ): CardObservationPayload<"offer"> | undefined {
+    const row = prepared(
+      this.db,
+      // i18n-exempt: SQL, never shown to a person
+      `SELECT payload_json FROM card_observations
+         WHERE card_id = ? AND lifecycle_id = ? AND kind = 'offer'
+           AND json_extract(payload_json, '$.basis') = 'emitted'
+           AND seq <= (SELECT seq FROM card_observations WHERE id = ?)
+         ORDER BY seq DESC LIMIT 1`,
+    ).get(cardId, lifecycleId, offerId) as { payload_json: string } | undefined;
+    return row && cardObservationPayloadSchemas.offer.safeParse(JSON.parse(row.payload_json)).data;
+  }
+
   lastAvailableOffer(cardId: string, lifecycleId: string): string | undefined {
     const row = this.db
       .prepare(

@@ -16,6 +16,7 @@
   color: var(--fg-2);
   font-size: var(--text-sm);
   line-height: var(--leading-body);
+  overflow-wrap: break-word;
 }
 
 .fm-kb-chrome {
@@ -180,6 +181,10 @@
   max-width: 52ch;
   font-size: var(--text-base);
   color: var(--fg-2);
+}
+
+.fm-kb-inspector .fm-kb-count {
+  white-space: normal;
 }
 
 .fm-kb-note {

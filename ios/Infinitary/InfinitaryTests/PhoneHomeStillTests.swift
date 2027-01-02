@@ -119,7 +119,52 @@ import XCTest
         #endif
     }
 
+    /// The reports in #2904 and #2781 ask for Undo on a choice, so a waiting one is still sent: a project picked in the Filter
+    /// sheet meanwhile keeps its card off Home, but the card is as open as before.
+    func testAWaitingChoiceGoesThoughAProjectPickedMeanwhileHidesItsCard() async throws {
+        #if targetEnvironment(simulator)
+        let session = try await joined()
+        defer { session.stop() }
+        defer { session.savedProjectFocus = nil }
+        let fixture = try await home("project-filter-fixture")
+        let projects = try XCTUnwrap(fixture["projects"] as? [[String: Any]])
+        let north = try XCTUnwrap(projects.first { $0["name"] as? String == "north-pier" }?["id"] as? String)
+        var failure: Error?
+        do { try await focusMeanwhile(session, on: north) } catch { failure = error }
+        let cleared = try await home("project-filter-clear")
+        XCTAssertEqual(cleared["left"] as? Int, 0, "The projects' cards stayed for the checks that share this home")
+        _ = try await home("remove")
+        if let failure { throw failure }
+        #else
+        throw PhoneError.refused("This check requires a disposable simulator.")
+        #endif
+    }
+
     #if targetEnvironment(simulator)
+    private func focusMeanwhile(_ session: ReadOnlySession, on project: String) async throws {
+        try await until("south-pier's question in reach") {
+            session.contact == "in-reach" && session.stack.contains { $0.title == "Which lamp should the south pier get?" }
+        }
+        let lamp = try XCTUnwrap(session.stack.first { $0.title == "Which lamp should the south pier get?" })
+        try await onTheDeck(session) { hand in
+            for _ in session.stack where hand.shown() != lamp.id {
+                let before = hand.shown()
+                try await self.until("an arrow's card to go to") { hand.takes() }
+                hand.pressArrow()
+                try await self.until("the arrow's card") { hand.shown() != before && hand.rests() }
+            }
+            XCTAssertEqual(hand.shown(), lamp.id)
+            try await self.until("a card that takes a choice") { hand.takes() }
+            await hand.throwCard()
+            try await self.until("the choice waiting for Undo") { hand.held() == lamp.id && hand.rests() }
+            session.savedProjectFocus = project
+            try await self.until("the project's focus on Home") { !session.stack.contains { $0.id == lamp.id } }
+            XCTAssertTrue(session.openStack.contains { $0.id == lamp.id }, "The computer answered the card before the wait was over")
+            try await self.until("the wait's end") { hand.held() == nil }
+            try await self.until("the computer closing the card on its choice") { !session.cards.contains { $0.id == lamp.id } }
+        }
+    }
+
     /// Runs `check` on a session joined to the long card list, and leaves the shared home as it was.
     private func onTheFullList(_ check: (ReadOnlySession, Int) async throws -> Void) async throws {
         let session = try await joined()

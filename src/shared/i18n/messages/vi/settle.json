@@ -22,6 +22,7 @@
   "settleApprovalDraftNoOne": "không ai được mời tự động; hãy nêu tên người rà soát trong phần trả lời",
   "settleApprovalDraftNoOneWaits": "nhấn sẽ gửi đi rà soát, không mời ai và gộp ngay khi có người phê duyệt; hãy nêu tên người rà soát trong phần trả lời",
   "settleApprovalDraftSignInMaySkip": "nhấn sẽ đánh dấu sẵn sàng và gộp ngay; tài khoản đăng nhập của bạn có thể gộp mà không cần rà soát",
+  "settleApprovalDraftSignInMaySkipChecks": "nhấn sẽ đánh dấu sẵn sàng, rồi gộp khi các kiểm tra đạt; tài khoản đăng nhập của bạn có thể gộp mà không cần rà soát",
   "settleApprovalDraftSwitchOff": "nhấn sẽ đánh dấu sẵn sàng rồi gộp, trừ khi máy chủ của dự án vẫn bắt buộc phê duyệt",
   "settleApprovalDraftUnknown": "nhấn sẽ gửi đi rà soát, sau đó gộp ngay khi được phê duyệt",
   "settleApprovalLabel": "Phê duyệt",

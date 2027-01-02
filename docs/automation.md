@@ -460,6 +460,15 @@ The host makes the read on its tick, never in a model turn, and wakes the first 
   The first mate's save of a read that would ask is a draft; a hold's or put-off's wait on one is refused, since no Turn on reviews it.
   A read that is Off, or that the administrator's policy denies, is refused at save and every look fails with that reason, as does a read that asks with no Turn on for it, so the rule shows as failing ("When every look fails").
 
+#### New pull requests in a project
+
+No event tells of a pull request someone opens: a watch does, so each new one can be reviewed as it arrives.
+On GitHub its `path` is `/repos/OWNER/NAME/pulls?state=open`, its `fields` are `number,title,user.login,head.sha,head.ref`, and `tell` is `new`, so a closed pull request wakes nobody.
+A newer push changes `head.sha`, so its line arrives again, which a review bound to one version needs.
+The app's own batches and the crew's pull requests are in that list too: the rule's words say which to skip, such as those on branches the crew owns.
+The review grants nothing: each pull request still waits for the captain's click on its merge card,
+unless the project's autonomy or a standing direction already lets the app merge one on a branch of the project ("An outside pull request in a batch" in [forge](forge.md)).
+
 ### When every look fails
 
 A look that fails, because the integration answered with an error, changes nothing on its own: the rule keeps its place and looks again at its cadence.

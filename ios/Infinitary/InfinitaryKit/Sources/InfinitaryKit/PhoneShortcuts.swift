@@ -36,7 +36,7 @@ public enum PhoneShortcut {
         guard await until(deadline, { session.canMessage }) else { return .outOfReach }
         // Reading only, words alone go as one plain string, the shape the computer lets through (`messages-while-reading`).
         let args: [Any] = session.canChange ? [["text": words, "images": [Any]()]] : [words]
-        let intent = PhoneIntent.Kind.send(text: trimmed, before: PhoneTurnMark(session.lastTurn))
+        let intent = PhoneIntent.Kind.send(text: trimmed, before: session.turnMark)
         let sending = Task { @MainActor () -> Sent in
             do { try await session.change(intent, .converse, args: args); return .sent }
             catch PhoneError.refused(let reason) { return .refused(reason) }

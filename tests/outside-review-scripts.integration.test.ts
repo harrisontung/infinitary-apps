@@ -21,7 +21,7 @@ import { loadYamlFile, workflowString, workflowValue } from "./helpers/releaseWo
 import { scratchDir } from "./helpers/scratchDirs";
 import { AUTHOR, MAINTAINER } from "./helpers/turnWorld";
 
-type Step = { name?: string; run?: string; with?: Record<string, unknown> };
+type Step = { name?: string; uses?: string; run?: string; with?: Record<string, unknown> };
 const ROOT = resolve(import.meta.dirname, "..");
 type Jobs = Record<
   string,
@@ -30,6 +30,15 @@ type Jobs = Record<
 const jobsOf = (name: string) =>
   (loadYamlFile(`.github/workflows/${name}.yml`) as { jobs: Jobs }).jobs;
 const jobs = jobsOf("outside-review");
+
+/** A job's steps, with those of the action two workflows share in place of the line that uses it. */
+const SHARED = "./.github/actions/outside-checks";
+const withShared = (steps: Step[]): Step[] =>
+  steps.flatMap((step) =>
+    step.uses === SHARED
+      ? (loadYamlFile(`${SHARED}/action.yml`) as { runs: { steps: Step[] } }).runs.steps
+      : [step],
+  );
 
 /** Each project script a step names, in a `node` command or in github-script's own import. */
 const scriptsOf = (step: Step): string[] =>
@@ -66,8 +75,12 @@ cp -RL "$PROJECT_MODULES/$name/." "$prefix/node_modules/$name/"
 // "Cannot find package '@toon-format/toon'", while every test ran beside a filled node_modules. So did
 // intake-closing.yml's first run, 52723486256, in a job that installs nothing.
 it.each(
-  ["outside-review", "intake-closing"].flatMap((workflow) =>
-    Object.entries(jobsOf(workflow)).map(([id, { steps }]) => ({ workflow, id, steps })),
+  ["outside-review", "outside-checks", "intake-closing"].flatMap((workflow) =>
+    Object.entries(jobsOf(workflow)).map(([id, { steps }]) => ({
+      workflow,
+      id,
+      steps: withShared(steps),
+    })),
   ),
 )(
   "loads the scripts of $workflow's $id job with only what the job installed before them",
@@ -136,10 +149,19 @@ it("gives a trial's readers main and the change as they were, though main holds 
   git(filed, "init", "-qb", "main");
   git(filed, "remote", "add", "origin", repo);
   const before = commit(filed, 60);
+  // Another author's version of the same file, which the crew answers only after the moment.
+  git(filed, "switch", "-qc", "other");
+  commit(filed, 30);
+  git(filed, "switch", "-q", "main");
   git(pushed, "switch", "-qc", "change");
   const head = commit(pushed, 15);
   git(answered, "switch", "-q", "main");
   git(answered, "merge", "-q", "--no-ff", "-m", "merge", "change");
+  // The other author then takes main in, with a commit made before the moment and newer than theirs.
+  git(answered, "switch", "-q", "other");
+  git(answered, "merge", "-q", "-X", "ours", "-m", "merge main", "main");
+  const otherHead = git(answered, "rev-parse", "HEAD");
+  git(answered, "switch", "-q", "main");
 
   const comment = (id: number, user: object, created_at: string, body: string) => ({
     id,
@@ -160,13 +182,28 @@ it("gives a trial's readers main and the change as they were, though main holds 
     closed_at: answered,
     head: { sha: head },
   };
+  const other = {
+    ...pull,
+    number: 51,
+    node_id: "P51",
+    title: "fix: wait half as long",
+    created_at: filed,
+    closed_at: null,
+    state: "open",
+    head: { sha: otherHead },
+  };
   const world: Record<string, unknown> = {
+    "/{repo}/pulls/51": other,
+    "/{repo}/issues/51/comments?per_page=100": [
+      comment(3, AUTHOR, filed, "This one halves the wait."),
+      comment(4, MAINTAINER, answered, "Closed for the other one."),
+    ],
     [`/{repo}/commits/${head}`]: {
       author: AUTHOR,
       commit: { author: { email: "octo@octo-contributor.dev" } },
     },
     "/{repo}/pulls/50": pull,
-    "/{repo}/pulls?state=all&per_page=100": [pull],
+    "/{repo}/pulls?state=all&per_page=100": [pull, other],
     "/{repo}/issues/50/comments?per_page=100": [
       comment(1, AUTHOR, pushed, "Ready for a look."),
       comment(2, MAINTAINER, answered, "Merged, thank you."),
@@ -180,6 +217,7 @@ it("gives a trial's readers main and the change as they were, though main holds 
     listTrial({
       gh: { calls: 0, read, readAll: read } as GitHubReader,
       edits: async () => [],
+      replaced: async () => new Map(),
       objects: new Objects(repo),
       project: "infinitary-labs/infinitary-apps",
       versions,
@@ -206,12 +244,21 @@ it("gives a trial's readers main and the change as they were, though main holds 
     false,
   );
 
+  // The other pull request as it stood then, for the readers to open.
+  expect(readdirSync(join(temp, "material/1/related"))).toEqual(["51.txt"]);
+  const related = readFileSync(join(temp, "material/1/related/51.txt"), "utf8");
+  expect(related).toContain("+1| export const WAIT = 30;");
+  expect(related).not.toContain("Closed for the other one.");
+
   // Each reader job as GitHub starts it for that pick: its matrix, its environment and its own steps,
   // with the agent's command answered by a stand-in that says which folder it was given.
-  const reader = (id: string, versions: string, pick: object) => {
+  const reader = (id: string, versions: string, pick: object, material: string) => {
     const runner = scratchDir("outside-review-trial-runner-");
     writeFileSync(join(runner, "node"), '#!/bin/sh\nprintf "%s\\n" "$@" > "$RUNNER_TEMP/given"\n');
     chmodSync(join(runner, "node"), 0o755);
+    // The list job's files as an artifact brings them, which keeps no empty folder.
+    if (existsSync(join(material, "1/related")))
+      cpSync(material, join(runner, "list/material"), { recursive: true });
     const job = jobs[id];
     const contexts = {
       matrix: { pick },
@@ -255,16 +302,17 @@ it("gives a trial's readers main and the change as they were, though main holds 
     const [pick] = workflowValue(String(jobs[id]?.strategy?.matrix.pick), {
       needs: { list: { outputs: { picks: printed } } },
     }) as [{ index: number; number: number }];
-    const started = reader(id, named, pick);
+    const started = reader(id, named, pick, join(temp, "material"));
     expect(started.refused, id).toBeUndefined();
     const then = started.opens ?? "";
-    expect(readdirSync(then), id).toEqual(["reader.ts"]);
+    expect(readdirSync(then).toSorted(), id).toEqual([".outside-review", "reader.ts"]);
+    expect(readdirSync(join(then, ".outside-review/related")), id).toEqual(["51.txt"]);
     expect(readFileSync(join(then, "reader.ts"), "utf8"), id).toBe("export const WAIT = 60;\n");
     // A pick that lost its commit must not fall back to today's main, which holds the answer.
     const lost = { index: pick.index, number: pick.number };
-    expect(reader(id, named, lost).refused, id).toContain("names no commit of main");
-    // Any other run's reader opens the checkout.
-    expect(reader(id, "", lost).opens, id).toBe(repo);
+    expect(reader(id, named, lost, "").refused, id).toContain("names no commit of main");
+    // Any other run's reader opens the checkout, here for a version with no related pull request.
+    expect(reader(id, "", lost, "").opens, id).toBe(repo);
   }
 });
 

@@ -19,6 +19,7 @@ import {
   bringMainIn,
   bringUpToDate,
   emptyWorld,
+  HAND_OVER,
   HOUR,
   iso,
   MINUTE,
@@ -772,6 +773,228 @@ describe("starting a reviewed outside version", () => {
       expect(said.split("\n")[0]).toBe(
         "#2160: would not start: it conflicts with main, and keeps its place until main is brought in",
       );
+    });
+  });
+
+  // The captain's pick of Jan 1, after asking what it costs to resolve every conflict: "Crew resolves,
+  // near the front only". Which version is near in every order of events is the bounded check's; these
+  // are the hand-over's own facts.
+  describe("handing a conflicting version over to the crew", () => {
+    const handedOver = (woke: { workflow: unknown; inputs: unknown }[]) =>
+      woke.filter((each) => each.workflow === HAND_OVER).map((each) => each.inputs);
+    const named = (pull: Pull, version = pull.head.sha) => ({
+      pull: String(pull.number),
+      version,
+    });
+    /** `before` versions that wait for the day's next start, then #2160, which conflicts, all passed in that order. */
+    const inLine = (before: number, limit = (world: World) => startEarlier(world, 60)) => {
+      const world = emptyWorld();
+      limit(world);
+      const pass = (number: number) => {
+        const pull = addPull(world, number, `author${number}`);
+        world.now += MINUTE;
+        say(world, number, passMark(pull.head.sha));
+        return pull;
+      };
+      const ahead = Array.from({ length: before }, (_, index) => pass(3001 + index));
+      const pull = pass(2160);
+      mainMoves(pull, false);
+      return { world, pull, ahead };
+    };
+
+    it("starts the workflow that names it once two stand before it, and not behind a third", async () => {
+      const { world, pull } = inLine(2);
+      const { woke, said, writes, failures } = await run(world);
+      expect(woke).toEqual([{ workflow: HAND_OVER, ref: "refs/heads/main", inputs: named(pull) }]);
+      expect(said).toContain(`#2160: handed over at ${pull.head.sha}`);
+      expect([writes, failures]).toEqual([[], []]);
+      expect(handedOver((await run(world)).woke)).toEqual([]);
+
+      const behind = inLine(3);
+      expect((await run(behind.world)).woke).toEqual([]);
+      (behind.ahead[0] as Pull).state = "closed";
+      expect(handedOver((await run(behind.world)).woke)).toEqual([named(behind.pull)]);
+    });
+
+    it("comes to it while every place is taken, in the job that stayed", async () => {
+      const { world, pull, ahead } = inLine(3, (given) => {
+        startEarlier(given, 3);
+        for (const each of given.runs)
+          Object.assign(each, { status: "in_progress", conclusion: null });
+      });
+      const { woke, writes } = await run(world, {
+        meanwhile: [() => void (ahead[1] as Pull).labels.pop()],
+      });
+      expect(writes).toEqual([]);
+      expect(handedOver(woke)).toEqual([named(pull)]);
+    });
+
+    it("hands over the crew's update too once main conflicts with that one", async () => {
+      const { world, pull } = inLine(0);
+      await run(world);
+      bringUpToDate(world, pull, "e".repeat(40));
+      expect(handedOver((await run(world)).woke)).toEqual([]);
+      mainMoves(pull, false);
+      expect(handedOver((await run(world)).woke)).toEqual([named(pull, "e".repeat(40))]);
+    });
+
+    // GitHub makes no run for a version that conflicts with main when it is pushed.
+    it("hands over a version GitHub made no runs, also when it says only later that they conflict", async () => {
+      const { world, pull } = inLine(0);
+      addVersion(world, pull, "e".repeat(40), []);
+      say(world, 2160, passMark(pull.head.sha));
+      mainMoves(pull, null);
+      const { woke } = await run(world, {
+        meanwhile: [
+          () => {
+            expect(world.runs.filter((each) => each.display_title)).toEqual([]);
+            mainMoves(pull, false);
+          },
+        ],
+      });
+      expect(handedOver(woke)).toEqual([named(pull)]);
+    });
+
+    it("repeats a hand-over whose run failed, which told nobody", async () => {
+      const { world, pull } = inLine(0);
+      await run(world);
+      Object.assign(world.runs.at(-1) as Run, { conclusion: "failure" });
+      expect(handedOver((await run(world)).woke)).toEqual([named(pull)]);
+      expect(handedOver((await run(world)).woke)).toEqual([]);
+    });
+
+    it("fails the job when GitHub refuses the hand-over, and makes it at the next look", async () => {
+      const { world, pull } = inLine(1);
+      let refusals = 1;
+      const { woke, failures } = await run(world, {
+        onHandOver: () => {
+          if (refusals-- > 0) throw Object.assign(new Error("Forbidden"), { status: 403 });
+        },
+        meanwhile: [() => {}],
+      });
+      expect(failures).toEqual([`GitHub refused to start ${HAND_OVER} (403).`]);
+      expect(handedOver(woke)).toEqual([named(pull)]);
+    });
+
+    it.each<[string, (world: World, pull: Pull) => void]>([
+      [
+        "changes .github/",
+        (world) => void Object.assign(world.files, { 2160: [{ filename: ".github/a.yml" }] }),
+      ],
+      ["lacks a required check", (world, pull) => void world.states[pull.head.sha]?.pop()],
+      ["is a draft", (_world, pull) => void Object.assign(pull, { draft: true })],
+      [
+        "ran its checks already",
+        (world, pull) => {
+          allow(world, pull.head.sha, iso(NOW), true);
+          end(world, pull.head.sha, "success");
+        },
+      ],
+      [
+        "failed its Linux checks, so its Mac run never starts",
+        (world, pull) => {
+          allow(world, pull.head.sha, iso(NOW));
+          end(world, pull.head.sha, "failure", [LINUX]);
+        },
+      ],
+      ["was pushed again meanwhile", (world, pull) => void addVersion(world, pull, "e".repeat(40))],
+    ])("hands over none that %s, and the next in line still goes", async (_name, change) => {
+      const { world, pull } = inLine(0);
+      const next = addPull(world, 2881, "bob");
+      world.now += MINUTE;
+      say(world, 2881, passMark(next.head.sha));
+      mainMoves(next, false);
+      change(world, pull);
+      expect(handedOver((await run(world)).woke)).toEqual([named(next)]);
+    });
+
+    it("hands over no version the crew replaced since the line was read", async () => {
+      const { world, pull } = inLine(0);
+      const next = addPull(world, 2881, "bob");
+      world.now += MINUTE;
+      say(world, 2881, passMark(next.head.sha));
+      mainMoves(next, false);
+      const { woke } = await run(world, {
+        onHandOver: (number) => {
+          if (number !== 2160) return;
+          bringUpToDate(world, next, "e".repeat(40));
+          mainMoves(next, false);
+        },
+      });
+      expect(handedOver(woke)).toEqual([named(pull)]);
+      expect(handedOver((await run(world)).woke)).toEqual([named(next, "e".repeat(40))]);
+    });
+
+    it("counts none before it that waits for something other than room", async () => {
+      const { world, pull, ahead } = inLine(4);
+      world.files[(ahead[0] as Pull).number] = [{ filename: ".github/a.yml" }];
+      expect((await run(world)).woke).toEqual([]);
+      world.states[(ahead[1] as Pull).head.sha] = ["success"];
+      expect(handedOver((await run(world)).woke)).toEqual([named(pull)]);
+    });
+
+    // One batch can make many versions conflict at once, and each update costs about $2.50.
+    it("hands over three of many at once, and the next as those come back or an hour passes", async () => {
+      const world = emptyWorld();
+      startEarlier(world, 60);
+      const pulls = Array.from({ length: 8 }, (_, index) => {
+        const pull = addPull(world, 2160 + index, `author${index}`);
+        world.now += MINUTE;
+        say(world, pull.number, passMark(pull.head.sha));
+        mainMoves(pull, false);
+        return pull;
+      });
+      const [first, second, third, fourth, ...rest] = pulls.map((pull) => named(pull));
+      expect(handedOver((await run(world)).woke)).toEqual([first, second, third]);
+      // Back in line, the first still stands before the fourth.
+      bringUpToDate(world, pulls[0] as Pull, "e".repeat(40));
+      expect(handedOver((await run(world)).woke)).toEqual([]);
+      world.now += 61 * MINUTE;
+      expect(handedOver((await run(world)).woke)).toEqual([fourth, rest[0]]);
+    });
+
+    it("spends no read on a version far from its turn, nor again on one it handed over", async () => {
+      const reads = async (far: number) => {
+        const { world } = inLine(3);
+        for (let number = 1; number <= far; number++) {
+          const pull = addPull(world, number, `far${number}`);
+          say(world, number, passMark(pull.head.sha));
+          Object.assign(pull, { mergeable: false, merges: false });
+        }
+        return (await run(world)).reads;
+      };
+      expect(await reads(30)).toBe(await reads(3));
+
+      /** What a job's third look spends, behind one that waits for room. */
+      const third = async (merges: boolean) => {
+        const spent: number[] = [];
+        for (const looks of [1, 2]) {
+          const { world, pull } = inLine(1);
+          Object.assign(pull, { mergeable: merges, merges });
+          spent.push((await run(world, { meanwhile: new Array(looks).fill(() => {}) })).reads);
+        }
+        return Number(spent[1]) - Number(spent[0]);
+      };
+      expect(await third(false)).toBe(await third(true));
+    });
+
+    // An automation that waits on GitHub's "A workflow run succeeds" hears only the run's name.
+    it("names the pull request and the version in its run's name alone, with no right to read or write", () => {
+      const handing = loadYamlFile(`.github/workflows/${HAND_OVER}`) as typeof workflow & {
+        "run-name": string;
+      };
+      const { world, pull } = inLine(0);
+      const title = handing["run-name"]
+        .replace("${{ inputs.pull }}", "2160")
+        .replace("${{ inputs.version }}", pull.head.sha);
+      expect(title).toBe(`Conflict near its turn · #2160 at ${pull.head.sha}`);
+      expect(world.runs.some((each) => each.display_title)).toBe(false);
+      expect(Object.keys(handing.on)).toEqual(["workflow_dispatch"]);
+      expect(handing.permissions).toEqual({ contents: "none" });
+      expect(Object.keys(handing.jobs)).toEqual(["hand-over"]);
+      const only = handing.jobs["hand-over"] as (typeof handing.jobs)[string];
+      expect(only.permissions).toBeUndefined();
+      expect(only.steps.map((step) => step.uses)).toEqual([undefined]);
     });
   });
 

@@ -38,11 +38,11 @@ const TASK_KEY = /\b[A-Z][A-Z0-9]*-\d+\b/g;
 const SAY = {
   noNote: {
     why: "A new version needs a note for the people who added it.",
-    fix: 'Add --note "<one or two sentences on what they will notice>".',
+    fix: "Add --note '<one or two sentences on what they will notice>'.",
   },
   noChanged: {
     why: "The card has nothing to say changed.",
-    fix: 'Add --changed "<one plain sentence>" for each thing that changed, from the task records and commit messages, once the files show it.',
+    fix: "Add --changed '<one plain sentence>' for each thing that changed, from the task records and commit messages, once the files show it.",
   },
   long: {
     why: `The note is longer than ${VERSION_NOTE_MAX} characters.`,

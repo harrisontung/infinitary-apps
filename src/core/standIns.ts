@@ -82,6 +82,8 @@ export type StandIns = {
   piCatalogUrl?: string;
   /** The connection kept to loopback at a port of its own (`tests/e2e/launch.ts`). */
   loopbackPort?: number;
+  /** The port a first mate answers at on another computer, looked at before one is set up there, in place of `CONNECTION_PORT`. */
+  farConnectionPort?: number;
   /** The browser door at a port of its own, so journeys at once never share its fixed one (docs/browser-door.md). */
   browserDoorPort?: number;
   /** The addresses a development picture shows as this Mac's own. */
@@ -184,6 +186,7 @@ export function readStandIns(
   const homeMoveOfferMs = count(env, "HOME_MOVE_OFFER_MS");
   const diskFreeGib = count(env, "DISK_FREE_GIB");
   const loopbackPort = count(env, "CONNECTION_LOOPBACK_PORT");
+  const farConnectionPort = count(env, "FAR_CONNECTION_PORT");
   const browserDoorPort = count(env, "BROWSER_DOOR_PORT");
   const ownSshPort = count(env, "STAND_IN_OWN_SSH_PORT");
   const liveVoiceQuietMs = count(env, "LIVE_VOICE_QUIET_MS");
@@ -224,6 +227,7 @@ export function readStandIns(
     addCounterUrl: text(env, "ADD_COUNTER_URL"),
     piCatalogUrl: text(env, "PI_CATALOG_URL"),
     ...(loopbackPort > 0 && loopbackPort < 65_536 ? { loopbackPort } : {}),
+    ...(farConnectionPort > 0 && farConnectionPort < 65_536 ? { farConnectionPort } : {}),
     ...(browserDoorPort > 0 && browserDoorPort < 65_536 ? { browserDoorPort } : {}),
     ...(addresses.length > 0 ? { addresses } : {}),
     joinsFromAnotherMac: settingFrom(env, "JOINS_FROM_ANOTHER_MAC") === "1",

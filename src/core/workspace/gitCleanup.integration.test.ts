@@ -13,7 +13,10 @@ import {
 } from "node:fs";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
+import { disposeRuntimes, harness, PANEL } from "../../../tests/helpers/personalExtensionsHarness";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
+import { PersonalExtensions } from "../personal/personalExtensions";
+import { seedTask } from "../tasks/seedTask";
 import { APP_GIT_IDENTITY, cleanupsSettled, git, holdCleanups, withWorktreeFiles } from "./git";
 import { cleanUp, tooManyLooseObjects } from "./gitCleanup";
 
@@ -521,24 +524,59 @@ it("logs what held the worktree queue for five seconds or more, and nothing shor
 
 // INF-13489: a launch holds the cleanups while it names saved work again, which
 // one would delete, and brings a folder that is behind up to date meanwhile.
-it("starts none from any command while the cleanups are held", async () => {
+it("starts none while the cleanups are held, and the next fetch's once they are not", async () => {
   const project = projectDueForCleanup();
-  const commit = [...APP_GIT_IDENTITY, "commit", "--quiet", "--allow-empty", "-m"];
   const release = holdCleanups();
   onTestFinished(release);
   await fetched(project);
+  await cleanupsSettled();
+  expect(cleanups()).toEqual([]);
+  release();
+  await fetched(project);
+  await cleaned(project);
+});
+
+// INF-24358: git's own cleanup deletes on the word of another repack's unfinished pack, and
+// after a commit, a merge or a fetch git starts it by itself, held or not.
+it("has no commit, merge or fetch of the app's start git's own cleanup", async () => {
+  const project = projectDueForCleanup();
+  const commit = [...APP_GIT_IDENTITY, "commit", "--quiet", "--allow-empty", "-m"];
+  await git(project, [...FETCH.toSpliced(1, 0, "--no-auto-maintenance")]);
   await git(project, ["merge", "--quiet", "--ff-only", "refs/remotes/origin/main"]);
   await git(project, ["switch", "--quiet", "--create", "side"]);
   await git(project, [...commit, "beside"]);
   await git(project, ["switch", "--quiet", "main"]);
   await git(project, [...APP_GIT_IDENTITY, "merge", "--quiet", "--no-ff", "-m", "both", "side"]);
   expect(cleanups()).toEqual([]);
-  release();
-  // Git's own cleanup after a commit runs in the background unless told not to;
-  // told, as the app tells its own, it ends before the commit does.
-  await git(project, ["-c", "gc.autoDetach=false", ...commit, "later"]);
-  expect(cleanups()).toHaveLength(1);
+  expect(packs(project)).toBeGreaterThan(1);
+  await fetched(project);
   await cleaned(project);
+  expect(cleanups().filter(({ byTheFetch }) => byTheFetch)).toEqual([]);
+});
+
+// INF-24358: the personal workspace has no remote to fetch, so the app's cleanup after a turn's
+// commit is all that keeps its loose files few.
+it("packs the personal workspace once a turn's commit is over git's limit", async () => {
+  onTestFinished(disposeRuntimes);
+  const h = await harness();
+  seedTask(h.tasks, { id: "t-live", title: "Clock", status: "running" });
+  const service = await PersonalExtensions.start({ ...h, watch: false });
+  onTestFinished(() => service.dispose());
+  const loose = () =>
+    Number(/^count: (\d+)$/m.exec(byHand(h.workspaceDir, "count-objects", "-v"))?.[1]);
+  byHand(h.workspaceDir, "config", "maintenance.auto", "true");
+  byHand(h.workspaceDir, "config", "gc.auto", "1");
+  service.beginLiveTask("t-live");
+  h.write("clock/panel.tsx", PANEL);
+  // Git counts only the loose files whose names start with 17, as those of these two texts do.
+  h.write("clock/one.txt", "counted 251\n");
+  h.write("clock/two.txt", "counted 344\n");
+  await service.refresh();
+  expect(loose()).toBeGreaterThan(0);
+  expect((await service.commitTurn("t-live", "A clock.")).committed).toBe(true);
+  await cleanupsSettled();
+  expect(loose()).toBe(0);
+  expect(byHand(h.workspaceDir, "show", "HEAD:clock/two.txt")).toBe("counted 344");
 });
 
 it("does not start a cleanup that failed over at the next fetch, whichever working copy fetches", async () => {

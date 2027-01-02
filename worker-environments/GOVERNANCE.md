@@ -10,6 +10,18 @@ This draft defines a driver contract, not an Infinitary release. The README's sp
 
 ## Numbering versions
 
-- The wire version is `MAJOR.MINOR`, the value sent in `initialize`. The current draft is `0.1`. Treat version 0 drafts as unstable: a normative change gets a new minor number and may be incompatible. List incompatible changes even in drafts.
+- The wire version is `MAJOR.MINOR`, the value sent in `initialize`. The current draft is `0.2`. Treat version 0 drafts as unstable: a normative change gets a new minor number and may be incompatible. List incompatible changes even in drafts.
 - From `1.0`, use a new major number for any change that breaks a conforming peer. Use a new minor number for compatible additions. Use capabilities for optional behavior; do not infer a capability from the minor number alone. The current kit requires an exact wire version; a peer supports a different version only if it explicitly implements it.
 - Editorial corrections, packaging fixes and driver-only changes do not change the wire version. To distinguish two snapshots of the same wire version, cite the source revision. Record a dated change summary for each released wire version, pin the kit and schemas to that source revision, and keep older releases available.
+
+## What each draft changed
+
+### 0.2, 2027-01-01
+
+- Defines the optional `environment/stop`, which 0.1 named without a schema or a meaning. It ends every process of a `ready` environment, keeps every file and returns the environment as `stopped`. Repeating it succeeds.
+- A driver that answers `environment/stop` must answer `environment/start` too.
+- The kit checks stop then start on a driver that claims `environment/stop`, and reports `not-claimed` for one that does not.
+
+Incompatible with 0.1: a driver that claimed `environment/stop` with another meaning, or without `environment/start`, no longer conforms.
+
+To migrate, a 0.1 driver that does not claim `environment/stop` changes only the version it answers to `initialize`. One that claims it also meets the rules above. Until both sides speak one version they do not work together: the kit, and an orchestrator that requires an exact version, refuse a driver that answers the other one to `initialize`.

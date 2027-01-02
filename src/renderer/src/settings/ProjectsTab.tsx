@@ -30,7 +30,7 @@ import {
 import { PROJECT_ROW_WORDS, projectRowWords } from "./projectsWords";
 import { runsOnWhere, useWorkComputers } from "./RunsOn";
 import { LABEL_GAP, SettingError } from "./settingRows";
-import type { SettingDraw } from "./settingSave";
+import { useListedProjects } from "./useListedProjects";
 import { useSettingSave } from "./useSettingSave";
 
 /**
@@ -122,19 +122,7 @@ const NOTHING_LISTED: ListedProjects = { repos: [], projects: [] };
 const LISTING = "listing";
 
 export function ProjectsTab() {
-  const projectsRead = useRef<ProjectView[]>([]);
-  // Arrivals open against both lists together. A repository-only result can
-  // open a provisional page whose key changes when its project arrives.
-  const readListed = async (): Promise<ListedProjects> => {
-    const [repos, projects] = await Promise.all([
-      window.infinitary.repos.list(),
-      window.infinitary.projects.list().catch(() => projectsRead.current),
-    ]);
-    projectsRead.current = projects;
-    return { repos, projects };
-  };
-  const listing = useSettingSave(readListed);
-  const { refresh } = listing;
+  const { listing, read: readListed, press } = useListedProjects();
   // The projects the repositories belong to (INF-4220), so a project of several is one line.
   const { repos, projects } = listing.value ?? NOTHING_LISTED;
   const [page, setPage] = useState<OpenPage | null>(null);
@@ -154,36 +142,6 @@ export function ProjectsTab() {
   const folder = useProjectsFolder();
   const folderPath = folder.value?.path ?? null;
 
-  useEffect(() => {
-    void refresh();
-    return window.infinitary.events.on((event) => {
-      if (
-        event.type === "repo_setup" ||
-        event.type === "repo_unregistered" ||
-        event.type === "repo_configured" ||
-        event.type === "repo_runs_on" ||
-        event.type === "repo_batch"
-      )
-        void refresh();
-    });
-  }, [refresh]);
-
-  /** Without a `draw` the press waits, marked, until the lists as it left them are in. */
-  const press = (
-    write: () => Promise<unknown>,
-    draw: SettingDraw<ListedProjects> | undefined,
-    at: string,
-  ): Promise<boolean> =>
-    draw
-      ? listing.send(write, draw, at)
-      : listing.save(
-          async () => {
-            await write();
-            return readListed();
-          },
-          undefined,
-          at,
-        );
   const words: PressWords = {
     error: (id, key) => listing.errors?.[pressPlace(id, key)],
     working: (id, key) => listing.working?.includes(pressPlace(id, key)) ?? false,

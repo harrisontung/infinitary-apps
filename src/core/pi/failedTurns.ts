@@ -1,6 +1,7 @@
 import { type AssistantMessage, isContextOverflow } from "@earendil-works/pi-ai";
 import { isCustomApiProvider } from "@shared/customApi";
 import { outputCapErrorMessage } from "../session/bounds";
+import { noSpaceError } from "../session/noSpace";
 import { measuredCounts, type ObservedRequest, usageFromMessage } from "./piEvents";
 import { rememberReportedCounts, reportedCountsOf } from "./usagePresence";
 
@@ -266,4 +267,13 @@ export function isFailedTurnEnd(event: unknown): boolean {
     return false;
   }
   return typed.message.stopReason === "error" || typed.message.stopReason === "aborted";
+}
+
+/**
+ * The refusal behind a turn that ended because its conversation's file found no space. Pi ends
+ * such a turn with a failed reply of its own, which can fit where the line it stands for did not.
+ */
+export function noSpaceFailure(message: unknown): NodeJS.ErrnoException | undefined {
+  const { stopReason, errorMessage } = (message ?? {}) as Partial<AssistantMessage>;
+  return stopReason === "error" ? noSpaceError(errorMessage) : undefined;
 }

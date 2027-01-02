@@ -57,6 +57,7 @@ import {
 } from "../settings/liveVoiceLanding";
 import { checkModels, computerModelCheck, offersModelCheck } from "../settings/modelChecks";
 import { startSecretsMove } from "../settings/secretsMove";
+import { sayInWindow } from "../settings/useSettingSave";
 import { askWrapped } from "../settings/wrappedAsk";
 import { cardReadyForCommands, cardStage } from "./cardStage";
 import { commandRefusal, FIND_A_TASK, type WindowFacts } from "./commandRefusals";
@@ -65,6 +66,7 @@ import { landLostFocus, typingWhereFocusRested } from "./focusLanding";
 import { available, modalOpen } from "./focusRecovery";
 import { checkHomeUpdate, homeLeads, useHomeUpdateState } from "./homeUpdateState";
 import { pressInterrupt } from "./interrupt";
+import { sendForAnswer } from "./predictedCards";
 import { noteNativeFocusPress, pressesSoFar } from "./presses";
 import { type CommandVia, pressForCommand } from "./pressInput";
 import { projectFocus } from "./projectFocus";
@@ -207,7 +209,7 @@ const modelMenuButton = (entryId: string) => shownPart(entryId, "[data-record-mo
 /** The chevron the command opens on the shown card's buttons (`MenuSplit`), while its press can wait. */
 const menuChevronOf =
   (command: "cards.review-model" | "cards.build-settings") => (entryId: string) =>
-    shownPart(entryId, `[${MENU_CHEVRON}="${command}"]:enabled`);
+    shownPart(entryId, `[${MENU_CHEVRON}="${command}"]:enabled:not([aria-disabled])`);
 const cardMenuChevron = menuChevronOf("cards.review-model");
 const buildMenuChevron = menuChevronOf("cards.build-settings");
 
@@ -664,6 +666,7 @@ const SHELL_COMMANDS: Readonly<Record<ShellCommandId, (via: CommandVia) => void>
     s.showView("conversation");
   },
   "firstmate.interrupt": pressInterrupt,
+  "cards.undo": () => useShellStore.getState().undoPress(),
   "message.take-back": () => void useShellStore.getState().takeBackLast(),
   "settings.runbooks": () => openSettingsAt("runbooks", "[data-runbooks] button"),
   "settings.community": () => {
@@ -687,9 +690,9 @@ const SHELL_COMMANDS: Readonly<Record<ShellCommandId, (via: CommandVia) => void>
   },
   "automation.pause-all": () => {
     openAutomation();
-    window.infinitary.automation.pauseAll().catch((error: unknown) => {
-      console.warn("[infinitary] Pause all automations did not run:", error);
-    });
+    sendForAnswer(() => window.infinitary.automation.pauseAll()).catch((error: unknown) =>
+      sayInWindow(error instanceof Error ? error.message : String(error)),
+    );
   },
   // The first mate's recheck: a card paused on a spent allowance says it checks.
   "allowance.recheck": () => {

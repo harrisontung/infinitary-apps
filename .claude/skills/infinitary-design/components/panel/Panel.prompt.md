@@ -95,6 +95,9 @@ A panel drawn in its own frame (one added from elsewhere) that stops answering a
 A panel added from elsewhere is attributed by its maker's name in the header; the captain's own and the app's own name no maker.
 One added from the captain's own folder whose files name no maker has a header like their own: nothing follows the title, never a "yours" label or another stand-in word.
 
+**The working dot.**
+From a press inside a panel that asks its own work until the answer, the header draws a `busy` `StatusDot`, the one it draws while the panel's work runs; an ask on the panel's own timer draws none, so the header never blinks at a tick.
+
 **The status mark.**
 What the host knows about one of the captain's panels that its code cannot say - background work stopped or paused, reads that keep failing, an integration call waiting on the captain or turned down - is one 6 px `StatusDot` right after the title, on the title's line and vertically centered on it, open or folded; nothing is drawn above the panel's body.
 Its press area is 20 px, with the header's own gap between the name and the dot.
@@ -102,6 +105,7 @@ Its tone is `warn` for stopped or failing, `captain` for a call waiting on them,
 Rest or Tab focus shows the most urgent line in the app's rest label ("Background reads failing since 9:05 AM").
 A press, Enter or Space opens its details as a popover under it, the `UpdatePanel` look: `--bg-2`, a 1 px `--line-1` border, `--radius-m`, `--shadow-2`, 340 px wide, one section per thing to say, most urgent first, each its host sentence at `--text-sm` / `--fg-2` and one `secondary` `sm` Button (Retry, Ask the first mate, Ask again, Update panel).
 A failing read's newest answer sits under its sentence in mono `--text-xs`, after a 2 px `--line-2` rule; Ask the first mate becomes an off Asked with "The first mate is looking into it." beside it.
+Why a press was not made stands under its button at `--text-sm` / `--danger`, as an alert, until the button is pressed again.
 Focus lands on the first button; Esc or a press outside closes it, focus back on the mark.
 
 **The create-your-own-panel slot.**

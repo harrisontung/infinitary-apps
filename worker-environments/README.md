@@ -1,6 +1,6 @@
 # Worker Environment Protocol
 
-Draft 0.1 · [MIT licence](LICENSE) · [Changes and versions](GOVERNANCE.md)
+Draft 0.2 · [MIT licence](LICENSE) · [Changes and versions](GOVERNANCE.md)
 
 The Worker Environment Protocol is the contract between an agent orchestrator and a driver that provisions a container, virtual machine or cloud sandbox and runs commands there. The orchestrator can keep the agent loop outside or use the optional profile for an agent inside. Neither setup requires the driver to speak the agent's own protocol.
 
@@ -84,7 +84,7 @@ An agent inside adds an optional profile: a task file in, a result file out, and
 | `workspace.source` | The host folder a shared workspace shows; required with `shared`, refused with `inside` | |
 | `folders` | More folders of the host, each a `source` that appears inside at its `path` | none |
 | `setup` | Shell commands the driver runs once in the workspace, after create and before any worker | none run |
-| `lease` | Seconds after which the environment stops itself unless renewed | no lease |
+| `lease` | Seconds after which the environment stops itself unless renewed, counted from when it is ready; one whose create or start nobody finished ends some time after | no lease |
 | `labels` | `owner` is required, and the others are the orchestrator's own | refused without `owner` |
 
 What a command writes in a shared workspace or folder must belong to the person outside, so a driver whose provider would give it to another user runs commands as the person's own.
@@ -125,17 +125,19 @@ When its input ends, a driver finishes the requests it has begun and exits, and 
 
 `initialize` comes first on each connection.
 Each optional method a driver answers is named in its capabilities: `environment/stop`, `environment/start`, `environment/pause`, `environment/resume`, `environment/snapshot`, `environment/fork`, `lease/renew`, `file/read`, `file/write`, `port/open`, `network/set` and `template/prepare`.
-This draft has schemas for the five required methods, and for `environment/start`, `environment/pause`, `environment/resume` and `lease/renew`.
+This draft has schemas for the five required methods, and for `environment/stop`, `environment/start`, `environment/pause`, `environment/resume` and `lease/renew`.
+`environment/stop` takes an id and its owner, ends every process of a `ready` environment, keeps every file it held, and returns the environment as `stopped`.
+A driver that answers it answers `environment/start` too.
 `environment/start` takes an id and its owner, starts a `stopped` environment again with every file it held and a new lease, and returns the environment.
 `environment/pause` takes the same, stops every process of a `ready` environment where it is and keeps its memory, and returns the environment as `paused`.
 `environment/resume` makes it `ready` again, with the same processes, files and variables and a clock that tells the right time.
-Repeating either succeeds, and a command sent to a paused environment fails as the provider's.
+Repeating any of them succeeds, and a command sent to a paused environment fails as the provider's.
 
 An answer to `initialize`:
 
 ```json driver.initialize.result
 {
-  "protocolVersion": "0.1",
+  "protocolVersion": "0.2",
   "driver": { "name": "docker", "version": "0.1.0" },
   "provider": null,
   "platforms": [{ "os": "linux", "arch": "amd64" }],
@@ -409,13 +411,13 @@ The numbered checks:
 10. Reach one of the orchestrator's services from inside.
 11. Find the environment by owner, then destroy it.
 
-The named checks hold the six rules, the exec face's promises, files over exec, the start of a stopped environment, and pause then resume.
+The named checks hold the six rules, the exec face's promises, files over exec, an image with a user of its own, the start of a stopped environment, stop then start, and pause then resume.
 An optional capability is checked whenever a driver claims it, and reported as not claimed otherwise.
-The kit normally gives a check 180 seconds. For a VM that stops without a lease, first boot, shutdown and restart each have that budget. The pause check gives first boot and pause-through-resume separate budgets. This lets an offline guest boot twice without changing the isolation it is asked to enforce.
+The kit normally gives a check ten minutes. For a VM that stops without a lease, first boot, shutdown and restart each have that budget, and so do they in the check of an owner's stop. The pause check gives first boot and pause-through-resume separate budgets. This lets an offline guest boot twice without changing the isolation it is asked to enforce.
 
 ### Reference runs
 
-These runs use only the standalone directory. The drivers and the container and cloud kits come from Infinitary's main revision `1a3f6d7d83d8ca8332e6cd63f3cf2cb47b68476b`. The Tart rerun uses that same driver and the kit's separate phase deadlines described above. All three runs exercise the inside profile with a stand-in worker, not a real agent.
+These three runs were of draft 0.1, before the kit had a check of `environment/stop`; none is recorded of 0.2 yet. They use only the standalone directory. The drivers and the container and cloud kits come from Infinitary's main revision `1a3f6d7d83d8ca8332e6cd63f3cf2cb47b68476b`. The Tart rerun uses that same driver and the kit's separate phase deadlines described above. All three runs exercise the inside profile with a stand-in worker, not a real agent.
 
 | Runtime | Host and base | Result |
 | --- | --- | --- |
@@ -427,27 +429,39 @@ With the original whole-check deadline, Tart's start and pause checks timed out.
 
 ## The drivers in this folder
 
-### Containers
+### Containers, WSL and Hyper-V
 
 [`drivers/container`](drivers/container/main.ts) drives the `docker`, `podman` and Apple `container` command lines.
-The driver needs Node.js 24 and no npm packages.
 
-| | Docker and Podman | Apple container |
-| --- | --- | --- |
-| Isolation | `container` | `vm` |
-| Processors | As asked | Rounded up to a whole one |
-| Network | `none`, `open` | `none`, `open` |
-| Refused | `diskMiB`, a list of hosts, every base but `image`, another architecture | the same |
+[`drivers/windows`](drivers/windows/main.ts) gives each environment a Linux of its own on a Windows PC, with `wsl.exe` or Hyper-V.
+They and the cloud driver need Node.js 24 and no npm packages.
+
+| | Docker and Podman | Apple container | WSL | Hyper-V |
+| --- | --- | --- | --- | --- |
+| Isolation | `container` | `vm` | `container` | `vm` |
+| Processors | As asked | Rounded up to a whole one | As asked | Rounded up to a whole one |
+| Network | `none`, `open` | `none`, `open` | `none`, `open` | `none`, and `open` where Hyper-V has a switch |
+| Workspace | `shared`, `inside` | `shared`, `inside` | `inside` | `inside` |
+| Refused | `diskMiB`, a list of hosts, every base but `image`, another architecture | the same | the same, a `shared` workspace and `folders` | the same as WSL |
+
+A path of Windows is not a path of Linux, so the two that run there share no folder of the host.
 
 An environment that names no size gets 2 processors and 4096 MiB, or all the runtime has when that is less.
 A runtime that cannot limit processors or memory, such as a rootless Podman without those controllers, is refused.
-Setup commands run as root inside.
+Setup commands run as the image's own user, which is root in most images.
 Other commands do too, unless the runtime gives root's files in a shared folder to the host's root, as Docker does on Linux.
 They then run as the person's own user and group.
 The driver never starts, stops or configures the runtime, and removes no image, network or volume it did not make.
 
-It keeps one small folder for each id it has seen, under `WORKENV_DRIVER_STATE` or `~/.local/state/worker-environments`.
+It keeps one small folder for each id it has seen, in a folder of the runtime's name under `WORKENV_DRIVER_STATE`, or else under `~/.local/state/worker-environments`, and on Windows `%LOCALAPPDATA%\worker-environments`.
 That record is how a retired id stays retired, so every process that drives one runtime must share it.
+
+The Windows driver keeps more beside those, and nothing clears it:
+
+- `images` holds each part of an image it has downloaded.
+  It can be deleted while nothing is being created, and the next environment downloads what it needs again.
+- `disks`, for Hyper-V, holds one disk for each version of the system and of an image, which the machines made from it read.
+  It must not be deleted while a machine exists.
 
 It refuses to pass a variable whose name the runtime's own program reads, such as `PATH`, `HOME` or `DOCKER_HOST`.
 
@@ -486,7 +500,7 @@ It needs Node 24 and no package, and an image with Tart's guest agent, as Cirrus
 | Isolation | `vm` | `vm` |
 | Workspace | `inside` | `inside` |
 | Network | `none`, `open` | `open` |
-| Optional methods | start, pause, resume | start |
+| Optional methods | stop, start, pause, resume | stop, start |
 | Refused | a lease, `folders`, `diskMiB`, a list of hosts, every base but `vmImage`, another architecture | the same |
 
 A guest that names no size gets 2 processors and 4096 MiB for Linux, and 4 processors and 8192 MiB for macOS.

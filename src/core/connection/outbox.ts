@@ -3,6 +3,7 @@ import { REPLACED_PUSH_CHANNEL } from "@shared/connection";
 import { WebSocket } from "ws";
 import { BETWEEN_PARTS, partsHeader } from "./frameParts";
 import { replacedFrame, WHOLE_LISTS } from "./journal";
+import { PACKED_AHEAD_BYTES, PACKED_PIECE_BYTES, sizeOnWire } from "./messageCompression";
 
 /**
  * What the home writes to one device, and a computer to its home
@@ -42,6 +43,8 @@ export type OutboxOptions = {
    * The most that may go ahead of an answer, however fast the link: what
    * waits in the socket stays under the home's `maxBufferedBytes` with an
    * order still to come beside it, so a fast link is never cut as behind.
+   * It bounds the bytes before compression too, which is how the socket
+   * holds a message until it has packed it.
    */
   aheadBytes: number;
   now?: () => number;
@@ -102,13 +105,19 @@ export type FrameAbout = PushAbout | "result" | "click" | "live" | "call";
 type Piece = {
   data: Buffer;
   fin: boolean;
+  /**
+   * Longer than the link takes at once, it is cut as it goes (`nextPiece`):
+   * into parts, each a whole message, or into fragments of one message.
+   * Absent, it goes whole.
+   */
+  cut?: "parts" | "fragments";
   /** Of a frame sent as an order (`sendOrder`), counted in `waitingOrder`. */
   order?: true;
   /** Of a frame that answers the device's own request (`"result"` or `"click"`), counted in `waitingAnswers`. */
   answer?: true;
   done?: (error?: Error) => void;
 };
-/** One frame waiting: its pieces not yet written, in order. */
+/** One frame waiting: what of it is not yet written, in order. */
 type Frame = {
   pieces: Piece[];
   /** A piece of it was written, so the rest goes next and nothing comes between. */
@@ -124,7 +133,8 @@ type Frame = {
   passed: number;
 };
 /**
- * A ping the device has not answered: the bytes written before it, since when
+ * A ping the device has not answered: the bytes written before it (`end` as
+ * they cross the link, `endUnpacked` before compression), since when
  * they were going, and when the ping went. Its answer measures the rate from
  * what had been answered when it went (`since`, at `sinceAt`), so a reading
  * spans about a round trip however close together answers come. `filled`
@@ -135,6 +145,7 @@ type Frame = {
 type Mark = {
   n: number;
   end: number;
+  endUnpacked: number;
   from: number;
   at: number;
   since: number;
@@ -174,8 +185,17 @@ export class Outbox {
   private queuedBytes = 0;
   private orderBytes = 0;
   private answerBytes = 0;
+  /**
+   * Bytes written and answered for, as they cross the link (`crossing`).
+   * Counted before compression, a list that packs to a third would open the
+   * window three times too wide for pictures that do not pack, and a click
+   * sent behind them would wait for all of it.
+   */
   private written = 0;
   private answered = 0;
+  /** The same bytes before compression. */
+  private writtenUnpacked = 0;
+  private answeredUnpacked = 0;
   private marked = 0;
   private marks: Mark[] = [];
   private lastMark = 0;
@@ -241,8 +261,46 @@ export class Outbox {
     return typeof newest === "object" ? newest.seq : undefined;
   }
 
+  /** Written and not yet answered for, in bytes before compression. */
   get unanswered(): number {
-    return this.written - this.answered;
+    return this.writtenUnpacked - this.answeredUnpacked;
+  }
+
+  /** Whether as much is ahead of the newest answer as may be. */
+  private full(window: number): boolean {
+    return (
+      this.written - this.answered >= window ||
+      (window !== Number.POSITIVE_INFINITY && this.packingFull())
+    );
+  }
+
+  /**
+   * Whether the next piece would take what is unanswered past `aheadBytes`,
+   * or `PACKED_AHEAD_BYTES` if that is less, on a connection that compresses.
+   * Its socket counts every byte it has not packed yet as waiting there, so a
+   * piece too many is read as a device that fell behind (`connectionCuts.ts`);
+   * the room of one least piece is for the pings that wait with them.
+   */
+  private packingFull(): boolean {
+    const next = this.queue[0]?.pieces[0];
+    if (!this.ws.extensions || !next || !this.unanswered) return false;
+    const bytes = next.cut ? Math.min(next.data.length, this.longestPiece()) : next.data.length;
+    const most = Math.min(this.options.aheadBytes, PACKED_AHEAD_BYTES);
+    return this.unanswered + bytes + this.options.pieceBytes > most;
+  }
+
+  /** Counts bytes just given to the socket, `crossing` of them on the link. */
+  private wrote(data: Buffer, crossing: number): void {
+    this.written += crossing;
+    this.writtenUnpacked += data.length;
+  }
+
+  /**
+   * How many bytes `data` takes on the link. Read as each piece goes, since a
+   * dialing socket agrees on compression only once it is open.
+   */
+  private crossing(data: Buffer): number {
+    return this.ws.extensions ? sizeOnWire(data) : data.length;
   }
 
   /** Of `waiting`, the bytes of each kind of frame, which a cut as behind names. */
@@ -298,6 +356,7 @@ export class Outbox {
    * most `SECRET_ORDER_MAX_BYTES` can: any other is refused with false, and
    * `done` is not called.
    * `data` is zeroed once the socket wrote it, or at once when it was not sent.
+   * It goes uncompressed: packing copies it into buffers nothing here can zero.
    */
   sendSecretOrder(data: Buffer, done?: (error?: Error) => void): boolean {
     if (this.queue.length || data.length > SECRET_ORDER_MAX_BYTES) {
@@ -313,11 +372,11 @@ export class Outbox {
       return true;
     }
     this.writingFrom ??= this.now();
-    this.ws.send(data, { binary: false, fin: true }, (error?: Error) => {
+    this.ws.send(data, { binary: false, compress: false, fin: true }, (error?: Error) => {
       data.fill(0);
       done?.(error);
     });
-    this.written += data.length;
+    this.wrote(data, data.length);
     // Named at once, so the device answers for it as for any piece.
     this.mark();
     return true;
@@ -361,32 +420,64 @@ export class Outbox {
     this.pump();
   }
 
-  /** The pieces `data` is written in: the pieces of one message, or a header and parts. */
+  /** `data` as it waits: one message, or a header and what goes in parts behind it. */
   private piecesOf(data: Buffer, order: boolean, done?: (error?: Error) => void): Piece[] {
-    const pieces: Piece[] = [];
-    const size = this.parts ? Math.min(this.pieceSize(), this.longestPart) : this.pieceSize();
-    const parted = this.parts && data.length > size;
-    if (parted) pieces.push({ data: partsHeader(data.length), fin: true });
-    let at = 0;
-    do {
-      let end = Math.min(at + size, data.length);
-      // A piece ends between characters, so each one is whole UTF-8 text, and none starts as a frame sent between parts does.
-      while (
-        end < data.length &&
-        end > at + 1 &&
-        (((data[end] ?? 0) & 0xc0) === 0x80 || data[end] === BETWEEN_PARTS[0])
-      )
-        end--;
-      const last = end >= data.length;
-      pieces.push({
-        data: data.subarray(at, end),
-        fin: parted || last,
-        ...(order ? { order: true as const } : {}),
-        ...(last && done ? { done } : {}),
-      });
-      at = end;
-    } while (at < data.length);
-    return pieces;
+    const parted = this.parts && data.length > this.partSize();
+    const piece: Piece = {
+      data,
+      fin: true,
+      ...(parted ? { cut: "parts" as const } : this.parts ? {} : { cut: "fragments" as const }),
+      ...(order ? { order: true as const } : {}),
+      ...(done ? { done } : {}),
+    };
+    return parted ? [{ data: partsHeader(data.length), fin: true }, piece] : [piece];
+  }
+
+  /** The longest piece a frame is cut into now, whatever it packs to. */
+  private partSize(): number {
+    return Math.min(this.pieceSize(), this.longestPiece());
+  }
+
+  /** The longest a piece may be however fast the link, or however little of it crosses. */
+  private longestPiece(): number {
+    return Math.min(
+      this.parts ? this.longestPart : Number.POSITIVE_INFINITY,
+      this.ws.extensions
+        ? Math.max(
+            this.options.pieceBytes,
+            Math.min(PACKED_PIECE_BYTES, Math.floor(this.options.aheadBytes / 4)),
+          )
+        : Number.POSITIVE_INFINITY,
+    );
+  }
+
+  /**
+   * Takes the next piece of `frame` off it, as long as the link takes now: a
+   * link that sped up since the frame joined the line carries the rest in
+   * fewer, longer pieces, each of which is compressed by itself, and one that
+   * slowed in shorter ones. Where it compresses, a piece that takes no more
+   * of the link than that is as long as `longestPiece`: text that packs to
+   * almost nothing never opens the window, and cut by its own length a frame
+   * went in thousands of the shortest pieces. A flush (`paced` false) packs
+   * nothing to find out.
+   */
+  private nextPiece(frame: Frame, paced: boolean): Piece {
+    const piece = frame.pieces.shift() as Piece;
+    const { data } = piece;
+    let size = this.partSize();
+    if (!piece.cut || data.length <= size) return piece;
+    const longest = Math.min(data.length, this.longestPiece());
+    if (paced && longest > size) {
+      const room = Math.min(this.pieceSize(), this.window - (this.written - this.answered));
+      if (this.crossing(data.subarray(0, longest)) <= room) size = longest;
+    }
+    if (data.length <= size) return piece;
+    let end = size;
+    // A piece ends between characters, so each one is whole UTF-8 text, and none starts as a frame sent between parts does.
+    while (end > 1 && (((data[end] ?? 0) & 0xc0) === 0x80 || data[end] === BETWEEN_PARTS[0])) end--;
+    frame.pieces.unshift({ ...piece, data: data.subarray(end) });
+    const { done: _, ...head } = piece;
+    return { ...head, data: data.subarray(0, end), fin: piece.cut === "parts" };
   }
 
   /**
@@ -566,11 +657,12 @@ export class Outbox {
     if (this.ws.readyState !== WebSocket.OPEN) return;
     const n = ++this.lastMark;
     const now = this.now();
-    const filled = this.filled || (this.queue.length > 0 && this.unanswered >= this.window);
+    const filled = this.filled || (this.queue.length > 0 && this.full(this.window));
     const from = this.writingFrom ?? now;
     this.marks.push({
       n,
       end: this.written,
+      endUnpacked: this.writtenUnpacked,
       from,
       at: now,
       since: this.answered,
@@ -597,25 +689,28 @@ export class Outbox {
   }
 
   private pump(window = this.window): void {
-    while (this.queue.length && this.unanswered < window) {
+    // A flush writes all that waits, however much, and no window follows it, so it packs nothing for its length.
+    const paced = window !== Number.POSITIVE_INFINITY;
+    while (this.queue.length && !this.full(window)) {
       if (this.ws.readyState !== WebSocket.OPEN) return;
       const frame = this.queue[0] as Frame;
-      const piece = frame.pieces.shift() as Piece;
+      const piece = this.nextPiece(frame, paced);
       frame.begun = true;
       if (!frame.pieces.length) this.queue.shift();
       this.counted(piece, -1);
       this.writingFrom ??= this.now();
       this.ws.send(piece.data, { binary: false, fin: piece.fin }, piece.done);
-      this.written += piece.data.length;
+      this.wrote(piece.data, paced ? this.crossing(piece.data) : piece.data.length);
       if (!frame.pieces.length)
         for (const wait of this.awaited)
           if (wait.after === frame) {
             delete wait.after;
             wait.end = this.written;
           }
-      if (this.written - this.marked >= this.pieceSize()) this.mark();
+      // At its least the window is one piece: a ping only then lets small frames fill it, and the next waits a round trip.
+      if (this.written - this.marked >= Math.min(this.pieceSize(), this.window / 2)) this.mark();
     }
-    if (this.queue.length && this.unanswered >= this.window) {
+    if (this.queue.length && this.full(this.window)) {
       this.filled = true;
       this.limited = true;
     }
@@ -679,6 +774,7 @@ export class Outbox {
       const filled = answeredMarks.some((answered) => answered.filled);
       this.window = filled ? measured : Math.max(this.window, measured);
       this.answered = mark.end;
+      this.answeredUnpacked = mark.endUnpacked;
       const done = this.awaited.filter((wait) => wait.end <= this.answered);
       this.awaited = this.awaited.filter((wait) => wait.end > this.answered);
       for (const wait of done) wait.go(true);

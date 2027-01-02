@@ -179,6 +179,7 @@ export async function readHooksKey(
           ...(form.args ? { args: cutArgs(form.args, HOOK_COMMAND_MAX - command.length) } : {}),
           large: false,
           unkept: false,
+          mayRun: undefined,
         }
       : form.args
         ? await hookArgsFiles(command, form.args, folders)
@@ -227,6 +228,7 @@ export async function readHooksKey(
       data: read.files.map((file) => file.data),
       ...(notRun ? { notRun } : {}),
       ...(notRunField ? { notRunField } : {}),
+      ...(read.mayRun && !notRun ? { mayRun: read.mayRun } : {}),
     });
   }
   return found;

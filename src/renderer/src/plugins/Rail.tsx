@@ -27,6 +27,7 @@ import { FrameMount } from "./frames/FrameMount";
 import { knownArrangedPanels, pluginHost } from "./host";
 import { PanelHeaderButtons } from "./PanelHeaderButtons";
 import { askToRemovePanel } from "./PanelRemoveBar";
+import { panelAskPlace, usePanelAsksOut } from "./panelAsks";
 import { pushPanelFocus } from "./panelCards";
 import { pressPanel, promptRemoveZone, railTargets, railZones, shownOnRail } from "./panelDrag";
 import { noteEndedReads, PANEL_LET_GO_MS, usePanelLetGo } from "./panelLetGo";
@@ -270,6 +271,7 @@ export function PanelMount({
   const content = useSyncExternalStore(panel.source.subscribe, panel.source.get, panel.source.get);
   const running = panel.running ?? notRunning;
   const busy = useSyncExternalStore(running.subscribe, running.get, running.get) === true;
+  const asked = usePanelAsksOut(panelAskPlace(panel.id));
   const chosenCollapsed = usePanelCollapsed(panel.id);
   const collapsed = !whole && (chosenCollapsed || folded);
   const [reveal, setReveal] = useState(hasShellPainted);
@@ -392,7 +394,7 @@ export function PanelMount({
       keepBody={keepBody}
       title={panel.title}
       attribution={panel.attribution}
-      running={busy}
+      running={busy || asked}
       status={panel.Status ? <panel.Status content={content} title={panel.title} /> : undefined}
       size={panel.size}
       newestLast={panel.newestLast}

@@ -30,8 +30,13 @@ import { renewWhileSeen, type Seen } from "./renewWhileSeen";
  */
 
 export type ReadApi = {
-  /** Local presentation overlay; the raw value remains the delta base. `grant` is the read's own. */
-  present?: (name: ReadName, value: unknown, grant?: ReadGrant) => unknown;
+  /**
+   * Local presentation overlay; the raw value remains the delta base. `grant`
+   * is the read's own, and `reader` stands for this running read until `released`.
+   */
+  present?: (name: ReadName, value: unknown, grant?: ReadGrant, reader?: object) => unknown;
+  /** The running read ended: its last value is no longer kept current. */
+  released?: (reader: object) => void;
   onPresentation?: (listener: () => void) => () => void;
   /** `grant` is what the host adds for the plugin (src/shared/plugins/frameReads.ts ReadGrant). */
   /** `held` names the value the reader holds, for a read that declares `held` (src/shared/reads.ts). */
@@ -154,6 +159,7 @@ export class ReadExecutor {
     grant: ReadGrant,
     closed: () => void,
   ): Source {
+    const reader = {};
     const listeners = new Set<ReadListener>();
     // The readers that ask for all of a value that `narrows`: while there
     // are none it is read with the lesser args.
@@ -207,7 +213,7 @@ export class ReadExecutor {
       current = value;
       hasValue = true;
       failed = false;
-      const shown = this.api.present?.(readName, value, grant) ?? value;
+      const shown = this.api.present?.(readName, value, grant, reader) ?? value;
       each((listener) => listener.onValue(shown));
     };
 
@@ -330,7 +336,7 @@ export class ReadExecutor {
           // its own declared pushes, and a re-read here would rebuild the
           // whole board once per subscriber on every card change.
           epoch += 1;
-          const shown = this.api.present?.(readName, current, grant) ?? current;
+          const shown = this.api.present?.(readName, current, grant, reader) ?? current;
           each((listener) => listener.onValue(shown));
         }),
       );
@@ -416,6 +422,7 @@ export class ReadExecutor {
       disposed = true;
       if (timer !== undefined) clearTimeout(timer);
       for (const detachOne of detach) detachOne();
+      this.api.released?.(reader);
       closed();
     };
     return {
@@ -441,7 +448,7 @@ export class ReadExecutor {
           const joined = epoch;
           queueMicrotask(() => {
             if (disposed || !listeners.has(listener) || epoch !== joined) return;
-            listener.onValue(this.api.present?.(readName, current, grant) ?? current);
+            listener.onValue(this.api.present?.(readName, current, grant, reader) ?? current);
           });
         } else if (!inFlight) {
           // An earlier read failed and nothing has arrived since: try again.

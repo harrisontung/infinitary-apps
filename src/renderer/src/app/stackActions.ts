@@ -92,6 +92,8 @@ export type StackSlice = {
   cardFocusTarget: string | null;
   /** The captain's presses counted when the pointing began: one begun since keeps focus where it is. */
   cardFocusPresses: number;
+  /** The keyboard goes to the card's own field, with the caret where it was, not to the card. */
+  cardFocusField: boolean;
   /**
    * The browser a request card's open-browser click handed the captain
    * (docs/task-browser.md, "Asking for help"), with the presses counted when
@@ -251,9 +253,9 @@ export type StackSlice = {
    * Brings a stacked card to the front; false when it is not on the stack.
    * It takes focus once it appears unless the captain began a press since
    * `since`, his presses counted when the pointing began (app/presses.ts):
-   * by default, now.
+   * by default, now. `field` puts the caret back in the card's own field.
    */
-  focusCard: (cardId: string, since?: number) => boolean;
+  focusCard: (cardId: string, since?: number, field?: boolean) => boolean;
   /** The captain dragged a card's edge; null returns it to the width the host decided. */
   dragCard: (cardId: string, width: number | null) => void;
   /** Holds back, or lets back, the cards the project focus names as it moves (docs/project-focus.md). */
@@ -266,6 +268,8 @@ export type StackSlice = {
   putEveryCardAside: () => void;
   /** Brings back every card put aside that the project focus lets through (INF-4002). */
   bringBackEveryCard: () => void;
+  /** Brings these cards put aside back in one move; false when none came back, which the window then says why. */
+  bringBackCards: (cardIds: readonly string[]) => Promise<boolean>;
   /** The pager's arrows, going round past either end (INF-4541). */
   prevCard: () => void;
   nextCard: () => void;
@@ -322,6 +326,26 @@ function restoreCard(get: ShellGet, set: ShellSet, cardId: string, then: () => v
     void brought
       .then((back) => (back ? readCardsAgain(get).then(then) : undefined))
       .catch((error: unknown) => set({ pressNotice: { card: cardId, words: String(error) } }));
+}
+
+/**
+ * Brings these cards back in one move, true at once when the window draws
+ * them back and otherwise once the home has; false when none came back, which
+ * the window has then said.
+ */
+async function bringCardsBack(
+  get: ShellGet,
+  set: ShellSet,
+  ids: readonly string[],
+): Promise<boolean> {
+  const brought: Promise<boolean>[] = [];
+  pressTogether(() => {
+    for (const id of ids) brought.push(bringBack(set, id));
+  });
+  if (!get().cards.some((card) => card.minimized && ids.includes(card.id))) return true;
+  if (!(await Promise.all(brought)).includes(true)) return false;
+  await readCardsAgain(get);
+  return true;
 }
 
 /** The stamp for a change of view the next draw plays (`ViewMove`). */
@@ -556,6 +580,7 @@ export function stackSlice(set: ShellSet, get: ShellGet): StackSlice {
     cardFocusRequest: 0,
     cardFocusTarget: null,
     cardFocusPresses: 0,
+    cardFocusField: false,
     browserPageFocus: null,
     unreadCardIds: [],
     heldBackCardIds: [],
@@ -592,6 +617,7 @@ export function stackSlice(set: ShellSet, get: ShellGet): StackSlice {
           cardFocusRequest: now.cardFocusRequest + 1,
           cardFocusTarget: entry.id,
           cardFocusPresses: pressesSoFar(),
+          cardFocusField: false,
           columnFocus: { view, seq: now.columnFocus.seq + 1 },
         }));
         return true;
@@ -666,6 +692,7 @@ export function stackSlice(set: ShellSet, get: ShellGet): StackSlice {
           cardFocusRequest: s.cardFocusRequest + 1,
           cardFocusTarget: stackOf(s)[cardIndex]?.id ?? null,
           cardFocusPresses: pressesSoFar(),
+          cardFocusField: false,
         };
       }),
     newPass: NO_NEW_PASS,
@@ -867,11 +894,11 @@ export function stackSlice(set: ShellSet, get: ShellGet): StackSlice {
       forgetReadingPlace(pastReadingPlaceId(cardId));
       set((s) => closeHeld(s, (record) => "pastCardId" in record && record.pastCardId === cardId));
     },
-    focusCard: (cardId, since = pressesSoFar()) => {
+    focusCard: (cardId, since = pressesSoFar(), field = false) => {
       const minimized = get().cards.find((card) => card.id === cardId)?.minimized;
       if (minimized) {
         if (changesOff(get().thisMac)) return false;
-        restoreCard(get, set, cardId, () => get().focusCard(cardId, since));
+        restoreCard(get, set, cardId, () => get().focusCard(cardId, since, field));
         return true;
       }
       // Pointing at a card the focus holds back lets it through while that
@@ -891,6 +918,7 @@ export function stackSlice(set: ShellSet, get: ShellGet): StackSlice {
         cardFocusRequest: s.cardFocusRequest + 1,
         cardFocusTarget: cardId,
         cardFocusPresses: since,
+        cardFocusField: field,
         heldBackCardIds,
         ...(heldBackCardIds.length < s.heldBackCardIds.length
           ? { letThroughCardIds: [...letThrough, cardId], letThroughFocus: heldProjectFocus() }
@@ -936,6 +964,7 @@ export function stackSlice(set: ShellSet, get: ShellGet): StackSlice {
       }
       let cardDrags = s.cardDrags;
       for (const id of heldIds) cardDrags = withoutKey(cardDrags, id);
+      s.letPressGo();
       // The stage drops once: every view hides and every card leaves in one
       // move, each card by its own minus's request, as one card's does.
       pressTogether(() => {
@@ -974,6 +1003,7 @@ export function stackSlice(set: ShellSet, get: ShellGet): StackSlice {
           .catch(() => {})
           .then(rest);
     },
+    bringBackCards: (cardIds) => bringCardsBack(get, set, cardIds),
     prevCard: () => set((s) => pageTo(s, -1)),
     nextCard: () => set((s) => pageTo(s, 1)),
     showNewCard: (visibleId) =>

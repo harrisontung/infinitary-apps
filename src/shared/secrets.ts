@@ -1,10 +1,11 @@
 import { z } from "zod";
-import { HERE } from "./deviceNames.ts";
+import { HERE, HOME } from "./deviceNames.ts";
 import { formatList, formatNumber } from "./i18n/format.ts";
 import * as m from "./i18n/messages.generated.ts";
 import { sealStateSchema } from "./secretSeal.ts";
 import { type SecretsStillLocked, STILL_LOCKED_WORDS } from "./secretsUnlock.ts";
 import { secretUseFailureSchema } from "./secretUseFailure.ts";
+import { DOWNLOADS_PAGE } from "./sitePages.ts";
 
 export const secretRefSchema = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/);
 export const secretRuleSchema = z.strictObject({
@@ -414,6 +415,8 @@ export const secretsViewSchema = z.strictObject({
   copied: z
     .strictObject({ ref: secretRefSchema, clears: z.number(), concealed: z.boolean() })
     .optional(),
+  /** Where to get a whole copy of the app, only while `message` says its own copy is damaged. */
+  appDownload: z.string().optional(),
   message: z.string().nullable(),
   /**
    * Only on the answer to a Settings entry: the record it saved, so an entry
@@ -547,8 +550,46 @@ export const secretActionSchema = z.discriminatedUnion("kind", [
 export const approvalDeviceIdSchema = z.string().regex(/^[A-Za-z0-9-]{1,64}$/);
 /** What a phone asks: its own enrollment and the uses waiting now. */
 export const secretApprovalsInputSchema = z.strictObject({ device: approvalDeviceIdSchema });
+/** The longest keyring password a phone's request takes, as a window's does. */
+export const KEYRING_PASSWORD_MAX = 1024;
+/**
+ * What a Linux home's own secret store needs before Secrets can open there
+ * (docs/secrets.md, "From a phone"): `checking` until its first reading,
+ * `empty` once it is open with nothing kept yet, and `restart` once a save
+ * it could not confirm stopped Secrets until Infinitary starts again there.
+ */
+export const secretStoreSchema = z.strictObject({
+  state: z.enum(["checking", "locked", "no-keyring", "no-store", "unanswered", "empty", "restart"]),
+  /** Whether a typed keyring password opens it, or makes its keyring; false for any other store. */
+  takesPassword: z.boolean(),
+  /** With `no-store`: the exact line that installs one there, where the system is one Infinitary knows. */
+  install: z.string().optional(),
+  /** That computer's Infinitary must start again after the install, since it loads the store's library as it starts. */
+  installRestarts: z.boolean().optional(),
+  /** The restart lock's id (`RestartLock`), while Secrets waits locked since that computer started. */
+  restart: z.string().optional(),
+});
+export type SecretStore = z.infer<typeof secretStoreSchema>;
+/** The keyring password a phone's owner typed and confirmed (`keyring-from-phone.md`). */
+export const secretKeyringInputSchema = z.strictObject({
+  value: z.string().min(1).max(KEYRING_PASSWORD_MAX),
+  create: z.boolean(),
+});
+export type SecretKeyringInput = z.infer<typeof secretKeyringInputSchema>;
+/** What came of it; the phone words each itself, and reads one it does not know as `unanswered`. */
+export const secretKeyringSchema = z.strictObject({
+  answer: z.enum(["unlocked", "wrong", "changed", "unanswered", "elsewhere", "restart"]),
+});
+export type SecretKeyring = z.infer<typeof secretKeyringSchema>;
+
 const secretApprovalsShape = {
   availability: secretsViewSchema.shape.availability,
+  /**
+   * What the store of a Linux home needs, for a phone that lists
+   * `keyring-from-phone`; absent where nothing is asked: storage open, a key
+   * the TPM keeps, a Mac or a Windows computer.
+   */
+  store: secretStoreSchema.optional(),
   /** The enforcing home a decision names; null until storage opens. */
   home: z.string().nullable(),
   /** This device's enrollment, with the key the computer holds for it. */
@@ -1658,13 +1699,21 @@ export const SECRET_ASK_CARD_WORDS = {
    * The warning at the top of a card while storage is locked, which holds
    * Unlock instead of Save (`still` is what an Unlock that left it locked came to).
    */
-  lock: (still: SecretsStillLocked | undefined, mac: boolean) => ({
+  lock: (
+    still: SecretsStillLocked | undefined,
+    mac: boolean,
+    computer: string = HOME.the,
+    download: string = DOWNLOADS_PAGE,
+  ) => ({
     title: still ? m.secretsAskStillLockedTitle() : m.secretsAskLockedTitle(),
     how: still
-      ? SECRET_ASK_CARD_WORDS.stillLocked(still)
+      ? SECRET_ASK_CARD_WORDS.stillLocked(still, computer)
       : mac
         ? m.secretsAskLockedHowMac()
         : m.secretsAskLockedHow(),
+    ...(still === "app-damaged"
+      ? { link: { text: SECRET_ASK_CARD_WORDS.download, href: download } }
+      : {}),
   }),
   /**
    * The warning and button while the store lacks what a first key needs
@@ -1687,11 +1736,17 @@ export const SECRET_ASK_CARD_WORDS = {
         },
   /**
    * The card's notice in place of Unlock or Set up keyring where the first
-   * mate's computer has no screen for the store's prompt.
+   * mate's computer has no screen for the store's prompt and its store takes
+   * the keyring's password; any other store says `SECRETS_KEYRING_WORDS.screenThere`.
    */
   noScreen: (computer: string) => m.secretsAskNoScreen({ computer }),
   /** What an Unlock that left storage locked came to and what to do, on the card and in Settings. */
-  stillLocked: (why: SecretsStillLocked): string => STILL_LOCKED_WORDS[why](),
+  stillLocked: (why: SecretsStillLocked, computer: string): string =>
+    STILL_LOCKED_WORDS[why](computer),
+  /** The way to a whole copy of the app where macOS finds this one damaged. */
+  get download() {
+    return m.secretsAskDownload();
+  },
   get recovery() {
     return m.secretsAskRecovery();
   },

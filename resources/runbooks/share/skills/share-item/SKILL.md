@@ -78,7 +78,7 @@ Never weaken what it does without that answer.
 Write a name of a few words, one plain line on what it does for someone who never saw it, and the license.
 Then run:
 
-`infinitary-share-axi draft --folder <copy> --name "<name>" --description "<line>" --license MIT`
+`infinitary-share-axi draft --folder <copy> --name '<name>' --description '<line>' --license MIT`
 
 It uses a new public repository named after the item. Add `--repository <name>` when the captain names one of theirs; files go in a folder of their own there and nothing else in it changes.
 When you were asked in words, not from Settings, and the item's id differs from the folder's, add `--item <id>` with the id `list` names.
@@ -124,7 +124,7 @@ So copy no folder of theirs over it, and undo nothing GitHub gained.
    When it says how the captain's own copy stood is unknown, compare their folder with yours and take over what is new yourself.
 2. Settle each place it lists under `clashes`.
    Read the three sides, write the file as it should be, and keep what both meant where you can.
-   Never pick a side silently: draft with `--settles "<path>=<words>"`, saying what each side did and what this version does, also when GitHub's side stands.
+   Never pick a side silently: draft with `--settles '<path>=<words>'`, saying what each side did and what this version does, also when GitHub's side stands.
 3. Set `version` in its manifest: the listed number's `fix` when something wrong now works, `adds` when it does something new, `breaks` when the panel reads more or something is gone.
 4. Read what changed for people from the task records and commit messages the answer names, and check each claim against the files.
    Where a record and the files differ, go by the files.
@@ -138,7 +138,7 @@ So copy no folder of theirs over it, and undo nothing GitHub gained.
    When the drawing says both pictures are the same, leave them.
 6. Run the check until it passes, then draft without `--name`, `--description` or `--license`, which stay as they are unless the captain asked for others:
 
-   `infinitary-share-axi draft --folder <folder> --note "<for people>" --changed "<sentence>" --changed "<sentence>"`
+   `infinitary-share-axi draft --folder <folder> --note '<for people>' --changed '<sentence>' --changed '<sentence>'`
 
    When it says the version drops or alters a change GitHub gained or the captain made, put that change back.
    A change the captain made after you started counts too: start again from step 1 to take it in.
@@ -165,11 +165,11 @@ Never write in the captain's own folder: only their click on your card changes i
    Look for anything the captain would want to know before running it: what the item now reads, sends, opens or changes.
 3. Settle each file under `clashes`, where both sides changed one place.
    Write it as it should be and keep what both meant where you can; what the captain keeps to themselves stays.
-   Never pick a side silently: draft with `--settles "<path>=<words>"`, saying what each side did and what the file holds now.
+   Never pick a side silently: draft with `--settles '<path>=<words>'`, saying what each side did and what the file holds now.
    Leave out a change that would harm the captain, any `server.ts`, and any change to a file the captain's own `server.ts` imports, the same way, and say why.
 4. Keep it for the captain's click:
 
-   `infinitary-share-axi bring-draft --folder <folder> --says "<sentence>" --reach "<sentence>"`
+   `infinitary-share-axi bring-draft --folder <folder> --says '<sentence>' --reach '<sentence>'`
 
    `--says`, once for each thing that comes in, is what it does, in plain words and never as lines of code.
    `--reach` says whether the item now reads or changes more than before, from the files.

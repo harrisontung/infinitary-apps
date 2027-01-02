@@ -288,6 +288,10 @@ extension PhoneSceneRenderer {
         }
         var drawn = frame
         for i in drawn.glyphs.indices { drawn.glyphs[i].alpha *= lights[drawn.glyphs[i].mate.id] ?? 1 }
+        for i in drawn.moves.indices {
+            let light = lights[drawn.moves[i].id] ?? 1
+            drawn.moves[i].src.alpha *= light; drawn.moves[i].dst.alpha *= light
+        }
         return drawn
     }
 }

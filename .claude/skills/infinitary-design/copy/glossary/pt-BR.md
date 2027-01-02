@@ -15,6 +15,7 @@ The plural forms are "one", "many" and "other"; "many" repeats the "other" wordi
 | a panel by <name> | um painel de <nome> | |
 | A phone (the item under Devices) | Um celular |  |
 | a stronger model | um modelo mais forte | |
+| Abandon (a plan card's button) | Abandonar | Closes the plan and files none of it; never the word for Cancel. |
 | About (the phone's Settings row) | Sobre | Under This phone; holds the app's version and the privacy policy. |
 | account | conta | |
 | administrative template (Windows) | modelo administrativo | Windows' own Brazilian word; the Group Policy editor's folder is “Modelos Administrativos”. |
@@ -31,6 +32,7 @@ The plural forms are "one", "many" and "other"; "many" repeats the "other" wordi
 | any device (who the web address's switch lets in to the page) | qualquer dispositivo | Devices outside the person's own Tailscale network too; never Funnel. |
 | app | app | Short and common in Brazil; "o app". |
 | Appearance | Aparência | |
+| Approve and build / Save and defer (a plan card's buttons) | Aprovar e construir / Salvar e adiar | |
 | Approves secret uses (switch) | Aprova usos de segredos | The computer's Settings → Devices should show the same words. |
 | Ask first | Perguntar antes | a Crew actions mode |
 | Asks you (the other choice of that setting) | “Pergunta a você” | |
@@ -130,6 +132,7 @@ The plural forms are "one", "many" and "other"; "many" repeats the "other" wordi
 | Graphics chip | chip gráfico | The part of a computer that draws and runs local models, apart from its processors; the word a task's Use line shows its share by. |
 | Group Policy (Windows) | Política de Grupo | Windows' own Brazilian word. |
 | guest (an anonymous viewer of a shared card) | convidado | "Convidado 3"; masculine default. |
+| guidance (a direction you have not confirmed) | orientação | "como orientação"; approves nothing. |
 | guidance (words held for a crewmate) | orientação |  |
 | hand-over folder | pasta de repasse |  |
 | harness (what the first mate and crew run in) | harness | Kept in English, as Brazilian developer writing about agents keeps it; masculine ("o harness"). |

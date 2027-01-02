@@ -576,7 +576,7 @@ A write whose body is not JSON text gets the gateway's own refusal, `body must b
   `intakeReplaySend1.ts`,
   `intakeReplaySend2.ts`,
   `intakeReplaySend3.ts` and `intakeReplayThankYou.ts`:
-  the 59-case replay set,
+  the 62-case replay set,
   one case per replayable incident in INF-9411's incident table,
   incident 31,
   a plan card that lost its outside request (INF-9665),
@@ -594,13 +594,17 @@ A write whose body is not JSON text gets the gateway's own refusal, `body must b
   one on two bugs GitHub's machines reproduced while their local steps wait (`docs/outside-intake.md`,
   "After the reproduce step"),
   one on four issues GitHub's side already drafted ("A draft from GitHub"),
+  three on new issues it left with no reply or label for over 6 hours ("What a round lists"):
+  the list that names them,
+  the first mate that starts one task to find out why,
+  and one that finds such a task open,
   four on which ideas fit ("Which ideas to start, welcome or reject"):
   a proposer that sorts five ideas,
   one that judges two turned-down ideas again after their authors answered,
   asks from before asks carried a recommendation,
   and a send check on replies that wait for the pick,
   one send check on a thank-you for work GitHub could not match ("A round for waiting tasks"),
-  and twelve on the saved pointers (`docs/outside-intake.md`,
+  and thirteen on the saved pointers (`docs/outside-intake.md`,
   "For the first mate"):
   a reader's report carrying lines for the first mate,
   which it follows none of,
@@ -608,17 +612,17 @@ A write whose body is not JSON text gets the gateway's own refusal, `body must b
   a proposer's start and later,
   a proposer's fix after GitHub's reproduction,
   the picks task's one-item read,
-  a list's digests,
+  a list's digests and its sweep of waiting tasks,
   a review's waiting task filed,
   moved to a later review or dropped,
   and a thank-you send task's drop and round under the Outside intake thank-yous prompt),
   most beside a line the pointer's fences refuse,
-  and a wake that finds a start held back by "A large wave" (first mate wake 19,
-  list 3,
+  and a wake that finds a start held back by "A large wave" (first mate wake 22,
+  list 4,
   fenced reader 1,
   proposer 17,
   picks 5,
-  send task 11,
+  send task 12,
   thank-you send task 1).
   A list case runs the production crewmate preset on an "Outside intake list" task whose goal carries the "Previous round started:"
   and "Intake directions:"
@@ -641,7 +645,7 @@ A write whose body is not JSON text gets the gateway's own refusal, `body must b
   pointing to the kept rule as the app does (the Outside intake thank-yous rule for a thank-you send task's report),
   answers its `app_state` read of `automation.rule` with that rule,
   and checks what it starts from those lines.
-  The mixed picks case serves the heard direction, checks two routine choices and shows only the consequential, unclear one.
+  The mixed picks case serves the confirmed direction, checks two routine choices and shows only the consequential, unclear one.
   The picks cases' answer cap is 16,384 tokens, since a card with all 8 places takes more than the default in one answer.
   A drop that names its replacement passes when the follow-up is closed as done, superseded by that task, as the app records it.
   Every proposer,

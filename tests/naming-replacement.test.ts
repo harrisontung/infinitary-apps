@@ -1,14 +1,14 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, it, vi } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vitest";
 import { presentationCommitMessage } from "../src/core/forge";
 import { appPathsFor } from "../src/core/paths";
 import { commitWorkspace } from "../src/core/personal/liveWorkspace";
 import { seedPersonalWorkspace } from "../src/core/personal/workspace";
 import { Runbooks } from "../src/core/runbooks/runbooks";
 import { SettingsStore } from "../src/core/storage/settingsStore";
-import { git } from "../src/core/workspace/git";
+import { cleanupsSettled, git } from "../src/core/workspace/git";
 import { RepoRegistry } from "../src/core/workspace/repoRegistry";
 import { keptRefFor, WorkspaceService } from "../src/core/workspace/workspaceService";
 import type { RunbookFacts } from "../src/shared/runbooks";
@@ -22,6 +22,10 @@ import { scratchDir } from "./helpers/scratchDirs";
 vi.mock("../src/core/utilityQos", async (importOriginal) =>
   (await import("./helpers/unclampedQos")).unclampedQos(importOriginal),
 );
+
+// A local merge leaves the app's cleanup of the project running, and the
+// file's end removes the folders, so it waits for that cleanup first.
+afterAll(cleanupsSettled);
 
 // Five times the slowest case's fastest run on the Linux check machine
 // (1.1 s), rounded up (docs/test-cohorts.md, "Budgets").

@@ -3,6 +3,7 @@ import type { LinkedItem, UnmatchedListing } from "@shared/sharedCopies";
 import { useState } from "react";
 import { Button } from "../design/core/Button";
 import { WorkingMark } from "../design/core/WorkingMark";
+import { unmatchedLine } from "./copyWords";
 import { FIRSTMATE_SELECT_STYLE } from "./GeneralTab";
 import { ROW_GAP, SettingRow } from "./settingRows";
 
@@ -35,7 +36,7 @@ export function UnmatchedRow({
   /** The option just picked, shown until the first mate's computer has judged it. */
   const [picked, setPicked] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
-  const { kind, name, version, none } = listing;
+  const { name, none } = listing;
   const choose = async (value: string) => {
     if (value === "" || picked !== null) return;
     setPicked(value);
@@ -43,20 +44,13 @@ export function UnmatchedRow({
     setFailed(!(await match(value === NONE ? null : value)));
     setPicked(null);
   };
-  const line = none
-    ? kind === "panel"
-      ? m.communityMatchNoPanel({ version })
-      : m.communityMatchNoRunbook({ version })
-    : kind === "panel"
-      ? m.communityMatchPanel({ version })
-      : m.communityMatchRunbook({ version });
   return (
     <SettingRow
       id={`community-unmatched-${unmatchedKey(listing)}`}
       title={name}
       description={
         <span data-mine-stands="unmatched" tabIndex={-1}>
-          {line}
+          {unmatchedLine(listing)}
         </span>
       }
       error={failed ? m.communityCopyNotSaved() : null}

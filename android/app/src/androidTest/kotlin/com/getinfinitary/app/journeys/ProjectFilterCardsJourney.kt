@@ -153,7 +153,7 @@ class ProjectFilterCardsJourney : Journey() {
         }
     }
 
-    /** The words a control says: the NEW count keeps its words as its description, read whole (HomeScreen.kt, `NewCards`). */
+    /** The words a control says: the NEW count keeps its words as its description, read whole (PagerControls.kt, `NewCards`). */
     private fun textOf(selector: BySelector): String? =
         waitFor(selector)?.let { node -> node.text?.takeIf { it.isNotEmpty() } ?: node.contentDescription }
 

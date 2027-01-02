@@ -46,7 +46,7 @@ export const ROLES = {
     sections: ["Which bugs the crew takes", "The send task", "What is odd"],
   },
   reviewer: {
-    model: "claude-opus-5-5",
+    model: "claude-opus-5-6",
     tools: ["Read", "Glob", "Grep"],
     answer: "review",
     // A change of 2,100 lines is read whole beside the files of main it touches.
@@ -58,16 +58,16 @@ export const ROLES = {
   ...Object.fromEntries(
     ["states", "callers", "rules"].map((role) => [
       role,
-      { model: "claude-opus-5-5", tools: ["Read", "Glob", "Grep"], answer: "look", timeoutMs: 40 * 60_000, effort: "high", prompts: ["look", role], sections: [] },
+      { model: "claude-opus-5-6", tools: ["Read", "Glob", "Grep"], answer: "look", timeoutMs: 40 * 60_000, effort: "high", prompts: ["look", role], sections: ["What earns a yes and what goes back"] },
     ]),
   ),
   confirmer: {
-    model: "claude-opus-5-5",
+    model: "claude-opus-5-6",
     tools: ["Read", "Glob", "Grep"],
     answer: "second",
     effort: "high",
     timeoutMs: 40 * 60_000,
-    sections: ["Which pull requests reach the review", "What is odd"],
+    sections: ["Which pull requests reach the review", "What earns a yes and what goes back", "What is odd"],
   },
   // Its run is streamed, the one form in which Claude Code says how much of the plan is left.
   closer: {
@@ -261,7 +261,9 @@ export function readResult(stdout, stderr = "", key = null) {
   const facts = { tokens, turns: result.num_turns ?? null, costUsd: result.total_cost_usd ?? null, denials };
   if (result.is_error) {
     const said = String(result.result ?? result.subtype ?? "");
-    return { ...facts, flagged: result.stop_reason === "refusal", limited: LIMITED.test(said), error: LIMITED.test(said) ? "a plan limit stopped the run" : "Claude Code ended with an error" };
+    const flagged = result.stop_reason === "refusal";
+    const limited = LIMITED.test(said);
+    return { ...facts, flagged, limited, error: flagged ? "the model's safeguards ended the run" : limited ? "a plan limit stopped the run" : "Claude Code ended with an error" };
   }
   const answer = readAnswer(String(result.result ?? ""), key);
   return answer === undefined ? { ...facts, error: UNREADABLE } : { ...facts, answer };
@@ -467,6 +469,7 @@ function writeUsage(file, { role, batch, startedAt, attempts, code, stderr, read
     stderrBytes: Buffer.byteLength(stderr),
     ...spent,
     limited: Boolean(read.limited),
+    flagged: Boolean(read.flagged),
     ...(read.plan ? { plan: read.plan } : {}),
     refused: read.refused ?? null,
     error: read.error ?? null,

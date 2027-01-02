@@ -12,7 +12,14 @@ import { seedProject } from "./projectSeed";
 import { projectLine } from "./projects";
 import { seedQuotaFixture } from "./quotaFixtures";
 import { settingRow, settingsSection } from "./settings";
-import { HOME_NAME, type LinkSpeed, timesBack, twoComputers } from "./twoComputers";
+import {
+  type ChangeCounts,
+  changesTaken,
+  HOME_NAME,
+  type LinkSpeed,
+  timesBack,
+  twoComputers,
+} from "./twoComputers";
 import { pressKey } from "./windowKeys";
 
 /**
@@ -30,8 +37,9 @@ import { pressKey } from "./windowKeys";
  * yet at the first mate's computer, which then has it; a refused or lost press
  * goes back with the words beside it, and nothing is sent after a drop. Data:
  * one account, one project with tags and one automation, each made here.
- * Completion signal: the control's own state, and the saved value read on the
- * first mate's computer. Platform prerequisites: none beyond a desktop. Shared
+ * Completion signal: the control's own state, every press answered where one
+ * control is pressed more than once, and the saved value read on the first
+ * mate's computer. Platform prerequisites: none beyond a desktop. Shared
  * resources: none.
  */
 
@@ -212,6 +220,8 @@ async function openProjectTags(page: Page): Promise<void> {
   await open(page, "projects");
   await projectLine(page, PROJECT).getByRole("button").click();
   await expect(page.locator("[data-project-tags]")).toBeVisible();
+  // The box is drawn before its tags are read, and a link held meanwhile would hold that read too.
+  await expect(tagRow(page, TIDES)).toBeVisible();
 }
 
 async function renameTag(page: Page, from: string, to: string): Promise<void> {
@@ -226,17 +236,20 @@ async function renameTag(page: Page, from: string, to: string): Promise<void> {
 test("a change in Settings shows before the link carries it, and is saved once it does", async () => {
   test.setTimeout(240_000);
   const { home, page, link, close } = await distantSettings([TIDES, CHARTS]);
-  /** Runs `press` with nothing on its way, then lets the link carry it and waits for `saved`. */
+  /** Runs `press` with nothing on its way, then lets the link carry its `changes`; once all are taken, `saved` stands. */
   const held = async (
     press: () => Promise<void>,
+    changes: ChangeCounts,
     saved: Partial<Awaited<ReturnType<typeof atHome>>>,
   ) => {
     const before = await atHome(home);
+    const taken = await changesTaken(page);
     link.hold("to the home");
     await press();
     expect(await atHome(home)).toEqual(before);
     link.release();
-    await expect.poll(() => atHome(home)).toEqual({ ...before, ...saved });
+    await taken(changes);
+    expect(await atHome(home)).toEqual({ ...before, ...saved });
   };
   try {
     await test.step("a switch pressed three times and a choice made between them all show, and are saved in order", async () => {
@@ -255,6 +268,7 @@ test("a change in Settings shows before the link carries it, and is saved once i
           await costLimit(page).click();
           await expect(costLimit(page)).toBeChecked({ checked: !was });
         },
+        { "inf:settings:cost-limit:set": 3, "inf:settings:summary-point:set": 1 },
         { costLimit: !was, summaryPoint: point },
       );
       await expect(costLimit(page)).toBeChecked({ checked: !was });
@@ -277,6 +291,7 @@ test("a change in Settings shows before the link carries it, and is saved once i
           await field.press("Enter");
           await expect(section.locator("[data-account-row]")).toContainText("North basin");
         },
+        { "inf:accounts:rename": 1 },
         { account: "North basin" },
       );
     });
@@ -289,6 +304,7 @@ test("a change in Settings shows before the link carries it, and is saved once i
           await section.getByRole("button", { name: "Pause", exact: true }).click();
           await expect(section.getByRole("button", { name: "Resume", exact: true })).toBeVisible();
         },
+        { "inf:automation:state": 1 },
         { automation: ["paused"] },
       );
     });
@@ -311,6 +327,7 @@ test("a change in Settings shows before the link carries it, and is saved once i
           await expect(form.getByRole("button", { name: m.uiButtonPending() })).toBeVisible();
           await expect(tagRow(page, "moorings")).toHaveCount(0);
         },
+        { "inf:projects:tags": 3 },
         { tags: ["currents", "moorings"] },
       );
       await expect(tagRow(page, "moorings")).toBeVisible();
@@ -463,6 +480,7 @@ test("a press in Settings shows within a tenth of a second on a distant link", {
       test.info().annotations.push({ type: name, description: `${ms.toFixed(1)} ms` });
     };
     const before = await atHome(home);
+    const taken = await changesTaken(page);
     for (let round = 0; round < ROUNDS; round++) {
       await open(page, "subscriptions");
       await expect(costLimit(page)).toBeEnabled();
@@ -491,13 +509,19 @@ test("a press in Settings shows within a tenth of a second on a distant link", {
     }
     measured("Settings press to drawn at 190 ms and 2% loss", times, PRESS_BUDGET_MS);
     // Fast, and done: every pair of presses put its setting back, at the first mate's computer too.
-    await expect
-      .poll(() => atHome(home), { timeout: 30_000 })
-      .toMatchObject({
-        costLimit: before.costLimit,
-        books: before.books,
-        automation: before.automation,
-      });
+    await taken(
+      {
+        "inf:settings:cost-limit:set": 2 * ROUNDS,
+        "inf:settings:runbooks:set": 2 * ROUNDS,
+        "inf:automation:state": 2 * ROUNDS,
+      },
+      { timeout: 30_000 },
+    );
+    expect(await atHome(home)).toMatchObject({
+      costLimit: before.costLimit,
+      books: before.books,
+      automation: before.automation,
+    });
   } finally {
     await close();
   }

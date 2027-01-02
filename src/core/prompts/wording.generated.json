@@ -130,6 +130,10 @@
 
       "ba5b447aefa35f72",
 
+      "cf8ec041f02e9183",
+
+      "087baed503166204",
+
       "0b7c67615e07be7e",
 
       "ea98c9cf022bc9d8",
@@ -166,7 +170,7 @@
 
       "9a5ce9445e0048a1",
 
-      "f4d81426d1f23f02",
+      "5774dfebd68793b6",
 
       "cb0528ddacf6394b",
 
@@ -194,9 +198,11 @@
 
     "HANDOFF": [
 
-      "0600d96afff53c5b",
+      "240d3b08603a00ee",
 
-      "3d7afe2bad9c967b",
+      "1d6157bd9b65c45d",
+
+      "838e90c901fb924d",
 
       "b95f8de060e432a6",
 
@@ -378,8 +384,8 @@
 
   },
 
-  "CARD_AUTHORING": "cc1aae3290ee223ac9c7da014287a38209a33199b3cc391f1616d4fbfe24fed2",
+  "CARD_AUTHORING": "63593bcad14960f98d8bf7f1de6a895a80c9149ce376950f5eebdc53c8df3061",
 
-  "HANDOFF": "e17e7fd88006151cf3892d4dddb2ed1204a3a9c106113612cb1090598db4e45e"
+  "HANDOFF": "2d326117c90535c052f6dfeb09f10cd2ff4c97727f38b302ba6070a5043a967a"
 
 }

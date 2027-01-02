@@ -4,8 +4,9 @@
  * a later version". A bounded check on the real path, from the critic's typed
  * verdict to the card its captain sees: every word the critic may answer with,
  * beside every list of up to three findings by seriousness, then every pair of
- * later versions its planner could leave - none, a revised plan, one that asks
- * a question, a note, and one with a choice of its own named critique - each
+ * later versions its planner could leave - none, a revised plan, a question
+ * that lists nothing to file, a note, and a question with a choice of its own
+ * named critique - each
  * put up before the verdict lands or after it. Beside it, every critique kept
  * before its findings were, by its counts, at each version. What the block may
  * say is worked out here from the case alone.
@@ -50,26 +51,41 @@ type Declared = {
   title: string;
   body: string;
   asking?: boolean;
+  planParts?: { id: string; title: string; goal: string; kind: "implement"; needs: [] }[];
   actions: { id: string; label: string; default?: boolean }[];
 };
 
 const CHOICES = [
-  { id: "build", label: "Build it", default: true },
-  { id: "later", label: "Save and defer" },
+  { id: "wanted", label: "Add the page", default: true },
+  { id: "unwanted", label: "Leave it out" },
+];
+const PARTS: Declared["planParts"] = [
+  {
+    id: "first-paint",
+    title: "Read the meter on the first paint",
+    goal: "The meter shows its reading on the first paint.",
+    kind: "implement",
+    needs: [],
+  },
 ];
 const planAt = (version: number): Declared => ({
   title: "Plan: read the meter on its first paint",
   body: `<p>The plan, version ${version}.</p>`,
-  actions: CHOICES,
+  planParts: PARTS,
+  actions: [],
 });
 
 function laterCard(later: Exclude<Later, "none">, version: number): Declared {
   const plan = planAt(version);
-  if (later === "question") return { ...plan, asking: true };
-  if (later === "note") return { ...plan, actions: [] };
-  if (later === "own-critique")
-    return { ...plan, actions: [...CHOICES, { id: "critique", label: "Critique the wording" }] };
-  return plan;
+  if (later === "revised") return plan;
+  const { planParts: _none, ...note } = plan;
+  if (later === "note") return note;
+  const question = { ...note, asking: true, actions: CHOICES };
+  if (later === "question") return question;
+  return {
+    ...question,
+    actions: [...CHOICES, { id: "critique", label: "Critique the wording" }],
+  };
 }
 
 /** The planner's record and its one card, with the real emit, settle and redraw over them. */
@@ -131,7 +147,7 @@ function planner() {
     },
     press() {
       const shown = critique?.shown;
-      if (!shown) throw new Error("no ready plan");
+      if (!shown) throw new Error("no plan card");
       const run: PlanCritiqueRun = {
         ...shown,
         state: "running",
@@ -202,7 +218,10 @@ describe("a plan card's Critique block, for every critique and every later versi
     for (let serious = 0; serious <= 3; serious++)
       for (let worthRaising = 0; serious + worthRaising <= 3; worthRaising++)
         for (const version of ["read", "later"])
-          for (const ready of [true, false]) {
+          for (const card of [
+            { ...planAt(0), actions: [{ critique: true as const }] },
+            { ...planAt(0), actions: [] },
+          ]) {
             const run: PlanCritiqueRun = {
               cardId: CARD,
               version: "read",
@@ -211,7 +230,7 @@ describe("a plan card's Critique block, for every critique and every later versi
               counts: { serious, worthRaising },
               at: 0,
             };
-            const { body } = drawnWithCritique(planAt(0), run, version, ready);
+            const { body } = drawnWithCritique(card, run, version);
             const raised: Seriousness[] = [
               ...new Array<Seriousness>(serious).fill("serious"),
               ...new Array<Seriousness>(worthRaising).fill("worth-raising"),
@@ -219,7 +238,7 @@ describe("a plan card's Critique block, for every critique and every later versi
             expect(body).toContain(headlineOf(raised));
             expect(body.includes(CLEAR)).toBe(raised.length === 0);
             const { counts: _counts, ...bare } = run;
-            expect(drawnWithCritique(planAt(0), bare, version, ready).body).toBe(planAt(0).body);
+            expect(drawnWithCritique(card, bare, version).body).toBe(planAt(0).body);
           }
   });
 });

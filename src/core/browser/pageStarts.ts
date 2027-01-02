@@ -161,13 +161,16 @@ export class PageStarts {
     let child: ChildProcess;
     try {
       mkdirSync(join(log, ".."), { recursive: true, mode: 0o700 });
-      const sh = this.options.enterOf?.(taskId) ?? (windows ? windowsBash() : "/bin/sh");
+      const enter = this.options.enterOf?.(taskId);
+      const sh = windows ? windowsBash() : (enter ?? "/bin/sh");
       if (!sh) return Promise.resolve({ kind: "failed", exit: 127, log });
       const fd = openSync(log, "a", 0o600);
       // Below the window's priority, first for the system's out-of-memory
       // killer on Linux, in a process group of its own, with the person's
       // environment and the folder the crewmate saved it in.
-      const qos = atUtilityQos(sh, ["-c", start.command]);
+      const words = ["-c", start.command];
+      // Windows starts no script by its name, so its Git Bash runs the one that goes inside.
+      const qos = atUtilityQos(sh, windows && enter ? [enter, ...words] : words);
       const command = asTaskProgram(qos.file, qos.args, platform, {
         owner: taskId,
         label: start.command,

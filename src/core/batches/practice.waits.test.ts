@@ -63,9 +63,9 @@ describe("which changes one practice of the waiting line holds back", () => {
       const slow = edit(
         "task-slow",
         { "src/parser.ts": "export const parse = Date.parse;\n", [built]: "slow\n" },
-        500,
+        600,
       );
-      const first = report(at, "task-first", "'date', 'total', 'tax'", 600);
+      const first = report(at, "task-first", "'date', 'total', 'tax'", 500);
       const plain = edit("task-plain", { "src/title.ts": "export const title = 1;\n" }, 700);
       const practiced = await version([plain], "practiced", batch.head);
       const files = { [SHARED]: "export const rows = ['fee'];\n", [built]: "rebuilt\n" };
@@ -78,7 +78,7 @@ describe("which changes one practice of the waiting line holds back", () => {
       };
       const home = practiceAt(at, {
         ...open,
-        line: [slow, first, plain, rebuilt],
+        line: [first, slow, plain, rebuilt],
         ...(regenerating ? { regenerated: AT } : {}),
       });
       await home.run();

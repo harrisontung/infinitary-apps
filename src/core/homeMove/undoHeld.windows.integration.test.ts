@@ -1,7 +1,7 @@
-import { type ChildProcess, spawn } from "node:child_process";
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, it, onTestFinished, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { holdOpen } from "../../../tests/helpers/holdOpenOnWindows";
 import {
   destination,
   finished,
@@ -9,7 +9,6 @@ import {
   oldHome,
   ownRecord,
 } from "../../../tests/helpers/homeMoveHarness";
-import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { arrivingHere, openArriving } from "./arrivingState";
 import { HOME_MOVE_WORDS } from "./words";
 
@@ -22,45 +21,6 @@ import { HOME_MOVE_WORDS } from "./words";
 
 // Real git and PowerShell, each several times slower to start on Windows than on a Mac.
 const TIMEOUT_MS = 120_000;
-const POWERSHELL = join(
-  process.env.SystemRoot ?? "C:\\Windows",
-  "System32",
-  "WindowsPowerShell",
-  "v1.0",
-  "powershell.exe",
-);
-
-/** A program that has `path` open as an editor or a scanner does: others may read and write it, not move it. */
-async function hold(path: string): Promise<{ letGo: () => Promise<void> }> {
-  const script = join(scratchDir("infinitary-undo-held-"), "hold.ps1");
-  writeFileSync(
-    script,
-    [
-      "param([string]$Path)",
-      "$file = [System.IO.File]::Open($Path, 'Open', 'Read', 'ReadWrite')",
-      "Write-Output 'held'",
-      "[void][Console]::In.ReadLine()",
-      "$file.Close()",
-    ].join("\n"),
-  );
-  const program: ChildProcess = spawn(
-    POWERSHELL,
-    ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script, "-Path", path],
-    { stdio: ["pipe", "pipe", "inherit"] },
-  );
-  onTestFinished(() => void program.kill());
-  await new Promise<void>((resolve, reject) => {
-    program.stdout?.once("data", () => resolve());
-    program.once("exit", (code) => reject(new Error(`The holder ended with ${code}.`)));
-  });
-  return {
-    letGo: () =>
-      new Promise<void>((resolve) => {
-        program.once("exit", () => resolve());
-        program.stdin?.end("\n");
-      }),
-  };
-}
 
 describe.runIf(process.platform === "win32")(
   "a move taken back while a program has a file open",
@@ -73,14 +33,14 @@ describe.runIf(process.platform === "win32")(
       async (_who, wrote) => {
         const talk = ["crewmates", "task-1", "sessions", "one.jsonl"];
         const note = ["crewmates", "made-here", "note.txt"];
-        let holder: Awaited<ReturnType<typeof hold>> | undefined;
+        let holder: Awaited<ReturnType<typeof holdOpen>> | undefined;
         const to = destination(async () => {
           if (wrote) {
             expect(await openArriving(to.homeData)).toBeNull();
             mkdirSync(join(to.homeData, "crewmates", "made-here"));
             writeFileSync(join(to.homeData, ...note), "asked on the new computer\n");
           }
-          holder = await hold(join(to.homeData, ...talk));
+          holder = await holdOpen(join(to.homeData, ...talk));
           return false;
         });
         ownRecord(to);

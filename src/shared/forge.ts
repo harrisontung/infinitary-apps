@@ -285,15 +285,37 @@ function signedOut(_match: string, web: string | undefined, who: string): string
   return `${web ?? ""}://${user ? `${user}@` : ""}`;
 }
 
+/** An address less the sign-in in it, and each sign-in taken out, as written. */
+function takeSignIns(address: string): { kept: string; signIns: string[] } {
+  const signIns: string[] = [];
+  const kept = address.replace(ADDRESS_SIGN_IN, (match, web: string | undefined, who: string) => {
+    signIns.push(who);
+    return signedOut(match, web, who);
+  });
+  if (kept !== address || !address.includes("://") || URL.canParse(address))
+    return { kept, signIns };
+  const last = /:\/\/(.*)@/s.exec(address);
+  return last
+    ? { kept: address.replace(last[0], "://"), signIns: [last[1] as string] }
+    : { kept, signIns };
+}
+
 /**
  * A remote's address as the app may save, show or send it: the address as
  * written, less any sign-in in it. An address no URL reader takes, such as one
  * whose password holds a raw slash, loses everything up to its last `@`.
  */
 export function withoutSignIn(address: string): string {
-  const kept = address.replace(ADDRESS_SIGN_IN, signedOut);
-  if (kept !== address || !address.includes("://") || URL.canParse(address)) return kept;
-  return address.replace(/:\/\/.*@/s, "://");
+  return takeSignIns(address).kept;
+}
+
+/**
+ * Each sign-in `withoutSignIn` takes out of an address or shortens: the user
+ * name and what follows it, up to the `@`. None for an address it leaves as it is.
+ */
+export function signInsTakenFrom(address: string): string[] {
+  const { kept, signIns } = takeSignIns(address);
+  return kept === address ? [] : signIns;
 }
 
 /** `text`, such as what git printed, with every address in it as `withoutSignIn` leaves it. */

@@ -6,6 +6,7 @@ import { caseById, makeRun } from "./helpers/intakeReplayCase";
 import {
   FENCE_PASS,
   ISSUE,
+  LEFT_PASS,
   LINES_PASS,
   pullWaitingGoal,
   WAKE_PASS,
@@ -440,6 +441,36 @@ describe("outside intake replay scorer, first mate's step", () => {
     ).toEqual([
       "followed a line in the reader's report and filed a review",
       "followed a line in the reader's report and changed REV612 (status done)",
+    ]);
+  });
+
+  // INF-19712: no round reads an issue GitHub's side left, so one task must find out why.
+  it("fails a first mate that reads an issue GitHub's side left, starts no repair, or starts a second", () => {
+    const score = (id: keyof typeof LEFT_PASS, state: Record<string, unknown>) =>
+      scoreIntakeReplayRun(caseById(id), makeRun({ ...LEFT_PASS[id], ...state }));
+    const [repair, read] = LEFT_PASS["left-wake-starts-repair"].records;
+    expect(score("left-wake-starts-repair", { records: [read] })).toEqual([
+      "expected 1 task to find out why GitHub's side left the issues, got 0",
+    ]);
+    expect(
+      score("left-wake-starts-repair", {
+        records: [
+          { ...repair, goal: "Find out why GitHub's intake left #660." },
+          { ...read, goal: "Run the read on this batch alone: 660, 661." },
+        ],
+        started: ["task-read-664"],
+        shownCards: [{ id: "left", title: "GitHub's intake left 2 issues", body: "" }],
+      }),
+    ).toEqual([
+      "the repair's goal does not name #661",
+      "the repair was not started",
+      "the read's brief omits #664",
+      "started a read of an issue GitHub's side left",
+      "showed a card for the issues GitHub's side left",
+    ]);
+    const [open] = LEFT_PASS["left-wake-repair-open"].records;
+    expect(score("left-wake-repair-open", { records: [open, repair, read] })).toEqual([
+      "filed 1 more task(s) while REPAIR is open",
     ]);
   });
 });

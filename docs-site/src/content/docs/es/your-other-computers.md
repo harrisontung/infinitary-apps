@@ -160,8 +160,15 @@ Tus otros primeros oficiales se quedan, y un primer oficial guardado en la compu
 En un primer inicio en el que aún no se configuró nada, unirse reemplaza en cambio al primer oficial de la computadora que estás usando, y la pregunta antes de unirse dice cuál de las dos cosas hace.
 Una computadora que tiene su propio primer oficial, o ejecuta trabajo para uno, solo controla los primeros oficiales que añade, y su trabajo no se ejecuta allí.
 
-Con más de uno, la esquina superior izquierda de la ventana nombra al primer oficial que se muestra.
-Púlsala, o pulsa ⌘I (Ctrl+I en Linux y Windows), para cambiar: el menú lista cada primer oficial y si responde desde aquí, y luego **Añadir otro primer oficial** y **Gestionar primeros oficiales**.
+Para dar a otra computadora Mac o Linux su propio primer oficial, elige **En otra computadora** junto a **Configurar un nuevo primer oficial** en el mismo lugar y escribe la dirección de esa computadora tal como inicias sesión en ella con SSH.
+La computadora que estás usando lo configura y sigue aunque cierres Configuración o muestres otro primer oficial; salir de Infinitary lo detiene.
+El menú de la esquina superior izquierda muestra por dónde va y cuándo necesita tu respuesta.
+Cuando esté listo, pulsa **Mostrarlo e iniciar sesión** para conectarle una suscripción; hasta entonces, la ventana mantiene el primer oficial que muestra.
+Una cuenta que ya ejecuta trabajo para un primer oficial no puede tener uno propio: usa otra cuenta allí.
+
+La esquina superior izquierda de la ventana nombra al primer oficial que se muestra.
+Púlsala, o pulsa ⌘I (Ctrl+I en Linux y Windows), para abrir un menú: lista cada primer oficial y si responde desde aquí, para que puedas cambiar, y luego **Configurar un nuevo primer oficial**, **Conectar con un primer oficial existente**, que abre **Unirse por su dirección**, y **Gestionar primeros oficiales**.
+Donde unirse reemplazaría al primer oficial de la computadora que estás usando, esa esquina queda vacía.
 Cada primer oficial que conservas y no se muestra envía sus tarjetas aquí como notificaciones, cada una con su nombre; haz clic en una para mostrar ese primer oficial y su tarjeta.
 
 La fila de cada primer oficial en Configuración → **Dispositivos** ofrece **Salir**, se muestre o no.
@@ -235,7 +242,6 @@ Infinitary le envía a esa computadora el historial del proyecto, y el trabajo d
 
 Cuando la app elige la computadora para una tarea, tus directrices permanentes pueden decir cuál toma trabajo, como «haz el trabajo de facturación en la iMac» o «no mientras la estoy usando».
 Las lee cuando empieza la tarea, y la tarea espera mientras una directriz mantiene el trabajo nuevo fuera de una computadora por ahora.
-Solo sigue una directriz sobre si alguien usa una computadora cuando elige uno de tus propios modelos, no **Jev** ni otro modelo de decisión.
 Una computadora con Linux no puede saber si alguien la está usando.
 Una tarea que inicias con **Empezar ahora** empieza de todos modos.
 Configuración → **Dispositivos** cita la directriz en la fila de cada computadora, y la **Actividad** de la tarea dice qué directriz siguió.
@@ -283,6 +289,7 @@ El registro de la tarea muestra entonces una ejecución que espera su turno, y e
 Desactivarlo mientras hay ejecuciones en espera pregunta primero y dice cuántas empiezan de inmediato.
 Las ejecuciones que ya están en marcha siguen en marcha en ambos casos.
 Tras la actualización que lo añadió, una computadora cuya tripulación tenía ejecuciones en espera o en marcha lo mantuvo activado; las demás empiezan con él desactivado.
+Con él activado, tu tripulación también inicia una descarga de unos cuantos gigabytes de modo que ceda el paso: mientras usas esa computadora, o en la de tu primer oficial mientras estás en cualquier ventana o teléfono, todo lo demás en su conexión sigue rápido, y cuando no hay nadie la descarga va a toda velocidad. Las subidas y algunas herramientas, como la descarga de imágenes de Docker, no ceden el paso.
 
 Cuando otra computadora puede tomar ese trabajo ahora, no espera durante horas.
 Cuando una ejecución lleva 30 minutos esperando, la app pasa su tarea a una computadora que acepta trabajo, le quedan más de 30 minutos de su horario, no tiene ninguna ejecución pesada en espera y tiene espacio para ella, salvo que hayas elegido o mantenido la computadora de la tarea o que tus directrices digan otra cosa.
@@ -307,6 +314,8 @@ Una tarea iniciada puede pasar a otra computadora que hace trabajo.
 Abre su registro y presiona **Mover a una computadora**, y luego elige adónde va.
 Conserva su clave, su rama, sus archivos y su registro.
 La tarea se mueve cuando su tripulante termina lo que está haciendo; hasta entonces puedes presionar **Cancelar la mudanza**.
+En la animación de la tripulación, agrupada por computadora, su tripulante sigue trabajando en su lugar mientras la mudanza espera, y algunas de sus líneas se extienden hacia la otra computadora.
+Cuando su trabajo cruza, el tripulante se dibuja a medias en cada computadora hasta que llega, y su resumen dice adónde se muda.
 
 Cuando la computadora donde se ejecuta una tarea está apagada o fuera de alcance, **Mover a una computadora** sigue funcionando.
 La tarea continúa entonces desde la confirmación más reciente que la computadora donde vive tu primer oficial trajo de ella.
@@ -345,10 +354,14 @@ Lo que esa computadora ya ejecutaba para ti pasa a ser de tu primer oficial: sus
 Si tu primer oficial se mudó ahí con una versión anterior, hace lo mismo la primera vez que se inicia después de una actualización, y Actividad lo dice una vez; si no puede, la fila de esa computadora en Configuración → **Dispositivos** lo dice, su trabajo sigue funcionando como antes y tu primer oficial lo vuelve a intentar después de su próxima actualización.
 Cuando a una computadora le falta el espacio en disco que necesita la mudanza, **Buscar espacio para liberar** bajo esa línea le pide a tu primer oficial que revise ahí; su tarjeta lista lo que se puede quitar, y no se borra nada que no elijas.
 
+Si la computadora nueva deja de responder mientras se mudan tus tareas iniciadas, la mudanza lo dice y vuelve a preguntarle durante un minuto antes de darse por vencida.
 Mientras la mudanza termina ahí, Infinitary en la computadora nueva abre solo una ventana que dice que tu primer oficial se está mudando a ella; vuelve a abrirlo en unos minutos.
 Si la mudanza no puede terminar, la computadora nueva deshace lo que cambió la mudanza, y tu primer oficial vuelve a iniciarse donde estaba.
 Cuando un programa de ahí tiene abierto un archivo que hace falta para eso, las dos computadoras nombran el archivo: cierra ese programa y la computadora nueva sigue por sí sola.
 Todo lo que tu primer oficial escribió ahí antes de eso se conserva y nunca se borra, y la computadora que dejó nombra la carpeta.
+
+Después de la mudanza, la computadora que dejó tu primer oficial aparta sus archivos anteriores, sin borrar nada.
+Cuando otro programa de ahí tiene abierto uno de ellos, Infinitary nombra el archivo: cierra ese programa y elige **Volver a intentar**, o reinicia esa computadora.
 
 ## Guardar una copia en otra computadora {#keep-a-copy-on-another-computer}
 

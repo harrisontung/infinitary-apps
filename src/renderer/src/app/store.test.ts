@@ -454,7 +454,7 @@ describe("the last turn above the input (./LastTurn, docs/composer.md)", () => {
   it("keeps the conversation's visit through a card opened from it, until it closes or opens afresh", () => {
     useShellStore.setState({ cards: [], records: [], cardIndex: 0 });
     const visit = {
-      loaded: { rounds: [], more: true, fallback: false, focus: null },
+      loaded: { rounds: [], more: true, fallback: false, focus: null, seq: 0 },
       atFoot: false,
     };
     state().openConversation();

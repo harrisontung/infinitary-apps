@@ -2,6 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { link, mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { setTimeout } from "node:timers/promises";
 
 export type Claim = { id: string; owner: string; digest: string };
 
@@ -106,7 +107,16 @@ export class FileLedger implements Ledger {
   }
 
   async setLeaseEnd(id: string, at: string): Promise<void> {
-    await rename(await this.#written(id, at), this.#path(id, "lease"));
+    const draft = await this.#written(id, at);
+    for (let turn = 1; ; turn++) {
+      try {
+        return await rename(draft, this.#path(id, "lease"));
+      } catch (error) {
+        // Windows replaces no file while another process reads it, which takes a moment.
+        if ((error as NodeJS.ErrnoException).code !== "EPERM" || turn === 20) throw error;
+        await setTimeout(10);
+      }
+    }
   }
 
   leaseEnd(id: string): Promise<string | undefined> {
@@ -124,6 +134,7 @@ async function fileText(path: string): Promise<string | undefined> {
 }
 
 export function ledgerFolder(runtime: string, env: NodeJS.ProcessEnv = process.env): string {
-  const state = env.XDG_STATE_HOME || join(homedir(), ".local", "state");
+  const own = process.platform === "win32" ? env.LOCALAPPDATA : undefined;
+  const state = env.XDG_STATE_HOME || own || join(homedir(), ".local", "state");
   return join(env.WORKENV_DRIVER_STATE || join(state, "worker-environments"), runtime);
 }

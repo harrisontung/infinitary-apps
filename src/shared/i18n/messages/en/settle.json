@@ -25,6 +25,7 @@
   "settleApprovalDraftNoOne": "no one would be asked automatically; name a reviewer in a reply",
   "settleApprovalDraftNoOneWaits": "your click sends it for review, asks no one and merges once someone approves; name a reviewer in a reply",
   "settleApprovalDraftSignInMaySkip": "your click marks it ready and merges at once; your sign-in may merge without a review",
+  "settleApprovalDraftSignInMaySkipChecks": "your click marks it ready, then merges once its checks pass; your sign-in may merge without a review",
   "settleApprovalDraftSwitchOff": "your click marks it ready, then merges it unless the project’s host still requires an approval",
   "settleApprovalDraftUnknown": "your click sends it for review, then merges once approved",
   "settleApprovalLabel": "Approval",

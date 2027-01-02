@@ -1,5 +1,6 @@
 import { AUTOMATIC_COMPUTER } from "@shared/placement";
 import type { RepoView } from "@shared/repos";
+import type { RunsIn } from "@shared/runsIn";
 import type { DeviceSignIns } from "@shared/signIns";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
@@ -10,6 +11,8 @@ import { markedComputer, RunsInControl } from "./RunsIn";
  * project's chosen computer, and none for Automatic or a computer out of
  * reach (the captain's answer to INF-19653's review question, INF-18976).
  * INF-18978's goal gives Linux and macOS guests only "on a Mac with Apple silicon".
+ * WSL and Hyper-V are for "a project on a Windows PC" (INF-18979), so a computer
+ * that says it is none does not show them.
  */
 const project = (runsOn: string | null, runsIn: string | null = null) =>
   ({ id: "r", name: "website", kind: "project", runsIn, runsOn }) as unknown as RepoView;
@@ -26,8 +29,10 @@ describe("Runs in's options", () => {
     renderToStaticMarkup(
       <RunsInControl repo={project(null, runsIn)} apps={apps} onChoose={() => {}} />,
     );
-  const labels = (apps: Parameters<typeof RunsInControl>[0]["apps"]) =>
-    [...drawn(apps).matchAll(/<option[^>]*>([^<]*)</g)].map((match) => match[1]);
+  const labels = (
+    apps: Parameters<typeof RunsInControl>[0]["apps"],
+    runsIn: string | null = null,
+  ) => [...drawn(apps, runsIn).matchAll(/<option[^>]*>([^<]*)</g)].map((match) => match[1]);
 
   it("mark an app that cannot hold a task there, and leave a ready one alone", () => {
     expect(
@@ -37,6 +42,8 @@ describe("Runs in's options", () => {
         { runtime: "container", state: "ready" },
         { runtime: "tart-linux", state: "ready" },
         { runtime: "tart-macos", state: "unsupported" },
+        { runtime: "wsl", state: "unsupported" },
+        { runtime: "hyperv", state: "unsupported" },
       ]),
     ).toEqual([
       "Working copy",
@@ -48,6 +55,29 @@ describe("Runs in's options", () => {
     ]);
   });
 
+  it("offer WSL and Hyper-V on a Windows PC, and say which Windows keeps from the person's account", () => {
+    const shown = labels([
+      { runtime: "docker", state: "unsupported" },
+      { runtime: "podman", state: "unsupported" },
+      { runtime: "container", state: "unsupported" },
+      { runtime: "wsl", state: "ready" },
+      { runtime: "hyperv", state: "needs-access" },
+    ]);
+    expect(shown).toContain("WSL");
+    expect(shown).toContain("Hyper-V\u2003not allowed for your account");
+  });
+
+  it("keep a chosen WSL on a computer that is no Windows PC, and say what it needs", () => {
+    const shown = labels(
+      [
+        { runtime: "wsl", state: "unsupported" },
+        { runtime: "hyperv", state: "unsupported" },
+      ],
+      "wsl",
+    );
+    expect(shown.at(-1)).toBe("WSL\u2003only on Windows");
+  });
+
   // INF-24121's approved plan: Runs in "keeps only places on a computer", so this whole list is what it offers.
   it("carry no mark while the computer has not said", () => {
     expect(labels(null)).toEqual([
@@ -57,6 +87,8 @@ describe("Runs in's options", () => {
       "Apple container",
       "Tart (Linux)",
       "Tart (macOS)",
+      "WSL",
+      "Hyper-V",
     ]);
   });
 

@@ -1,9 +1,6 @@
 import { CONNECTION_PORT } from "@shared/connection";
-import type { JoinOutcome } from "@shared/devices";
 import {
   HOME_STEPS,
-  type HomeAtAnswer,
-  type HomeAtOptions,
   type HomeAtRefused,
   type HomeAtStarted,
   type HomeStep,
@@ -12,7 +9,7 @@ import {
   homeStepsLeft,
 } from "@shared/homeAt";
 import * as m from "@shared/i18n/messages.generated";
-import { computerOf, type JoinAtAnswer, joinAtRefusalWords } from "@shared/joinByAddress";
+import { joinAtRefusalWords } from "@shared/joinByAddress";
 import type { NearbyMacsView } from "@shared/nearbyMacs";
 import {
   addressAtPort,
@@ -21,31 +18,33 @@ import {
   type RemoteLoginPasswordQuestion,
   remoteLoginWords,
 } from "@shared/remoteLogin";
-import { useEffect, useRef, useState } from "react";
+import type { SetUpAsk, SetUpRun } from "@shared/setUpRun";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useShellStore } from "../app/store";
 import { Button, StatusDot } from "../design";
+import { showFirstMate } from "./FirstMateSwitcher";
 import { AddressForm, CopyLine, PasswordStep, useNearby } from "./JoinAnotherMac";
 import { sshMustBeOn } from "./NearbyList";
+import { stepLabel } from "./setUpWords";
 import { joinRefusalWords } from "./viewWords";
 import "./joinAnotherMac.css";
 import "./setUpThere.css";
 
 /**
- * Set me up on another computer, from the welcome screen's Another computer
- * (design skill `components/devices/SetUpThere`, docs/first-launch.md,
- * "Setting it up from here"): the address as Join by its address takes it,
- * then seven steps in a list - read its SSH key, sign in, check its system,
- * send Infinitary, start the first mate there, connect from here, connect a
- * subscription for it - each with what it found once done. The first five
- * are `inf:devices:home-at`, asked again with each answer; connecting from
- * here is Join by its address's two requests, asked again while the first
- * mate there is still opening. Joined, the window starts over as that
- * computer's, whose own first launch is the seventh step. A stop names the
- * step, what to try, and offers Ask again, Set it up with commands and Back.
+ * Setting a first mate up on another computer, from the welcome screen's
+ * Another computer and from Settings -> Devices (design skill
+ * `components/devices/SetUpThere`, docs/first-launch.md, "Setting it up
+ * from here"): the address as Join by its address takes it, then seven
+ * steps in a list - read its SSH key, sign in, check its system, send
+ * Infinitary, start the first mate there, connect from here, connect a
+ * subscription for it - each with what it found once done. The program
+ * runs them (`src/main/setUpRun.ts`), so this draws the one run it holds
+ * and sends each press: it goes on while this screen is closed. A stop
+ * names the step, what to try, and offers Ask again, Set it up with commands
+ * and Back. At the end the new one is kept and not shown until Show it and
+ * sign in, whose own first launch is the seventh step; a new install goes
+ * straight on to it.
  */
-
-/** How long connecting waits for the first mate there to open, unless it waits for a login. */
-const OPENS_WITHIN_MS = 60_000;
-const ASK_EVERY_MS = 2_000;
 
 export type HomePhase =
   | { at: "address"; refused?: HomeAtRefused }
@@ -72,216 +71,128 @@ export type HomePhase =
       changed: boolean;
       way?: string;
       started?: HomeAtStarted;
-    };
+    }
+  | { at: "ready"; name: string };
 
-/** The requests the screen makes; the app's own by default. */
-export type HomeRequests = {
-  homeAt: (address: string, options?: HomeAtOptions) => Promise<HomeAtAnswer>;
-  cancelHomeAt: (address: string) => Promise<{ ok: true }>;
-  joinAt: (address: string) => Promise<JoinAtAnswer>;
-  joinHeld: (choice: "join" | "forget") => Promise<JoinOutcome>;
-};
+/** What the run is at, as the screen draws it; a stop's facts become its words here. */
+export function phaseOf(run: SetUpRun | null): HomePhase {
+  if (!run) return { at: "address" };
+  switch (run.at) {
+    case "key":
+      return { at: "key", address: run.asks, line: run.line };
+    case "password":
+      return { at: "password", question: run.question };
+    case "account":
+      return { at: "account", name: run.name };
+    case "runs":
+      return { at: "runs", address: run.there, name: run.name };
+    case "working": {
+      const { id: _id, address: _address, ...working } = run;
+      return working;
+    }
+    case "ready":
+      return { at: "ready", name: run.name };
+    case "stopped": {
+      const { step, name, changed, started, why } = run;
+      if (why.of === "setup" && why.refused.refused === "not-an-address")
+        return { at: "address", refused: why.refused };
+      return {
+        at: "stopped",
+        step,
+        name,
+        changed,
+        running: started !== undefined,
+        ...stopWords(run),
+        ...(started ? { started } : {}),
+      };
+    }
+  }
+}
+
+/** Why it stopped and what to try, with the line to run where one helps. */
+function stopWords(run: Extract<SetUpRun, { at: "stopped" }>): {
+  lines: [string, string];
+  way?: string;
+} {
+  const { why, name, started } = run;
+  const at = started?.address ?? run.address;
+  switch (why.of) {
+    case "setup": {
+      const { worksFor, ...refused } = why.refused;
+      return { lines: homeAtRefusalLines(refused, run.address, run.changed, worksFor) };
+    }
+    case "running":
+      return { lines: [m.devicesHomeKeepsRunning({ computer: name }), ""] };
+    case "not-open":
+      return { lines: [m.devicesHomeNotStarted({ computer: name }), m.devicesHomeOrCommands()] };
+    case "link":
+      return { lines: [joinAtRefusalWords(why.refused, at, why.reach, why.worksFor), ""] };
+    case "join":
+      if (why.refused === "unreachable" && started) return homeConnectLines(started, name);
+      return { lines: [joinRefusalWords(why.refused, name), ""] };
+  }
+}
 
 export type SetUpThereProps = {
   /** The address it starts with, as typed: Set it up from here brings it. */
   address?: string;
-  /** Set it up with commands: the welcome's commands route. */
+  /** Set it up with commands: the commands route. */
   onCommands: () => void;
   /** Connect to it instead: Join by its address, with this address. */
   onConnect: (address: string) => void;
-  requests?: HomeRequests;
+  /** In Settings: its own words, Cancel on its form, and the way to add a computer instead. */
+  settings?: {
+    /** The shown first mate's name, which Stay keeps the window on. */
+    shown: string;
+    onClose: () => void;
+    /** Add a computer that takes work instead, with what was typed; absent where none can be added. */
+    onAdd?: (address: string) => void;
+  };
 };
 
-/** The computer's own name until the look reads it: the host the address names. */
-function hostOf(address: string): string {
-  return computerOf(addressParts(address).address);
+/** One press on the run; a run that ended meanwhile takes it as nothing. */
+function press(ask: SetUpAsk): Promise<boolean> {
+  return window.infinitary.devices.setUpDo(ask).then(
+    ({ ok }) => ok,
+    () => false,
+  );
 }
 
-export function SetUpThere({ onCommands, onConnect, requests, ...props }: SetUpThereProps) {
-  const [phase, setPhase] = useState<HomePhase>({ at: "address" });
-  const [address, setAddress] = useState(() => addressParts(props.address ?? "").address);
-  const [port, setPort] = useState(() => addressParts(props.address ?? "").port);
+/** Done with the run, as Back and the welcome's own back are: one under way stops as Cancel stops it. */
+export function leaveSetUp(): void {
+  const run = useShellStore.getState().setUpRun;
+  if (run) void press({ do: "leave", run: run.id });
+}
+
+export function SetUpThere({ onCommands, onConnect, settings, ...props }: SetUpThereProps) {
+  const run = useShellStore((s) => s.setUpRun);
+  const asked = run?.address;
+  const [address, setAddress] = useState(() => addressParts(asked ?? props.address ?? "").address);
+  const [port, setPort] = useState(() => addressParts(asked ?? props.address ?? "").port);
   const [account, setAccount] = useState<string | null>(null);
+  const [refused, setRefused] = useState<HomeAtRefused | null>(null);
+  const ran = phaseOf(run);
+  const phase: HomePhase = ran.at === "address" && refused ? { at: "address", refused } : ran;
   const nearby = useNearby(phase.at === "address");
-  /** The address as asked, with its port: each later step asks it again. */
-  const asked = useRef("");
-  /** What the person agreed to on the way: asked again with every later step. */
-  const agreed = useRef<HomeAtOptions>({});
-  const cancelled = useRef(false);
-  /** Something changed at the address asked: kept until Continue asks a new one. */
-  const changedThere = useRef(false);
-  /** The address a setup request is under way for, until it answers. */
-  const underWay = useRef<string | null>(null);
-  const live = useRef(true);
-  const ask = (): HomeRequests => requests ?? window.infinitary.devices;
-  const askRef = useRef(ask);
-  askRef.current = ask;
+  // Back to the form finds the address the run was asked with still in it.
   useEffect(() => {
-    live.current = true;
-    return () => {
-      live.current = false;
-      // Leaving the screen mid-setup stops it there at its next step, as Cancel does.
-      const at = underWay.current;
-      if (at)
-        void askRef
-          .current()
-          .cancelHomeAt(at)
-          .catch(() => undefined);
-    };
+    if (!asked) return;
+    const parts = addressParts(asked);
+    setAddress(parts.address);
+    setPort(parts.port);
+  }, [asked]);
+  // Its end is notified only where no window draws it.
+  useEffect(() => {
+    void press({ do: "watch", on: true });
+    return () => void press({ do: "watch", on: false });
   }, []);
-  const set = (next: HomePhase) => {
-    if (live.current) setPhase(next);
-  };
-  // The first mate here says how far the setup has gone there; the list follows it.
-  const working = phase.at === "working" && !phase.started;
-  useEffect(() => {
-    if (!working) return;
-    return window.infinitary.events.on((event) => {
-      if (event.type !== "device_setup" || event.doing !== "add") return;
-      setPhase((now) => {
-        if (now.at !== "working" || now.started) return now;
-        const name = event.name ?? now.name;
-        if (event.stage === "reaching") return { ...now, name, step: "sign-in" };
-        if (event.stage !== "setting-up") return { ...now, name };
-        if (event.copy?.state === "starting") return { ...now, name, step: "start" };
-        const sent = event.copy?.sent;
-        return {
-          ...now,
-          name,
-          step: "send",
-          ...(sent ? { sentMb: Math.max(1, Math.round(sent / 1_000_000)) } : {}),
-        };
-      });
-    });
-  }, [working]);
-
-  const stop = (refused: HomeAtRefused) => {
-    const name = refused.name ?? hostOf(asked.current);
-    if (refused.changed) changedThere.current = true;
-    const changed =
-      changedThere.current || HOME_STEPS.indexOf(refused.step) >= HOME_STEPS.indexOf("start");
-    set({
-      at: "stopped",
-      step: refused.step,
-      name,
-      lines: homeAtRefusalLines(refused, asked.current, changed),
-      running: false,
-      changed,
-    });
-  };
-
-  // One step of setting it up there; each answer is the next step.
-  const setUp = async (password?: string) => {
-    cancelled.current = false;
-    const at = asked.current;
-    set({ at: "working", step: password ? "sign-in" : "key", name: hostOf(at) });
-    let answer: HomeAtAnswer;
-    underWay.current = at;
-    try {
-      answer = await ask().homeAt(at, { ...agreed.current, ...(password ? { password } : {}) });
-    } catch {
-      answer = { refused: "failed", step: "key" };
-    } finally {
-      underWay.current = null;
-    }
-    if ("refused" in answer) {
-      if (answer.refused === "not-an-address") return set({ at: "address", refused: answer });
-      return stop(answer);
-    }
-    if ("started" in answer) {
-      // Cancel pressed while it started there: it keeps running, and Ask again still connects.
-      if (cancelled.current) return keepsRunning(answer);
-      return void connect(answer);
-    }
-    if (answer.asks === "confirm")
-      return set({ at: "key", address: answer.address, line: answer.line });
-    if (answer.asks === "password") return set({ at: "password", question: answer });
-    if (answer.asks === "account") return set({ at: "account", name: answer.name });
-    set({ at: "runs", address: answer.address, name: answer.name });
-  };
-
-  const keepsRunning = (started: HomeAtStarted) =>
-    set({
-      at: "stopped",
-      step: "connect",
-      name: started.name,
-      lines: [m.devicesHomeKeepsRunning({ computer: started.name }), ""],
-      running: true,
-      changed: true,
-      started,
-    });
-
-  // 6. Connect from here as Join by its address does, once the first mate there opens.
-  const connect = async (started: HomeAtStarted) => {
-    const name = started.name;
-    const stopped = (lines: [string, string], way?: string) =>
-      set({
-        at: "stopped",
-        step: "connect",
-        name,
-        lines,
-        running: true,
-        changed: true,
-        started,
-        ...(way ? { way } : {}),
-      });
-    // A start that found no private address still tries: its words only say why a join failed.
-    set({ at: "working", step: "connect", name, started });
-    const until = Date.now() + OPENS_WITHIN_MS;
-    for (;;) {
-      if (!live.current) return;
-      if (cancelled.current) return keepsRunning(started);
-      let answer: JoinAtAnswer;
-      try {
-        answer = await ask().joinAt(started.address);
-      } catch {
-        answer = { refused: "failed" };
-      }
-      if (cancelled.current) return keepsRunning(started);
-      if ("refused" in answer) {
-        if (answer.refused === "not-open" && (started.waitsForLogin || Date.now() < until)) {
-          await new Promise((done) => setTimeout(done, ASK_EVERY_MS));
-          continue;
-        }
-        if (answer.refused === "not-open")
-          return stopped([m.devicesHomeNotStarted({ computer: name }), m.devicesHomeOrCommands()]);
-        return stopped([joinAtRefusalWords(answer.refused, started.address, answer.reach), ""]);
-      }
-      // Its key line was said yes to before it started; any other question is not this setup's.
-      if (answer.asks !== "join")
-        return stopped([joinAtRefusalWords("failed", started.address), ""]);
-      let outcome: JoinOutcome;
-      try {
-        outcome = await ask().joinHeld("join");
-      } catch {
-        outcome = { ok: false, refused: "other" };
-      }
-      // Joined: the window starts over as that computer's, whose first launch is the last step.
-      if (outcome.ok) return;
-      if (outcome.refused === "unreachable") {
-        const said = homeConnectLines(started, name);
-        return stopped(said.lines, said.way);
-      }
-      return stopped([joinRefusalWords(outcome.refused, name), ""]);
-    }
-  };
-
-  const toAddress = () => {
+  const ask = (ask: SetUpAsk) => void press(ask);
+  const leave = () => run && ask({ do: "leave", run: run.id });
+  const toAddress = async () => {
     const at = addressAtPort(address, port);
-    agreed.current = {};
-    changedThere.current = false;
-    if (!at) return set({ at: "address", refused: { refused: "not-an-address", step: "key" } });
-    asked.current = at;
-    void setUp();
-  };
-  const cancel = () => {
-    if (phase.at !== "working" || phase.cancelling) return;
-    cancelled.current = true;
-    setPhase({ ...phase, cancelling: true });
-    if (!phase.started)
-      void ask()
-        .cancelHomeAt(asked.current)
-        .catch(() => undefined);
+    setRefused(at ? null : { refused: "not-an-address", step: "key" });
+    if (at && !(await press({ do: "start", address: at })))
+      setRefused({ refused: "failed", step: "key" });
   };
   return (
     <SetUpThereView
@@ -290,29 +201,40 @@ export function SetUpThere({ onCommands, onConnect, requests, ...props }: SetUpT
       port={port}
       account={account ?? nearby.user ?? ""}
       nearby={nearby}
-      asked={asked.current}
+      asked={asked ?? ""}
       onAddress={setAddress}
       onPort={setPort}
       onAccount={setAccount}
-      onContinueAddress={toAddress}
-      onKeyYes={(line) => {
-        agreed.current = { ...agreed.current, confirm: line };
-        void setUp();
+      onContinueAddress={() => void toAddress()}
+      onKeyYes={(line) => run && ask({ do: "key", run: run.id, line })}
+      onPassword={(password) => run && ask({ do: "password", run: run.id, password })}
+      onAccountYes={() => run && ask({ do: "account", run: run.id })}
+      onConnect={() => {
+        if (phase.at !== "runs") return;
+        leave();
+        onConnect(phase.address);
       }}
-      onPassword={(password) => void setUp(password)}
-      onAccountYes={() => {
-        agreed.current = { ...agreed.current, account: true };
-        void setUp();
+      onCancel={() => run && ask({ do: "cancel", run: run.id })}
+      onAskAgain={() => run && ask({ do: "again", run: run.id })}
+      onBack={leave}
+      onCommands={() => {
+        leave();
+        onCommands();
       }}
-      onConnect={() => phase.at === "runs" && onConnect(phase.address)}
-      onCancel={cancel}
-      onAskAgain={() => {
-        cancelled.current = false;
-        if (phase.at === "stopped" && phase.started) void connect(phase.started);
-        else void setUp();
+      onShow={() => {
+        if (run?.at === "ready") void showFirstMate(run.firstMate, { menu: false });
       }}
-      onBack={() => set({ at: "address" })}
-      onCommands={onCommands}
+      {...(settings
+        ? {
+            settings: {
+              ...settings,
+              onClose: () => {
+                leave();
+                settings.onClose();
+              },
+            },
+          }
+        : {})}
     />
   );
 }
@@ -337,25 +259,47 @@ export type SetUpThereViewProps = {
   onAskAgain: () => void;
   onBack: () => void;
   onCommands: () => void;
+  /** Show the one just set up, whose own welcome connects its subscription. */
+  onShow?: () => void;
+  settings?: SetUpThereProps["settings"];
 };
 
-/** The address form's fields, without the steps' Cancel: the welcome's Back leaves this form. */
+/** The address form's fields: the welcome's own back leaves this form, and in Settings its Cancel does. */
 function fields({ onCancel: _steps, ...props }: SetUpThereViewProps) {
-  return props;
+  return props.settings ? { ...props, onCancel: props.settings.onClose } : props;
 }
 
 /** The screen for each phase; drawn alone by the tests. */
 export function SetUpThereView(props: SetUpThereViewProps) {
-  const { phase } = props;
+  const { phase, settings } = props;
+  const mustBeOn = sshMustBeOn();
+  const frame = useRef<HTMLDivElement>(null);
+  // A phase arrives minutes later by itself, while the person may type elsewhere: it takes
+  // the focus the last one's control left behind, never one that is somewhere else.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: each phase draws its own controls.
+  useLayoutEffect(() => {
+    if (document.activeElement && document.activeElement !== document.body) return;
+    frame.current
+      ?.querySelector<HTMLElement>("[data-takes-focus], [data-join-password] input")
+      ?.focus();
+  }, [phase.at]);
   return (
-    <div className="fm-connect-aside-frame fm-join-aside fm-home" data-home-at={phase.at}>
+    <div
+      ref={frame}
+      className="fm-connect-aside-frame fm-join-aside fm-home"
+      data-home-at={phase.at}
+    >
       {phase.at === "address" && (
         <>
           <AddressForm
             {...fields(props)}
             id="home"
-            head={m.devicesHomeAddressHead()}
-            sub={m.devicesJoinAddressSub({ mustBeOn: sshMustBeOn() })}
+            head={settings ? m.devicesFirstMatesSetUp() : m.devicesHomeAddressHead()}
+            sub={
+              settings
+                ? m.devicesHomeAddressSub({ mustBeOn })
+                : m.devicesJoinAddressSub({ mustBeOn })
+            }
             warning={
               phase.refused && (
                 <p className="fm-join-warn" role="alert" data-home-warn="">
@@ -370,6 +314,20 @@ export function SetUpThereView(props: SetUpThereViewProps) {
               {m.devicesHomeCommands()}
             </Button>
           </div>
+          {settings?.onAdd && (
+            <div className="fm-join-other" data-home-add-instead="">
+              <span className="fm-join-sub">
+                {m.devicesHomeAddInstead({ name: settings.shown })}
+              </span>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => settings.onAdd?.(joinedAddress(props.address, props.port))}
+              >
+                {m.devicesHomeAddInsteadButton()}
+              </Button>
+            </div>
+          )}
         </>
       )}
       {phase.at === "key" && (
@@ -383,7 +341,7 @@ export function SetUpThereView(props: SetUpThereViewProps) {
             <Button variant="primary" size="sm" onClick={() => props.onKeyYes(phase.line)}>
               {m.devicesJoinKeyYes()}
             </Button>
-            <Button variant="ghost" size="sm" autoFocus onClick={props.onBack}>
+            <Button variant="ghost" size="sm" data-takes-focus="" onClick={props.onBack}>
               {m.devicesJoinCancel()}
             </Button>
           </div>
@@ -394,6 +352,7 @@ export function SetUpThereView(props: SetUpThereViewProps) {
           question={phase.question}
           onPassword={props.onPassword}
           onKeyCancel={props.onBack}
+          autoFocus={false}
         />
       )}
       {phase.at === "account" && (
@@ -401,7 +360,7 @@ export function SetUpThereView(props: SetUpThereViewProps) {
           <p className="fm-join-head">{m.devicesHomeRoot({ computer: phase.name })}</p>
           <p className="fm-join-sub">{m.devicesHomeAccountAsk()}</p>
           <div className="fm-join-buttons">
-            <Button variant="primary" size="sm" autoFocus onClick={props.onAccountYes}>
+            <Button variant="primary" size="sm" data-takes-focus="" onClick={props.onAccountYes}>
               {m.devicesHomeAccountMake()}
             </Button>
             <Button variant="ghost" size="sm" onClick={props.onBack}>
@@ -415,7 +374,7 @@ export function SetUpThereView(props: SetUpThereViewProps) {
           <p className="fm-join-head">{m.devicesHomeRuns({ computer: phase.name })}</p>
           <p className="fm-join-sub">{m.devicesHomeRunsAsk()}</p>
           <div className="fm-join-buttons">
-            <Button variant="primary" size="sm" autoFocus onClick={props.onConnect}>
+            <Button variant="primary" size="sm" data-takes-focus="" onClick={props.onConnect}>
               {m.devicesHomeRunsConnect()}
             </Button>
             <Button variant="ghost" size="sm" onClick={props.onBack}>
@@ -425,30 +384,40 @@ export function SetUpThereView(props: SetUpThereViewProps) {
         </div>
       )}
       {(phase.at === "working" || phase.at === "stopped") && <Steps {...props} phase={phase} />}
+      {phase.at === "ready" && (
+        <div data-home-ready="" role="status">
+          <p className="fm-join-head">{m.devicesHomeReady({ computer: phase.name })}</p>
+          <p className="fm-join-sub">{m.devicesHomeReadySay()}</p>
+          <div className="fm-join-buttons">
+            <Button
+              variant="primary"
+              size="sm"
+              data-takes-focus=""
+              data-home-show=""
+              onClick={props.onShow}
+            >
+              {m.devicesHomeShow()}
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              data-home-stay=""
+              onClick={settings?.onClose ?? props.onBack}
+            >
+              {settings?.shown
+                ? m.devicesHomeStayOn({ name: settings.shown })
+                : m.devicesHomeStay()}
+            </Button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
 
-function stepLabel(step: HomeStep, asked: string): string {
-  switch (step) {
-    case "key": {
-      // Only a typed port is known here; the person's SSH settings may name another.
-      const port = addressParts(asked).port;
-      return port ? m.devicesHomeStepKey({ port }) : m.devicesHomeStepKeyAny();
-    }
-    case "sign-in":
-      return m.devicesHomeStepSignIn();
-    case "look":
-      return m.devicesHomeStepLook();
-    case "send":
-      return m.devicesHomeStepSend();
-    case "start":
-      return m.devicesHomeStepStart();
-    case "connect":
-      return m.devicesHomeStepConnect();
-    case "sign-up":
-      return m.devicesHomeStepSignUp();
-  }
+/** What was typed, as one address another form takes; a port that is not one is left out. */
+function joinedAddress(address: string, port: string): string {
+  return addressAtPort(address, port) ?? address.trim();
 }
 
 /** What a step found, said beside it once done; empty where it found nothing to say. */
@@ -553,7 +522,7 @@ function Steps(
           <Button
             variant="ghost"
             size="sm"
-            autoFocus
+            data-takes-focus=""
             disabled={phase.cancelling}
             data-home-cancel=""
             onClick={props.onCancel}
@@ -574,7 +543,7 @@ function Steps(
             <Button
               variant="primary"
               size="sm"
-              autoFocus
+              data-takes-focus=""
               data-home-ask-again=""
               onClick={props.onAskAgain}
             >

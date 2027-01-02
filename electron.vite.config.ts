@@ -18,6 +18,7 @@ import { writeCompiledMessages } from "./scripts/generate-messages";
 import { completeMigrationOrder } from "./scripts/migration-list";
 import { minifyMainPlugin } from "./scripts/minify-main";
 import { pageBundleFencePlugin } from "./scripts/page-bundle-fence";
+import { readyNodePty } from "./scripts/ready-node-pty";
 import { webBridgePlugin } from "./scripts/web-bridge";
 import { contractChangeFiles } from "./src/core/connection/contractChanges";
 import { contractRevisionFiles } from "./src/core/prompts/contractVersion";
@@ -142,6 +143,7 @@ export default defineConfig({
           buildFolderWatchHelper();
           buildGraphicsUseHelper();
           buildTaskKeeper();
+          readyNodePty();
         },
       },
       bundledPackagesPlugin(__dirname),

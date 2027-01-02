@@ -13,6 +13,16 @@ const IPAD = { device: "6F2C8A31-4B7E-4D90-9A15-3E8B7C2D1F64", label: "Planning 
  */
 export const phoneSecretsElsewhere = {
   confirms: true,
+  /** The home's own confirmation stand-in: it says yes, and `asked` counts each ask. */
+  authentication(asked: () => void) {
+    return {
+      available: async () => this.confirms,
+      confirm: async () => {
+        asked();
+        return true;
+      },
+    };
+  },
   /**
    * `secrets-cannot-confirm` sets that device up while the home still can
    * confirm, as the person did before the headless start, then stops

@@ -80,6 +80,19 @@ describe("a started task moves to another computer (INF-1713, real git)", {
         messages: "reach",
       },
     });
+    expect(h.supervisor.placement.crewMove(h.tasks.get(h.taskId) as TaskRecord)).toEqual({
+      from: RUNS_ON_THIS_MAC,
+      to: MINI,
+      state: "waiting",
+    });
+    // Cleaning up what the move left here is none of it: the crew animation's move ends as the task lands.
+    const shown = new Set<string | undefined>();
+    const phases = new Set<string | undefined>();
+    h.tasks.onChange(() => {
+      const record = h.tasks.get(h.taskId) as TaskRecord;
+      shown.add(h.supervisor.placement.crewMove(record)?.state);
+      phases.add(record.shape?.computer_move?.phase);
+    });
     h.reach.mini = true;
     await h.supervisor.watch.sweepGates(Date.now());
     expect(h.moveIn).not.toHaveBeenCalled();
@@ -89,6 +102,8 @@ describe("a started task moves to another computer (INF-1713, real git)", {
       expect(h.tasks.get(h.taskId)?.deviceId).toBe(MINI);
       expect(h.tasks.get(h.taskId)?.shape?.computer_move).toBeUndefined();
     }, REAL_GIT_WAIT);
+    expect(phases).toContain("retiring");
+    expect([...shown].filter((state) => state && state !== "waiting")).toEqual(["moving"]);
     expect(h.crewmate.promptCalls).toHaveLength(2);
     const work = join(h.there, "work");
     expect(await git(work, ["log", "-1", "--format=%s"])).toBe("fix: meter unit");

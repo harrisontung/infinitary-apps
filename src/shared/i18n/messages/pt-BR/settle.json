@@ -28,6 +28,7 @@
   "settleApprovalDraftNoOne": "ninguém seria chamado para revisar automaticamente; indique quem revisa numa resposta",
   "settleApprovalDraftNoOneWaits": "seu clique envia para revisão, não chama ninguém e mescla quando alguém aprovar; indique quem revisa numa resposta",
   "settleApprovalDraftSignInMaySkip": "seu clique marca como pronta e mescla na hora; sua conta conectada pode mesclar sem revisão",
+  "settleApprovalDraftSignInMaySkipChecks": "seu clique marca como pronta e mescla quando as verificações passarem; sua conta conectada pode mesclar sem revisão",
   "settleApprovalDraftSwitchOff": "seu clique marca como pronta e depois mescla, a menos que o host do projeto ainda exija uma aprovação",
   "settleApprovalDraftUnknown": "seu clique envia para revisão e mescla quando for aprovada",
   "settleApprovalLabel": "Aprovação",

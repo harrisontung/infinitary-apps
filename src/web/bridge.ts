@@ -9,6 +9,7 @@ import {
   browserPairRefusalSchema,
 } from "@shared/browsers";
 import { replayedPointing } from "@shared/events";
+import type { WaitingPage } from "@shared/filesWaiting";
 import { textDirection } from "@shared/i18n/languages";
 import * as m from "@shared/i18n/messages.generated";
 import { computerLanguage, defaultLanguage, startLanguage } from "@shared/i18n/start";
@@ -28,6 +29,7 @@ import { askForLink, onHomeScreen } from "./homeScreen";
 import { inOpeningLanguage, startOpening } from "./openingScreen";
 import { cardInAddress, onPressedCard, PageNotifications } from "./pageNotifications";
 import { PagePresence } from "./pagePresence";
+import { PageWaiting } from "./pageWaiting";
 import { answerHere, installedKeymap, type StandInContext } from "./standIns";
 import { browserThisMac } from "./thisMac";
 
@@ -233,6 +235,7 @@ async function start(): Promise<void> {
       // A new connection: the first mate forgot every watch with the last one.
       watches.again();
       presence.connected();
+      waiting.connected();
       notifications.connected();
     },
     onBehind: (now) => {
@@ -257,6 +260,10 @@ async function start(): Promise<void> {
   });
   const notifications = new PageNotifications((channel, args) => link.invoke(channel, args));
   const presence = new PagePresence((here) => link.invoke("inf:window:someone-here", [here]));
+  const waiting = new PageWaiting(
+    (pages) => link.invoke("inf:cards:waiting", [pages]),
+    () => welcome?.changes,
+  );
   onPressedCard((cardId) => {
     notified = cardId;
     push("inf:cards:notified", {});
@@ -287,6 +294,11 @@ async function start(): Promise<void> {
           // Every push the socket brought was handed on before this answer settles.
           const [token] = args as [string];
           queueMicrotask(() => push("inf:window:fence", { token }));
+          return { ok: true };
+        }
+        if (channel === "inf:cards:waiting-here") {
+          const [here] = args as [WaitingPage];
+          waiting.say(here);
           return { ok: true };
         }
         if (channel === "inf:keyboard:offer") {

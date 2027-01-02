@@ -60,11 +60,11 @@ const DESCRIPTION =
 
 // i18n-exempt: the crewmate command's usage and refusals
 const DRAFT_USAGE =
-  'draft --folder <full path> [--name "<name>"] [--description "<one line>"] [--license <SPDX id>] [--note "<for people>"] [--changed "<sentence>"] [--settles "<path>=<words>"] [--repository <name>] [--public <word>] [--item <id>] [--share-kept <change>]';
+  "draft --folder <full path> [--name '<name>'] [--description '<one line>'] [--license <SPDX id>] [--note '<for people>'] [--changed '<sentence>'] [--settles '<path>=<words>'] [--repository <name>] [--public <word>] [--item <id>] [--share-kept <change>]";
 
 // i18n-exempt: the crewmate command's usage and refusals
 const BRING_USAGE =
-  'bring-draft --folder <full path> --says "<sentence>" --reach "<sentence>" [--settles "<path>=<words>"] [--item <id>]';
+  "bring-draft --folder <full path> --says '<sentence>' --reach '<sentence>' [--settles '<path>=<words>'] [--item <id>]";
 
 // i18n-exempt: the share command's answers are read by a crewmate, in English
 const HELP = [
@@ -119,7 +119,7 @@ function settleOf(said: string): { path: string; words: string } {
   if (at > 0 && path && words) return { path, words };
   throw new AxiError(
     // i18n-exempt: the crewmate command's usage and refusals
-    'Write --settles as "<path>=<what each side did, and what your files do now>".',
+    "Write --settles as '<path>=<what each side did, and what your files do now>'.",
     "VALIDATION_ERROR",
     HELP,
   );

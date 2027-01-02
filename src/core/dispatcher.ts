@@ -33,7 +33,6 @@ import {
 import { seatTool } from "./axi/appToolWords";
 import { browserPolicyResult, withoutBrowserAttachment } from "./browser/browserPolicy";
 import { type BrowserViewer, BrowserViews } from "./browser/browserViews";
-import { callCapabilities } from "./call/calls";
 import { prepareComposerTurn } from "./composerTurn";
 import { CONTRACT_CHANGES, contractChange } from "./connection/contractChanges";
 import type { CoreServices } from "./coreServices";
@@ -44,6 +43,8 @@ import { createActionTrail } from "./dispatcher/actionTrail";
 import { appearanceHandlers } from "./dispatcher/appearanceHandlers";
 import { automationHandlers } from "./dispatcher/automationHandlers";
 import { browserHandlers, NO_TASK_BROWSERS } from "./dispatcher/browserHandlers";
+import { buildMenuHandlers } from "./dispatcher/buildMenuHandlers";
+import { answerCall, CALL_CHANNELS, isCallChannel } from "./dispatcher/callHandlers";
 import { cardMediaHandlers } from "./dispatcher/cardMedia";
 import { cardPressHandlers } from "./dispatcher/cardPressHandlers";
 import {
@@ -75,6 +76,13 @@ import { retentionHandlers } from "./dispatcher/retentionHandlers";
 import { signInActionHandlers } from "./dispatcher/signInActions";
 import { createSignInPrompts } from "./dispatcher/signInPrompts";
 import { starHandlers } from "./dispatcher/starHandlers";
+import {
+  answerTerminal,
+  isTerminalChannel,
+  TERMINAL_CHANNELS,
+  terminalRefusals,
+} from "./dispatcher/terminalHandlers";
+import { hearWindow, isWindowSaid, WINDOW_SAID_REFUSED } from "./dispatcher/windowSaid";
 import type { CoreEventSink } from "./events";
 import { homeMoveHandlers } from "./homeMove/handlers";
 import type { OutgoingHomeMove } from "./homeMove/outgoing";
@@ -177,13 +185,11 @@ export const VIEWER_CHANNELS: ReadonlySet<CoreInvokeChannel> = new Set<CoreInvok
   // and whether someone is at its computer.
   "inf:window:front",
   "inf:window:someone-here",
+  // What waits in its cards' reply fields, kept for its device (docs/card-authoring.md).
+  "inf:cards:waiting",
   // A call is the window's that started it: its voice and state go back there alone.
-  "inf:call:start",
-  "inf:call:audio",
-  "inf:call:card",
-  "inf:call:moved",
-  "inf:call:output",
-  "inf:call:end",
+  ...CALL_CHANNELS,
+  ...TERMINAL_CHANNELS,
   // A paired browser's frames are its own: its key, and the mounts it made (docs/browser-door.md, "Frames").
   "inf:browsers:frame-mount",
   "inf:browsers:frame-unmount",
@@ -195,9 +201,6 @@ export const VIEWER_CHANNELS: ReadonlySet<CoreInvokeChannel> = new Set<CoreInvok
 /** A request that names the window asking it, asked by something that is not a window. */
 const OWN_WINDOW_ONLY = "Only this computer's own window asks this of its first mate.";
 
-/** Whether a window is in front or someone is at its computer, said by something that is not a window. */
-// i18n-exempt: an error for a caller that is not a window, never shown
-const WINDOW_ONLY = "Only a window says whether it is in front or someone is at its computer.";
 // i18n-exempt: a refusal only a hand-made call meets; a window's own connection names it
 const CALL_WINDOW_ONLY = "Only a window holds a call: it plays the voice and hears the microphone.";
 
@@ -536,13 +539,7 @@ export function createCoreDispatcher(options: CoreDispatcherOptions): CoreDispat
     "inf:cards:drafts": () => services.cardDrafts.read(),
     "inf:cards:review-models": (cardId, actionId) =>
       services.supervisor.cardActions.reviewModels.read(cardId, actionId),
-    "inf:cards:build-menu": (cardId, actionId, computer) =>
-      services.supervisor.cardActions.buildMenus.read(
-        cardId,
-        actionId,
-        computer,
-        services.devices.names.own() ?? services.ownComputerName,
-      ),
+    ...buildMenuHandlers(services),
     "inf:cards:draft": (cardId, change) => services.cardDrafts.change(cardId, change),
 
     ...cardMediaHandlers(services),
@@ -678,8 +675,7 @@ export function createCoreDispatcher(options: CoreDispatcherOptions): CoreDispat
     "inf:own-window:unsent-words": refuse(OWN_WINDOW_ONLY),
     "inf:update:hold": refuse(OWN_WINDOW_ONLY),
     "inf:own-window:secret-copy": refuse(OWN_WINDOW_ONLY),
-    "inf:window:front": refuse(WINDOW_ONLY),
-    "inf:window:someone-here": refuse(WINDOW_ONLY),
+    ...WINDOW_SAID_REFUSED,
     "inf:call:start": refuse(CALL_WINDOW_ONLY),
     "inf:call:audio": refuse(CALL_WINDOW_ONLY),
     "inf:call:card": refuse(CALL_WINDOW_ONLY),
@@ -690,6 +686,7 @@ export function createCoreDispatcher(options: CoreDispatcherOptions): CoreDispat
       services.calls.end(callId);
       return { ok: true };
     },
+    ...terminalRefusals(),
     ...localYesHandlers(services),
 
     "inf:update:check": () => services.updateChecker.checkNow(),
@@ -1075,48 +1072,9 @@ export function createCoreDispatcher(options: CoreDispatcherOptions): CoreDispat
       const [step] = parseInvokeRequest("inf:update:hold", rawArgs);
       return updateHold(viewer, step);
     }
-    if (channel === "inf:call:start") {
-      const [input] = parseInvokeRequest("inf:call:start", rawArgs);
-      const hear = viewer.hear;
-      if (!hear) return { started: false, reason: "failed" };
-      return services.calls.start(input, {
-        hear,
-        onGone: (listener) => viewer.onGone(listener),
-        ...callCapabilities(viewer.changes),
-        phone: viewer.phone === true,
-        device: viewer.device,
-      });
-    }
-    if (channel === "inf:call:audio") {
-      const [callId, pcm] = parseInvokeRequest("inf:call:audio", rawArgs);
-      services.calls.audio(callId, pcm);
-      return { ok: true, heardAt: Math.round(performance.now()) };
-    }
-    if (channel === "inf:call:card") {
-      const [callId, cardId] = parseInvokeRequest("inf:call:card", rawArgs);
-      services.calls.card(callId, cardId ?? undefined);
-      return { ok: true };
-    }
-    if (channel === "inf:call:moved") {
-      const [callId, moveId, moved] = parseInvokeRequest("inf:call:moved", rawArgs);
-      services.calls.moved(callId, moveId, moved);
-      return { ok: true };
-    }
-    if (channel === "inf:call:output") {
-      const [callId, output] = parseInvokeRequest("inf:call:output", rawArgs);
-      services.calls.output(callId, output);
-      return { ok: true };
-    }
-    if (channel === "inf:call:end") {
-      const [callId] = parseInvokeRequest("inf:call:end", rawArgs);
-      services.calls.end(callId, "hung-up");
-      return { ok: true };
-    }
-    if (channel === "inf:window:front" || channel === "inf:window:someone-here") {
-      const [said] = parseInvokeRequest(channel, rawArgs);
-      services.someoneHere[channel === "inf:window:front" ? "front" : "here"](viewer, said);
-      return { ok: true };
-    }
+    if (isCallChannel(channel)) return answerCall(services, channel, rawArgs, viewer);
+    if (isWindowSaid(channel)) return hearWindow(services, viewer, channel, rawArgs);
+    if (isTerminalChannel(channel)) return answerTerminal(services, channel, rawArgs);
     const [taskId, size] = parseInvokeRequest("inf:browser:size", rawArgs);
     browserViews.size(viewer, taskId, size);
     return { ok: true };
@@ -1128,6 +1086,7 @@ export function createCoreDispatcher(options: CoreDispatcherOptions): CoreDispat
     actor?: CoreActor,
     viewer?: BrowserViewer,
   ): Promise<InvokeResponse<C>> => {
+    if (viewer?.phone) services.someoneHere.phone(viewer);
     if (isWorkInvokeChannel(channel)) return answerWork(channel, rawArgs, actor);
     if (viewer && VIEWER_CHANNELS.has(channel) && (actor ?? { kind: "captain" }).kind === "captain")
       return answerViewer(channel, rawArgs, viewer) as Promise<InvokeResponse<C>>;
@@ -1144,8 +1103,7 @@ export function createCoreDispatcher(options: CoreDispatcherOptions): CoreDispat
       const [id, answer] = parseInvokeRequest("inf:view:answer", rawArgs);
       return Promise.resolve(viewWindows.answered(id, answer, actor) as InvokeResponse<C>);
     }
-    // An address a paired window reached this home at with its key
-    // (docs/devices.md, "An address a window gave"): kept as that window's.
+    // A paired window's way to this home, kept as that window's (docs/devices.md, "An address a window gave").
     if (channel === "inf:devices:added-address:add") {
       const [address] = parseInvokeRequest("inf:devices:added-address:add", rawArgs);
       if (actor?.kind !== "captain" || !actor.view)

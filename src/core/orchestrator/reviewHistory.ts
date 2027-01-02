@@ -58,8 +58,14 @@ export type ReviewHistoryEntry =
       head: string;
       state: string;
       answer?: string;
-      /** For an approved gap: whether that approval covers the latest run's observation. */
+      /** For an approved gap the latest run observed: whether that approval covers that observation. */
       coversLatestRun?: boolean;
+      /**
+       * For an approved gap no run observed: before any run, as a planned gap
+       * is accepted, or when the latest run holds no observation of its check.
+       * Nothing tested the check, so its line must not read as if a run had.
+       */
+      unobserved?: "no-run" | "not-in-latest-run";
     };
 
 /** What the history reads: the task record's own readers, nothing new. */
@@ -350,22 +356,30 @@ function answersOn(
   });
 }
 
-/** Each validation request the captain was asked about, with its answer and, for a gap, whether it still covers the latest run. */
+/** Each validation request the captain was asked about, with its answer and, for a gap, what the latest run holds of its check. */
 function permissionEntries(state: LiveValidation | undefined): ReviewHistoryEntry[] {
   if (!state) return [];
   const latest = state.runs.at(-1);
   return state.permissions.map((permission) => {
     const { request } = permission;
     const at = permission.answer?.at ?? permission.at;
-    let covers: boolean | undefined;
+    let covers: Pick<
+      Extract<ReviewHistoryEntry, { kind: "permission" }>,
+      "coversLatestRun" | "unobserved"
+    > = {};
     if (request.kind === "gap" && permission.state === "approved") {
       const scenario = state.scenarios.find((item) => item.id === request.scenario);
       const observation = latest?.observations.find((item) => item.scenario === request.scenario);
-      covers =
-        scenario && observation
-          ? gapPermission({ ...state, permissions: [permission] }, scenario, observation) !==
-            undefined
-          : false;
+      covers = !latest
+        ? { unobserved: "no-run" }
+        : !observation
+          ? { unobserved: "not-in-latest-run" }
+          : {
+              coversLatestRun: scenario
+                ? gapPermission({ ...state, permissions: [permission] }, scenario, observation) !==
+                  undefined
+                : false,
+            };
     }
     return {
       kind: "permission" as const,
@@ -376,7 +390,7 @@ function permissionEntries(state: LiveValidation | undefined): ReviewHistoryEntr
       head: request.head,
       state: permission.state,
       ...(permission.answer ? { answer: permission.answer.label } : {}),
-      ...(covers !== undefined ? { coversLatestRun: covers } : {}),
+      ...covers,
     };
   });
 }
@@ -430,12 +444,17 @@ function historyLine(entry: ReviewHistoryEntry): string {
       return `- The captain replied under card ${JSON.stringify(entry.title ?? entry.card)} (${entry.card}): ${JSON.stringify(entry.words)}`;
     case "permission": {
       const answer = entry.answer ? ` (${JSON.stringify(entry.answer)})` : "";
+      // i18n-exempt: served to the reviewer and the first mate, stays English
       const covers =
-        entry.coversLatestRun === undefined
-          ? ""
-          : entry.coversLatestRun
-            ? "; it covers the latest run"
-            : "; it does not cover the latest run, where that check did not stay untested";
+        entry.unobserved === "no-run"
+          ? "; no run has observed that check yet"
+          : entry.unobserved === "not-in-latest-run"
+            ? "; the latest run holds no observation of that check"
+            : entry.coversLatestRun === undefined
+              ? ""
+              : entry.coversLatestRun
+                ? "; it covers the latest run"
+                : "; it does not cover the latest run, where that check did not stay untested";
       return `- The ${entry.requestKind} request ${entry.request} for scenario ${entry.scenario} at ${entry.head.slice(0, 7)} is ${entry.state}${answer}${covers}.`;
     }
   }

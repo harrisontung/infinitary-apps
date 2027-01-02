@@ -1,5 +1,5 @@
 import { cardTakesReplies } from "@shared/cards";
-import { switches } from "@shared/firstMates";
+import { opensFirstMates } from "@shared/firstMates";
 import * as m from "@shared/i18n/messages.generated";
 import {
   CARD_CHOICE_COMMANDS,
@@ -77,6 +77,7 @@ export type RefusalState = Pick<
   | "callsShown"
   | "pendingCardActions"
   | "lastTurn"
+  | "waitingPress"
 > & { browserDisabled?: boolean } & Partial<
     Pick<
       ShellState,
@@ -403,7 +404,7 @@ const REFUSALS: Readonly<
   "first-mates.open": (s) =>
     s.view !== "home"
       ? m.refuseSettingsIsOpen()
-      : !switches(s.firstMates ?? null)
+      : !opensFirstMates(s.firstMates ?? null)
         ? m.refuseOnlyOneFirstMate()
         : null,
   "project-focus.open": (s, facts) =>
@@ -627,6 +628,7 @@ const REFUSALS: Readonly<
       ? m.shellCardSearchUpdateThere({ mac: s.thisMac.name })
       : m.refuseFirstMateNotWorking();
   },
+  "cards.undo": (s) => (s.waitingPress ? null : m.refuseNoChoiceToUndo()),
   // Only the newest message, for a minute after it was sent, from a window that may change things.
   "message.take-back": (s) =>
     changesOff(s.thisMac) && isView(s.thisMac)

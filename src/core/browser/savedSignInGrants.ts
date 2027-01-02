@@ -131,7 +131,8 @@ export class SavedSignInGrants {
    * and the captain signs in - or the captain's own click opened it.
    */
   offerOf(browser: Browser): { offer?: OfferedSignIn } {
-    if (browser.captains) return {};
+    // In the person's own Chrome the page already has their sign-in, kept nowhere else.
+    if (browser.captains || browser.own) return {};
     const address = addressOf(browser, browser.current);
     if (!isWebAddress(address)) return {};
     const record = this.find(browser, siteOf(address));
@@ -376,6 +377,7 @@ export class SavedSignInGrants {
     if (
       !isWebAddress(url) ||
       browser.captains ||
+      browser.own ||
       !this.core.options.signIns ||
       insideOnly(browser, url)
     ) {
@@ -724,7 +726,13 @@ export class SavedSignInGrants {
     url: string,
     replaced?: () => void,
   ): Promise<HostLoadOutcome | undefined> {
-    const outcome = await this.core.moveProfile(taskId, browser, kept, url, replaced);
+    const outcome = await this.core.moveProfile(
+      taskId,
+      browser,
+      kept ? "kept" : "fresh",
+      url,
+      replaced,
+    );
     if (!outcome || this.core.browsers.get(taskId) !== browser) return undefined;
     const site = siteOf(url);
     browser.notices.keep(

@@ -97,7 +97,8 @@ Infinitary demande à Antigravity quels modèles votre forfait propose juste apr
 Les modèles Orchestrator d’Antigravity sont écartés, car les réglages propres à Antigravity choisissent leur planificateur, leur exécutant et leurs niveaux de raisonnement, et Infinitary ne peut ni les choisir ni les afficher.
 Les modèles Claude de votre forfait démarrent dans **Inutilisés** dans **Modèles**, donc votre équipage ne dépense l’allocation Claude de votre forfait qu’une fois que vous en placez vous-même un à un niveau.
 Sur le tableau **Modèles**, le menu de raisonnement de chaque modèle Antigravity liste les niveaux qu’Antigravity propose pour ce modèle, **Très élevé** et **Max.** compris, et un modèle qui n’en propose aucun affiche **Celui du modèle**.
-Son quota est lu toutes les cinq minutes pendant que votre équipage travaille dessus, et quand vous ouvrez **Intelligence** ou appuyez sur **Actualiser**.
+Son quota est lu au démarrage d’Infinitary puis toutes les cinq minutes, comme pour Claude et Codex, et quand vous ouvrez **Intelligence** ou appuyez sur **Actualiser**.
+Sur un Mac, la lecture à ce rythme demande Antigravity CLI 1.6.1 ou plus récent ; avec une version plus ancienne, seule la lecture programmée est omise.
 Google donne à chaque groupe de modèles sa propre allocation hebdomadaire et, avec certains forfaits, une allocation de cinq heures.
 La ligne affiche une jauge pour chaque allocation, en séparant les modèles Gemini des modèles Claude et GPT.
 Quand un groupe est épuisé, seuls les équipiers sur les modèles de ce groupe se mettent en pause jusqu’à sa réinitialisation, et l’autre groupe continue de travailler.
@@ -201,6 +202,7 @@ Les connexions Amazon Bedrock et d’API personnalisée ne sont pas vérifiées 
 Pour vérifier un compte tout de suite, ouvrez son menu **⋯** et choisissez **Rechercher de nouveaux modèles**.
 Cela n’utilise pas l’allocation, et la ligne indique ensuite **Vérifié à l’instant** ou pourquoi la vérification n’a pas pu se faire.
 La vérification a lieu même pendant que votre second ou votre équipage travaillent sur ce compte ; elle n’attend que pendant la mise à jour de la connexion du compte, puis vérifie de nouveau d’elle-même.
+Pour un compte Antigravity, elle attend aussi la fin d’une lecture de l’allocation lancée par Infinitary selon son propre rythme, puis vérifie.
 Pour un compte Codex ou Grok, la ligne donne aussi la date de la liste des modèles qu’Infinitary peut utiliser.
 Pour un compte Codex, elle indique la version de Codex sous laquelle Infinitary a demandé, tout modèle proposé par votre compte qu’Infinitary ne peut pas encore utiliser, et tout modèle qui ne fonctionne jamais avec un compte ChatGPT, comme GPT-5.5.
 Pour un compte Claude, elle indique la version de Claude Code qui a répondu.

@@ -11,7 +11,8 @@ import { MemoryComputer } from "./memoryRuntime";
  * driver"), which its approved plan asks to be checked across cases: create
  * is idempotent on the caller's id, destroy removes only its owner's, nothing
  * starts a destroyed id, and a field is refused rather than weakened. Its
- * pause and resume hold the same rules (INF-18978: "pause then resume passes").
+ * pause and resume hold the same rules (INF-18978: "pause then resume passes"),
+ * and so does its stop (INF-24289: "Stop it, and start it only when Infinitary needs it").
  *
  * Bounded checks on the real driver. Each actor is a driver process of its
  * own; they share one runtime and one ledger, and wait before every
@@ -126,8 +127,7 @@ describe("the container driver, in every order", () => {
         const answers = [first, second].filter((end) => end?.value !== undefined);
         // The one that finds setup running says to ask again, and never runs it too.
         expect(answers.length).toBeGreaterThan(0);
-        // One command makes the workspace for each create, and one is the setup.
-        expect(did(computer, "run").length).toBeLessThanOrEqual(3);
+        expect(did(computer, "run").filter(({ args }) => args?.includes("make"))).toHaveLength(1);
       },
     );
   });
@@ -209,6 +209,10 @@ describe("the container driver, in every order", () => {
     const PAUSES: Partial<RuntimeHost> = {
       capabilities: { methods: ["environment/pause", "environment/resume"] },
     };
+    const stop =
+      (owner: string): Act =>
+      (driver) =>
+        driver.stop(ID, owner);
     const pause =
       (owner: string): Act =>
       (driver) =>
@@ -228,6 +232,7 @@ describe("the container driver, in every order", () => {
     };
 
     it.each([
+      { change: stop, before: ready, did: "stop", state: "stopped" },
       { change: pause, before: ready, did: "pause", state: "paused" },
       { change: resume, before: paused, did: "resume", state: "ready" },
     ])(

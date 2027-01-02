@@ -1,8 +1,7 @@
 import type { PanelFoundTask, PanelTaskBoard, PanelTaskRow } from "@infinitary/contracts";
 import {
   closedPastWeek,
-  NOW_GROUP_LABELS,
-  type NowGroup,
+  NOW_GROUP_TITLES,
   nowGroupOf,
   pinnedPastWeek,
   type taskStatusOf,
@@ -49,20 +48,11 @@ export type BoardColumn = (typeof BOARD_COLUMNS)[number];
  */
 export type BoardLane = "waiting" | BoardColumn | "dropped" | "earlier";
 
-export const BOARD_LANE_LABELS: Readonly<Record<BoardLane, string>> = {
-  ...(NOW_GROUP_LABELS as Record<NowGroup, string>),
-  get dropped() {
-    return m.nowPanelBoardLaneDropped();
-  },
-  get earlier() {
-    return m.nowPanelBoardLaneEarlier();
-  },
-};
-
-/** A lane's name led by a capital, "Waiting on you": the words are lowercase for the middle of a line. */
+/** A lane's name in the panel's language: the shared groups' own, and the board's two lists. */
 export function laneName(lane: BoardLane): string {
-  const label = BOARD_LANE_LABELS[lane];
-  return label.charAt(0).toUpperCase() + label.slice(1);
+  if (lane === "dropped") return m.nowPanelBoardLaneDropped();
+  if (lane === "earlier") return m.nowPanelBoardLaneEarlier();
+  return NOW_GROUP_TITLES[lane];
 }
 
 /** The Board view's columns, left to right: the work not yet done. Done, 7d is a list. */
@@ -156,8 +146,8 @@ export function boardLaneOf(task: PanelTaskRow, at: number): BoardLane | null {
  * alone. Priority is its own mark beside the key (`TaskPriorityMark`), never this word.
  */
 export function tileWordOf(task: PanelTaskRow, partOf: string | null): string {
-  if (task.status === "open" && task.flags.blocked) return "blocked";
-  if (task.status === "open" && task.flags.held) return "held";
+  if (task.status === "open" && task.flags.blocked) return m.nowPanelRowBlocked();
+  if (task.status === "open" && task.flags.held) return m.nowPanelRowHeld();
   // The list row's first-mate word (`wordOf`), so a tile says whose task it
   // is (the captain's answer on INF-8452's review: "Show it under Working,
   // marked first mate, Start off").

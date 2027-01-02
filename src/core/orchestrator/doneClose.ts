@@ -13,6 +13,7 @@ import { assignedToFirstmate } from "@shared/routingPolicy";
 import { appTool, inSeatCommands, seatTool } from "../axi/appToolWords";
 import { repairUnanswered } from "../batches/line";
 import type { ForgePull } from "../forge/forge";
+import { CLOSING_CARD_KEY, wordsCardFact } from "../storage/choiceLine";
 import { mergeResult } from "../storage/mergeReceipt";
 import type { TaskRecord } from "../storage/taskRecords";
 import { FIRSTMATE_TASK_CLOSE_WORDS } from "../tasks/firstmateTasks";
@@ -51,6 +52,8 @@ export type DoneCloseInput = {
    * are his: they pass every soft hold, and the close keeps them.
    */
   captainWords?: string;
+  /** The card whose own words those are, where the captain pressed its button (`HoldOverride.card`). */
+  captainWordsCard?: string;
   /**
    * The captain pressed Close as done on the task's record (INF-3169's
    * plan, piece 3): the close is the captain's, from the task card, and the press is
@@ -298,7 +301,14 @@ export class DoneClose {
       const closed = await this.closeWith(
         record,
         handle,
-        { why, carrier, words, evidence, fromRecord: input.fromRecord === true },
+        {
+          why,
+          carrier,
+          words,
+          wordsCard: input.captainWordsCard,
+          evidence,
+          fromRecord: input.fromRecord === true,
+        },
         read,
       );
       return lead ? { ...closed, text: `${lead}${closed.text}` } : closed;
@@ -732,7 +742,11 @@ export class DoneClose {
       data: {
         firstmateTask: true,
         ...(evidence ? { completionEvidence: evidence } : {}),
-        ...(words ? { captainWords: words } : {}),
+        ...(words
+          ? { captainWords: words, [CLOSING_CARD_KEY]: input.captainWordsCard ?? null }
+          : {}),
+        // With no evidence the line quotes the captain's words themselves.
+        ...(evidence ? {} : wordsCardFact(input.captainWordsCard)),
         ...(input.fromRecord ? { via: TASK_CARD_VIA } : {}),
       },
     });
@@ -790,6 +804,7 @@ export class DoneClose {
       why: DoneWhy | undefined;
       carrier: TaskRecord | undefined;
       words: string | undefined;
+      wordsCard: string | undefined;
       evidence: string | undefined;
       fromRecord: boolean;
     },
@@ -799,7 +814,9 @@ export class DoneClose {
     const { facts } = read;
     // A press on the record is the captain's own close, from the task card.
     const actor = fromRecord ? ("captain" as const) : ("firstmate" as const);
-    const byWord = words ? { captainWords: words, onWord: true } : {};
+    const byWord = words
+      ? { captainWords: words, [CLOSING_CARD_KEY]: asked.wordsCard ?? null, onWord: true }
+      : {};
     const recorded = {
       why: why ?? "word",
       deliveryFacts: facts,

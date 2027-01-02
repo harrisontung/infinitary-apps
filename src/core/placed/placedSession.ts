@@ -19,6 +19,7 @@ import { DeviceOutOfReachError } from "../connection/connection";
 import { orderFrameBytes } from "../connection/orderFrame";
 import { crewmateResume } from "../orchestrator/crewSession";
 import type { ServedInstructions, ServedState } from "../orchestrator/seat";
+import { noSpaceError } from "../session/noSpace";
 import {
   type ControlProfile,
   type ModelSession,
@@ -328,7 +329,8 @@ export class PlacedSession implements ModelSession {
           this.prompts.delete(orderId);
           // Refused with no turn begun there: no model read it, so a close hands its rows back.
           this.unreadPrompt = asked.turn === undefined;
-          reject(error instanceof Error ? error : new Error(String(error)));
+          const refused = error instanceof Error ? error : new Error(String(error));
+          reject(noSpaceError(refused.message) ?? refused);
         },
       );
     });
@@ -758,7 +760,7 @@ export class PlacedSession implements ModelSession {
             ? new UseOnRefusal(this.link.task)
             : event.unstarted
               ? new StoppedBeforeStartError()
-              : new Error(error),
+              : (noSpaceError(error) ?? new Error(error)),
         );
         return;
       }

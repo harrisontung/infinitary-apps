@@ -1,11 +1,29 @@
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, it, vi } from "vitest";
 import { commitWithoutParent } from "../../../tests/helpers/commitWithoutParent";
+import { insertTask, setup } from "../../../tests/helpers/prCiHarness";
+import { storyFixture } from "../../../tests/helpers/savedStory";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
+import { contains, landedUnder } from "../batches/combine";
+import { ownLanding } from "../batches/ownLanding";
+import { verifiedStackReplay } from "../batches/stackReplay";
+import { approvedChangeBase, stackedOnVersions } from "../orchestrator/baseFollow";
 import { appPathsFor } from "../paths";
+import { commitsLanded } from "../projectFiles/readFolder";
+import { underSignal } from "../session/requestLimit";
 import { nearestAncestor } from "./ancestry";
-import { git } from "./git";
+import { commitOf } from "./bundles";
+import {
+  isAncestor,
+  readChangeReading,
+  readFilesTree,
+  resolveCommit,
+  seededReviewBase,
+} from "./changeReading";
+import { git, unpushedPast } from "./git";
+import { stackedBase } from "./stackedBase";
+import { SEEDED_REF } from "./workspaceRefs";
 import { WorkspaceService } from "./workspaceService";
 
 vi.mock("../utilityQos", async (importOriginal) =>
@@ -23,6 +41,8 @@ vi.mock("./gitProcess", async (importOriginal) => {
     },
   };
 });
+
+vi.setConfig({ testTimeout: 20_000 });
 
 // INF-8988's approved part 1: with no batch version under it, the change
 // reading measures from where the version meets a freshly fetched default
@@ -137,10 +157,10 @@ it("starts about as many gits for a review's two readings among 131 recorded ver
 // INF-24312: the shared project folder is a partial clone that lost commits, and git asks the remote
 // for a missing one it is given by name in the middle of a read, for minutes where it is slow.
 it.each([
-  { remote: "lacks the lost commit", has: false, reached: true, downloads: 1 },
-  { remote: "cannot be reached", has: true, reached: false, downloads: 1 },
-  { remote: "still has the lost commit", has: true, reached: true, downloads: 1 },
-  { remote: "is never asked", has: true, reached: true, downloads: 0 },
+  { remote: "lacks the lost commit", has: false, reached: true },
+  { remote: "cannot be reached", has: true, reached: false },
+  { remote: "still has the lost commit", has: true, reached: true },
+  { remote: "is never asked", has: true, reached: true, never: true },
 ])(
   "keeps the other versions' answer in a partial clone whose remote $remote",
   async (at) => {
@@ -171,17 +191,186 @@ it.each([
 
     const log = join(scratchDir("lost-history-trace-"), "trace.json");
     vi.stubEnv("GIT_TRACE2_EVENT", log);
-    if (!at.downloads) vi.stubEnv("GIT_NO_LAZY_FETCH", "1");
+    if (at.never) vi.stubEnv("GIT_NO_LAZY_FETCH", "1");
     try {
       expect(await nearestAncestor(clone, head, [damaged, lost, ...versions])).toBe(under);
     } finally {
       vi.unstubAllEnvs();
     }
-    // Each download is a `git fetch` git starts itself: the search for the damaged version starts none.
+    // Each download is a `git fetch` git starts itself: no read here starts one.
     const downloads = readFileSync(log, "utf8")
       .split("\n")
       .filter((line) => line.includes('"event":"child_start"') && line.includes('"fetch"'));
-    expect(downloads).toHaveLength(at.downloads);
+    expect(downloads).toEqual([]);
   },
   15_000,
+);
+
+/**
+ * A project cloned with git's `filter`, as the home keeps one, beside a clone
+ * on another computer: `pushed` is a change the folder fetched, `unpushed`
+ * one only the other computer holds. Every ask the folder makes of origin
+ * adds a line to `asked`, then runs `first`. `attributes` is the project's
+ * own `.gitattributes`.
+ */
+async function partialClone(filter: string, first = "", attributes?: string) {
+  const root = scratchDir("change-reading-partial-");
+  const [origin, there, folder, asked] = ["origin", "there", "folder", "asked"].map((name) =>
+    join(root, name),
+  ) as [string, string, string, string];
+  await git(root, ["init", "-q", "--bare", "-b", "main", origin]);
+  for (const allowed of ["uploadpack.allowFilter", "uploadpack.allowAnySHA1InWant"])
+    await git(origin, ["config", allowed, "true"]);
+  await git(root, ["clone", "-q", origin, there]);
+  const commit = async (text: string) => {
+    writeFileSync(join(there, "totals.csv"), text);
+    await git(there, ["add", "--all"]);
+    await git(there, [
+      ...["-c", "user.name=Test", "-c", "user.email=test@example.com"],
+      ...["commit", "-q", "-m", "feat(export): add a month"],
+    ]);
+    return git(there, ["rev-parse", "HEAD"]);
+  };
+  if (attributes) writeFileSync(join(there, ".gitattributes"), attributes);
+  const main = await commit("November,47\n");
+  await git(there, ["push", "-q", "origin", "HEAD:main"]);
+  const pushed = await commit("November,47\nDecember,51\n");
+  await git(there, ["push", "-q", "origin", "HEAD:inf/december"]);
+  const unpushed = await commit("November,47\nDecember,52\n");
+  await git(root, [
+    "clone",
+    "-q",
+    "--no-checkout",
+    `--filter=${filter}`,
+    `file://${origin}`,
+    folder,
+  ]);
+  const stand = join(root, "upload-pack");
+  writeFileSync(stand, `#!/bin/sh\necho $$ >> '${asked}'\n${first}\nexec git-upload-pack "$@"\n`, {
+    mode: 0o755,
+  });
+  await git(folder, ["config", "remote.origin.uploadpack", stand]);
+  return { there, folder, asked, main, pushed, unpushed };
+}
+
+// A partial clone asks its remote for a commit it lacks, then reads through
+// every pack: the home's lookups of another computer's unpushed version ran
+// for 22 to 29 minutes (INF-25231), and a review's for over 70 (INF-25269).
+it("answers from disk for a version a partial clone lacks", async () => {
+  const { there, folder, asked, main, pushed, unpushed } = await partialClone("blob:none");
+  const workspace = new WorkspaceService(appPathsFor(scratchDir("infinitary-change-reading-")));
+  await git(folder, ["update-ref", SEEDED_REF, main]);
+  // The task runs on another computer: its story is measured before its branch is brought here.
+  const { forge, repos, service, tasks } = setup();
+  forge.change = null;
+  const { repo } = await repos.setup({ kind: "adopt", path: folder });
+  insertTask(tasks, {
+    ...{ repoId: repo.id, repoDir: folder, deviceId: "laptop" },
+    shape: { kind: "fix", into: "main" },
+  });
+  const record = tasks.list()[0];
+  if (!record) throw new Error("the task is seeded");
+
+  expect({
+    tree: await readFilesTree(folder, unpushed),
+    reading: await readChangeReading(folder, unpushed),
+    commit: await resolveCommit(folder, unpushed),
+    bundled: await commitOf(folder, unpushed),
+    holds: await isAncestor(folder, main, unpushed),
+    nearest: await nearestAncestor(folder, pushed, [unpushed, main]),
+    seeded: await seededReviewBase(folder, unpushed),
+    past: await unpushedPast(folder, unpushed, pushed),
+    under: await workspace.commitsUnder(folder, unpushed),
+    stacked: await stackedBase(folder, {
+      head: pushed,
+      main: "refs/remotes/origin/main",
+      fork: main,
+      versions: [{ head: unpushed }],
+    }),
+    contained: await contains(folder, pushed, unpushed),
+    landing: await ownLanding(folder, unpushed, "feat(export): add a month", main),
+    landedUnder: await landedUnder(folder, pushed, unpushed, main),
+    // A review's brief asks this of the commit the other computer counted the change from.
+    onReviewBase: await workspace.onReviewBase(folder, unpushed),
+    replayed: await verifiedStackReplay(
+      folder,
+      pushed,
+      { original: { head: unpushed, base: main }, steps: [{ head: pushed, base: main }] },
+      main,
+    ),
+    story: await service.publication.prepareStory(record.id, {
+      ...storyFixture(),
+      baseMeasured: true,
+      base: main,
+      head: unpushed,
+    }),
+    // A repair is measured from the version it was approved at, which may be elsewhere.
+    stackedOn: await stackedOnVersions(tasks, record, folder, unpushed, main),
+    approvedBase: await approvedChangeBase(folder, unpushed, main).catch(() => undefined),
+    landed: [
+      await commitsLanded(folder, unpushed),
+      await commitsLanded(folder, unpushed, main),
+      await commitsLanded(folder, pushed, main, unpushed),
+    ],
+  }).toEqual({
+    tree: null,
+    reading: null,
+    commit: null,
+    bundled: null,
+    holds: false,
+    nearest: main,
+    seeded: undefined,
+    past: undefined,
+    under: [],
+    stacked: main,
+    contained: false,
+    landing: undefined,
+    landedUnder: false,
+    onReviewBase: false,
+    replayed: false,
+    story: { said: expect.stringContaining("The code changed.") },
+    stackedOn: [],
+    approvedBase: undefined,
+    landed: [undefined, undefined, [pushed]],
+  });
+  expect(existsSync(asked)).toBe(false);
+
+  // A version it holds reads as in a full clone, its files still fetched as they are needed.
+  expect(await workspace.onReviewBase(folder, main)).toBe(true);
+  expect(await readFilesTree(folder, pushed)).toBe(await readFilesTree(there, pushed));
+  expect(await readChangeReading(folder, pushed)).toBe(await readChangeReading(there, pushed));
+  expect(existsSync(asked)).toBe(true);
+});
+
+it("reads a held version's files id from a clone that leaves out folders too", async () => {
+  const { there, folder, asked, pushed } = await partialClone("tree:0");
+  expect(await readFilesTree(folder, pushed)).toBe(await readFilesTree(there, pushed));
+  expect(existsSync(asked)).toBe(false);
+});
+
+it.each([
+  { fetching: "its files" },
+  // Which files to leave out is read first, from the project's own attributes.
+  { fetching: "its project's attributes", attributes: "*.lock linguist-generated\n" },
+])(
+  "stops a version's read while it fetches $fetching, once the home gives up on the request",
+  async ({ attributes }) => {
+    const { folder, asked, pushed } = await partialClone("blob:none", "exec sleep 60", attributes);
+    const request = new AbortController();
+    const read = underSignal(request.signal, () => readChangeReading(folder, pushed));
+    const gaveUp = expect(read).rejects.toThrow("the home gave up");
+    const remote = await vi.waitFor(
+      () => {
+        const line = readFileSync(asked, "utf8");
+        expect(line).toMatch(/^\d+\n$/);
+        return Number(line);
+      },
+      { timeout: 10_000 },
+    );
+    request.abort(new Error("the home gave up"));
+    await gaveUp;
+    await vi.waitFor(() => expect(() => process.kill(remote, 0)).toThrow("ESRCH"), {
+      timeout: 5_000,
+    });
+  },
 );

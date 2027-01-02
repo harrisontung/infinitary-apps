@@ -1,5 +1,6 @@
 import { type BrowserNode, type DrawnPiece, isFrame } from "@core/browser/outline";
 import type { HostBrowserBox } from "@core/host";
+import { namedScript } from "./namedScripts";
 
 /**
  * A task page's frames (docs/task-browser.md, "Frames"): the browser runs
@@ -465,11 +466,25 @@ export class PageFrames {
     return { x, y, chain };
   }
 
-  /** The frame whose element a session's document shows at a point of its view. */
-  private async frameIdAt(
+  /**
+   * The browser's own number for the element at a point of the page, by its
+   * hit test, when that is in the session given: none where another frame, or
+   * the page around that frame, is what the point shows.
+   */
+  async elementAt(
+    point: { x: number; y: number },
+    sessionId: string | undefined,
+  ): Promise<number | undefined> {
+    const { x, y, chain } = await this.at(point);
+    if (chain.at(-1)?.sessionId !== sessionId) return undefined;
+    return this.hit({ x, y }, sessionId).catch(() => undefined);
+  }
+
+  /** The element a session's document shows at a point of its view. */
+  private async hit(
     { x, y }: { x: number; y: number },
     sessionId: string | undefined,
-  ): Promise<string | undefined> {
+  ): Promise<number> {
     // The browser's hit test takes whole document coordinates, not the view's.
     const { cssLayoutViewport: view } = await this.send<{
       cssLayoutViewport: { pageX: number; pageY: number };
@@ -479,6 +494,15 @@ export class PageFrames {
       { x: Math.floor(x + view.pageX), y: Math.floor(y + view.pageY) },
       sessionId,
     );
+    return backendNodeId;
+  }
+
+  /** The frame whose element a session's document shows at a point of its view. */
+  private async frameIdAt(
+    point: { x: number; y: number },
+    sessionId: string | undefined,
+  ): Promise<string | undefined> {
+    const backendNodeId = await this.hit(point, sessionId);
     const { node } = await this.send<{ node: { frameId?: string } }>(
       "DOM.describeNode",
       { backendNodeId },
@@ -529,9 +553,7 @@ export class PageFrames {
       "Runtime.callFunctionOn",
       {
         objectId: object.objectId,
-        // i18n-exempt: a script the page runs
-        functionDeclaration:
-          "function () { this.ownerDocument.documentElement.getBoundingClientRect(); }",
+        functionDeclaration: namedScript("layOut"),
       },
       sessionId,
     );

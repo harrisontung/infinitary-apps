@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { createAccountStore } from "../models/accountStore";
 import type { PushedWindow } from "../quota/pushedQuota";
+import { PushedQuotaStore } from "../quota/pushedQuota";
 import { recordCutOff } from "../quota/spentAllowance";
 import { AntigravityHome } from "./antigravityHome";
 import { AntigravityAllowance, antigravityAccounts } from "./antigravityUsage";
@@ -208,7 +209,7 @@ describe("bounded formal verification: Antigravity multi-account read isolation"
           const snap = snapshotWithWeekly(accounts);
           home.connect(
             vault,
-            { replace: () => {} },
+            new PushedQuotaStore(),
             { latest: () => snap, refresh: async () => snap },
             (accountId, cutOff) => vault.noteCutOff(accountId, cutOff),
             { served, accountsDir },

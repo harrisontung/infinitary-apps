@@ -46,6 +46,8 @@ export type LateTaskFacts = Partial<
     | "cost"
     | "runsOn"
     | "place"
+    | "sandbox"
+    | "crewMove"
     | "computerMove"
   >
 > & {
@@ -195,6 +197,8 @@ export function startHomeTaskProtocol({
     },
     runsOn: (record) => late.runsOn?.(record),
     place: (record) => late.place?.(record),
+    sandbox: (record) => late.sandbox?.(record),
+    crewMove: (record) => late.crewMove?.(record),
     computerMove: (record) => late.computerMove?.(record) ?? {},
     startAttempt: (taskId) => tasks.starts.startAttemptOf(taskId),
     // The crewmate's solid on the orbit: the slot its newest routing chose.
@@ -241,6 +245,8 @@ export function attachCrewFacts(
 ): void {
   late.runsOn = (record) => supervisor.placement.runsOnFact(record);
   late.place = (record) => supervisor.placement.taskPlace(record);
+  late.sandbox = (record) => supervisor.placement.taskSandbox(record);
+  late.crewMove = (record) => supervisor.placement.crewMove(record);
   late.computerMove = (record) => ({
     ...supervisor.moves.computerMoveFacts(record),
     ...supervisor.moves.modelSwitchFacts(record),

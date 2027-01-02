@@ -21,7 +21,16 @@ import {
   showCard,
   shownCard,
 } from "./stack";
-import { HOME_NAME, inReach, type LinkSpeed, timesBack, twoComputers } from "./twoComputers";
+import {
+  changesTaken,
+  drawnAfter,
+  HOME_NAME,
+  inReach,
+  type LinkSpeed,
+  outOfReach,
+  timesBack,
+  twoComputers,
+} from "./twoComputers";
 import { pressKey, pressWindowKey } from "./windowKeys";
 
 /**
@@ -139,6 +148,7 @@ test("a card press is drawn before the link carries it, and is made once", async
     await test.step("one key puts every card aside, and pressed again before the answer brings each back in order", async () => {
       const every = () => pressWindowKey(view.app, "m", ["meta", "alt", "shift"]);
       await expectOrder(page);
+      const taken = await changesTaken(page);
       link.hold("to the home");
       await every();
       await expect(page.locator(SHOWN_ENTRY)).toHaveCount(0);
@@ -148,9 +158,12 @@ test("a card press is drawn before the link carries it, and is made once", async
       await expect(page.locator(SHOWN_ENTRY)).toHaveCount(0);
       expect(await atHome(home)).toEqual({ decision: "open", merge: "open", note: "open" });
       link.release();
-      await expect
-        .poll(() => atHome(home))
-        .toEqual({ decision: "aside", merge: "aside", note: "aside" });
+      // A card is put aside by its minus's own request, and brought back by another.
+      await taken({
+        "inf:cards:close": 2 * CARDS.length,
+        "inf:cards:minimize": CARDS.length,
+      });
+      expect(await atHome(home)).toEqual({ decision: "aside", merge: "aside", note: "aside" });
       await expect(page.locator(SHOWN_ENTRY)).toHaveCount(0);
       link.hold("to the home");
       await every();
@@ -281,6 +294,8 @@ test("a press that was not made brings its card back with the words, and none is
       link.hold("to the home");
       await button(page, MERGE, PRESSED).click();
       await expect(shownCard(page, MERGE)).toHaveCount(0);
+      // On its way once Undo is gone; a drop before that is card-undo's.
+      await expect(page.locator("[data-card-undo]")).toHaveCount(0);
       link.cut();
       link.release();
       await expect(shownCard(page, MERGE)).toBeVisible({ timeout: 30_000 });
@@ -301,6 +316,8 @@ test("a press that was not made brings its card back with the words, and none is
       await expect(reply.pictures).toHaveCount(1);
       await button(page, MERGE, PRESSED).click();
       await expect(shownCard(page, MERGE)).toHaveCount(0);
+      // Sent once Undo is gone; the list alone would drop it before that.
+      await expect(page.locator("[data-card-undo]")).toHaveCount(0);
       link.release();
       await expect(page.locator('[data-composer-notice="press"]')).toContainText(
         new CardChoiceUnavailableError("closed").message,
@@ -313,10 +330,7 @@ test("a press that was not made brings its card back with the words, and none is
     await test.step("out of reach, a press is refused where it is made and nothing lands afterwards", async () => {
       await showCard(page, NOTE);
       await two.without(async () => {
-        await expect(page.locator("[data-remote-control]")).toHaveAttribute(
-          "data-freshness",
-          "out-of-reach",
-        );
+        await outOfReach(page);
         await cardLeave(page).click();
         await expect(shownCard(page, NOTE)).toBeVisible();
         await expect(shownCard(page, NOTE)).toContainText(HOME_NAME);
@@ -339,30 +353,12 @@ const ROUNDS = 3;
 const PRESSES = 9;
 const legTitle = (index: number) => `Leg ${index + 1} of the survey`;
 
-/** Ms from the page hearing the press to the frame that no longer shows the card. */
-async function leavesAfter(page: Page, title: string, press: () => Promise<void>): Promise<number> {
-  const left = await page.evaluateHandle(
-    ({ shown, title }) => {
-      const drawn = () =>
-        document.querySelector(`${shown} section[aria-label=${JSON.stringify(title)}]`) !== null;
-      if (!drawn()) throw new Error(`${title} is not the shown card`);
-      return {
-        after: new Promise<number>((resolve) => {
-          const heard = (event: Event) => {
-            for (const kind of ["click", "keydown"]) removeEventListener(kind, heard, true);
-            const look = () =>
-              drawn() ? requestAnimationFrame(look) : resolve(performance.now() - event.timeStamp);
-            requestAnimationFrame(look);
-          };
-          for (const kind of ["click", "keydown"]) addEventListener(kind, heard, true);
-        }),
-      };
-    },
-    { shown: SHOWN_ENTRY, title },
+const leavesAfter = (page: Page, title: string, press: () => Promise<void>) =>
+  drawnAfter(
+    page.locator(":root"),
+    { selector: `${SHOWN_ENTRY} section[aria-label=${JSON.stringify(title)}]`, gone: true },
+    press,
   );
-  await press();
-  return left.evaluate(({ after }) => after);
-}
 
 test("a pressed card leaves within a tenth of a second on a distant link", {
   tag: PERF_TAG,

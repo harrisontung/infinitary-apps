@@ -2,6 +2,7 @@ import {
   PLAN_CRITIQUE_BRIEF_OPENING,
   PLAN_CRITIQUE_FINDINGS_OPENING,
 } from "../../../src/core/orchestrator/planCritiqueWords";
+import * as m from "../../../src/shared/i18n/messages.generated";
 import type { PlanCritiqueVerdict } from "../../../src/shared/planCritique";
 import type { Scenario } from "../mockProvider";
 import { answering } from "../providerRequest";
@@ -17,7 +18,8 @@ import { answering } from "../providerRequest";
 export const PLAN_CRITIQUE_MARKER = "plan it for critique:";
 export const PLAN_CRITIQUE_CARD_ID = "plan-meter-first-paint";
 export const PLAN_CRITIQUE_CARD_TITLE = "Plan: read the meter on its first paint";
-export const PLAN_CRITIQUE_APPROVE = "Build this plan";
+/** The plan's approval, in the app's words whatever its planner wrote. */
+export const PLAN_CRITIQUE_APPROVE = m.cardPlanApproveAndBuild();
 export const PLAN_CRITIQUE_REPORT =
   "The plan card is up: two parts, the read on first paint and its page in the docs.";
 
@@ -43,10 +45,10 @@ export const PLAN_CRITIQUE_PARTS = [
   },
 ];
 
+/** The planner's own buttons, which the app draws its four over. */
 export const PLAN_CRITIQUE_ACTIONS = [
-  { id: "approve", label: PLAN_CRITIQUE_APPROVE, default: true },
-  { id: "save", label: "Save and defer" },
-  { id: "abandon", label: "Abandon", declines: true },
+  { id: "build-it", label: "Build this plan", default: true },
+  { id: "leave", label: "Leave it as is" },
 ];
 
 /** The critic's typed verdict: one serious finding, one worth raising, each naming a part or a section. */

@@ -19,8 +19,8 @@ const NEXT_GROWTH_BYTES = 64 * 1024 ** 2;
 
 // Only a context made while the flag is on holds `gc`.
 setFlagsFromString("--expose-gc");
-/** Collects at once, on the caller's own turn. */
-export const collect = runInNewContext("gc") as () => void;
+/** Collects at once, on the caller's own turn: everything, or only the young space. */
+export const collect = runInNewContext("gc") as (options?: { type: "minor" }) => void;
 setFlagsFromString("--no-expose-gc");
 
 // Read as the module loads, before a test can fake either.

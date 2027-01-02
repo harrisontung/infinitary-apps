@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "dropped-record-gone-journeys",
+      "reason": "Tests only: the journeys that drop a task from its record wait for the window to close that record instead of pressing a Hide that may already be gone; nothing in the app changes."
+    }
+  ]
+}

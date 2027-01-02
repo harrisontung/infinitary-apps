@@ -132,10 +132,11 @@ export class FirstMates {
 
   /**
    * Keeps one more first mate, which this computer only controls, and shows
-   * it. Its grant lands in a folder of its own before the list names it, so a
+   * it, unless `show` is false: then the window stays as it is, and the
+   * list says it was never shown. Its grant lands in a folder of its own before the list names it, so a
    * save cut short leaves a folder no list names and the list as before.
    */
-  add(grant: DeviceGrant, at: number, name: string | null = null): string {
+  add(grant: DeviceGrant, at: number, name: string | null = null, show = true): string {
     const list = this.read();
     const id = randomUUID();
     const store = this.store(id);
@@ -143,8 +144,8 @@ export class FirstMates {
     store.join(grant, at, name);
     this.save({
       ...list,
-      shown: id,
-      entries: [...list.entries, { id, addedAt: at, shownAt: at }],
+      shown: show ? id : list.shown,
+      entries: [...list.entries, { id, addedAt: at, shownAt: show ? at : 0 }],
     });
     // A note of which first mate this computer left or was removed by no longer holds once it keeps another.
     this.primary().clearLeftWords();

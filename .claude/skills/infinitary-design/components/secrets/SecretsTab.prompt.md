@@ -13,6 +13,7 @@ Protected secrets counts the secrets kept on this computer and says the crew use
 On Linux, where any program the person runs can read the unlocked secret store, it says instead that the crew uses them only with the person's approval and that such a program can reach them.
 A badge appears only when something is wrong (storage locked, unavailable or needing recovery), beside a notice that says what to do; a working store says nothing about itself.
 Locked or unavailable, the notice offers Unlock or check again, and any message, such as an Unlock that left storage still locked, sits on its own full-width line under that button in `--warn`, never above the notice.
+Where that message says the copy of Infinitary is damaged, Download Infinitary sits under it as the notice's one primary button, since no Unlock opens Secrets in that copy; on the card asking for a secret it is a link in the warning, and Unlock loses its filled look.
 Needing recovery, the notice says Infinitary can no longer read what this computer keeps, so no use is allowed, and offers Recovery options, which opens Backup and restore, beside Start over.
 A muted line under the buttons, full width, says what Start over clears and that it cannot be undone.
 Start over asks for fresh system confirmation, then leaves an empty list with saved decisions and phone approvals cleared and history kept; it is never offered while the store works.

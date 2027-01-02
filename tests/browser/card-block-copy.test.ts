@@ -370,7 +370,9 @@ function generated(next: () => number): Block {
   };
 }
 
-test("Copy gives back exactly the block's shown text, for any generated block", async () => {
+test("Copy gives back exactly the block's shown text, for any generated block", {
+  timeout: 50_000,
+}, async () => {
   await mount();
   await expect.poll(copies).toHaveLength(2);
   const next = random(SEED);

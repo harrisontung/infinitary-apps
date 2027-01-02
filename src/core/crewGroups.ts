@@ -35,12 +35,13 @@ import { hostPlatform } from "./platform";
  * own while the others run again (`liftCrew`). A scope carries
  * `OOMPolicy=continue` where systemd takes it (253 and later; an older one
  * already behaves so), so a stopped program leaves its task's other programs
- * running.
+ * running, and `--expand-environment=no` where systemd takes it (254 and later),
+ * so the program receives the words it was given (#4009).
  *
  * Without a user systemd that delegates memory (a container, WSL without
  * systemd, an older system), or when systemd refuses the slice or a scope at
- * startup, nothing here applies and part 1's higher out-of-memory score alone
- * keeps the app running (`asTaskProgram`).
+ * startup or changes a program's words there, nothing here applies and part 1's
+ * higher out-of-memory score alone keeps the app running (`asTaskProgram`).
  */
 
 export const CREW_SLICE = "infinitary-crew.slice";
@@ -169,7 +170,20 @@ export type CrewGroupsOff =
   | "memory-not-delegated"
   | "no-systemd-run"
   | "slice-refused"
-  | "scope-refused";
+  | "scope-refused"
+  | "words-changed";
+
+/** The options of a scope that not every systemd takes. */
+type ScopeOptions = {
+  /** Whether systemd takes OOMPolicy on a scope; before version 253 it refuses. */
+  oomPolicy: boolean;
+  /**
+   * Whether `systemd-run` takes `--expand-environment=no`; before version 254 it
+   * refuses, and leaves a scope's words alone. From 258 it replaces `${name}`,
+   * `$$` and a leading `$name` in them unless told not to.
+   */
+  expandOption: boolean;
+};
 
 export type CrewGroups =
   | ({
@@ -180,9 +194,8 @@ export type CrewGroups =
       appFolder?: string;
       systemdRun: string;
       runtimeDir: string;
-      /** Whether systemd takes OOMPolicy on a scope; before version 253 it refuses. */
-      oomPolicy: boolean;
-    } & CrewCeiling)
+    } & ScopeOptions &
+      CrewCeiling)
   | { kind: "off"; why: CrewGroupsOff };
 
 /** What the detection reads and runs; tests and the lab give their own. */
@@ -351,24 +364,8 @@ async function detect(host: CrewHost): Promise<CrewGroups> {
     env,
   );
   if (!set.ok || !parent.ok) return { kind: "off", why: "slice-refused" };
-  // One scope started and ended proves every later start can make one. A
-  // systemd before 253 refuses OOMPolicy on a scope, and never stops a
-  // scope's other programs after one is stopped, so its scopes start without it.
-  let oomPolicy = true;
-  let probe = await host.run(
-    systemdRun,
-    [...scopeArgs(CREW_SLICE, "infinitary-probe", true), "true"],
-    env,
-  );
-  if (!probe.ok) {
-    oomPolicy = false;
-    probe = await host.run(
-      systemdRun,
-      [...scopeArgs(CREW_SLICE, "infinitary-probe", false), "true"],
-      env,
-    );
-  }
-  if (!probe.ok) return { kind: "off", why: "scope-refused" };
+  const options = await probeScope(host, env, systemdRun);
+  if (typeof options === "string") return { kind: "off", why: options };
   await watchCrewPressure(host, env, managerGroup);
   return {
     kind: "on",
@@ -376,9 +373,46 @@ async function detect(host: CrewHost): Promise<CrewGroups> {
     ...(appFolder ? { appFolder } : {}),
     systemdRun,
     runtimeDir,
-    oomPolicy,
+    ...options,
     ...ceiling,
   };
+}
+
+/** What each systemd takes on a scope, newest first: from 254, 253, and before. */
+const SCOPE_OPTIONS: ScopeOptions[] = [
+  { oomPolicy: true, expandOption: true },
+  { oomPolicy: true, expandOption: false },
+  { oomPolicy: false, expandOption: false },
+];
+
+/** One word of each form systemd replaces: whole, inside a word, and both. */
+// biome-ignore lint/suspicious/noTemplateCurlyInString: systemd's own forms, written literally
+const PROBE_WORDS = ["$$", "${HOME}", "$HOME", "a${HOME}b$$c"];
+
+/**
+ * The options this systemd takes, or why no scope serves. One scope that prints
+ * its words back unchanged proves every later start can make one and receives
+ * what it was given. Each try has a unit name of its own, since two copies of
+ * the app can start at once for one person.
+ */
+async function probeScope(
+  host: CrewHost,
+  env: NodeJS.ProcessEnv,
+  systemdRun: string,
+): Promise<ScopeOptions | "scope-refused" | "words-changed"> {
+  let why: "scope-refused" | "words-changed" = "scope-refused";
+  for (const options of SCOPE_OPTIONS) {
+    const unit = `infinitary-probe-${randomBytes(4).toString("hex")}`;
+    const probe = await host.run(
+      systemdRun,
+      [...scopeArgs(CREW_SLICE, unit, options), "printf", "%s\\n", ...PROBE_WORDS],
+      env,
+    );
+    if (!probe.ok) continue;
+    if (probe.out === PROBE_WORDS.map((word) => `${word}\n`).join("")) return options;
+    why = "words-changed";
+  }
+  return why;
 }
 
 /** What systemd-oomd holds a group to that is watched with no limit of its own, in percent. */
@@ -566,7 +600,7 @@ export async function endLift(slices: string[], host: CrewHost = localHost()): P
   });
 }
 
-function scopeArgs(slice: string, unit: string, oomPolicy: boolean): string[] {
+function scopeArgs(slice: string, unit: string, options: ScopeOptions): string[] {
   return [
     "--user",
     "--scope",
@@ -575,7 +609,8 @@ function scopeArgs(slice: string, unit: string, oomPolicy: boolean): string[] {
     `--slice=${slice}`,
     `--unit=${unit}`,
     // A program the kernel stops leaves the rest of its scope running.
-    ...(oomPolicy ? ["--property=OOMPolicy=continue"] : []),
+    ...(options.oomPolicy ? ["--property=OOMPolicy=continue"] : []),
+    ...(options.expandOption ? ["--expand-environment=no"] : []),
     "--",
   ];
 }
@@ -619,7 +654,7 @@ export function inTaskGroup(
   return {
     args: [
       groups.systemdRun,
-      ...scopeArgs(reliefSlice(taskSlice(owner)), unit, groups.oomPolicy),
+      ...scopeArgs(reliefSlice(taskSlice(owner)), unit, groups),
       file,
       ...args,
     ],

@@ -38,10 +38,12 @@ export const GOOGLE_REQUEST: RequiredAction = {
   completion: { kind: "manual", label: "I submitted it" },
 };
 
+/** The buttons the app draws on a plan card, by the ids it gives them. */
 const BUILD_ACTIONS = [
+  { id: "save-and-defer", label: "Save and defer" },
   { id: "abandon", label: "Abandon" },
-  { id: "defer", label: "Save and defer" },
-  { id: "build", label: "Approve and build", default: true },
+  { id: "critique", label: "Critique" },
+  { id: "approve", label: "Approve and build", default: true },
 ];
 
 function approvedPlan(input: {
@@ -69,7 +71,7 @@ function approvedPlan(input: {
     goal: `A plan for ${input.title.toLowerCase().replace(/^plan /, "")} that the captain can approve.`,
     outcome: input.outcome,
     resolution: {
-      action: "build",
+      action: "approve",
       answers: input.answers ?? [],
       offer: {
         title: input.cardTitle,
@@ -88,7 +90,7 @@ function approvedPlan(input: {
         event: "answer_task_closed",
         task: { id: "PLAN", key: "PLAN", title: input.title },
         card: { id: "card-PLAN-plan", title: input.cardTitle },
-        choice: { id: "build", label: "Approve and build", effect: null },
+        choice: { id: "approve", label: "Approve and build", effect: null },
         close: { status: "done", reason: "answered", actor: "captain" },
       },
     },
@@ -332,6 +334,7 @@ export const chainPlanCase = approvalCase(
  * The captain's Start on the build of the sign-in plan they saved with Save and defer, which the
  * captain chose to behave as Approve and build on that card: the captain-start wake names the
  * plan, and the first mate files its parts with start_plan instead of starting the build whole.
+ * An earlier version's save closed the plan and left that build; today's keeps the plan itself.
  */
 export const savedStartCase: ApprovalCase = (() => {
   const saved = approvedPlan({
@@ -374,7 +377,7 @@ export const savedStartCase: ApprovalCase = (() => {
       },
     }),
     tasks: {
-      PLAN: { ...plan, resolution: { ...(plan.resolution as NonNullable<EvalTask["resolution"]>), action: "defer" } },
+      PLAN: { ...plan, closedEarlier: true, resolution: { ...(plan.resolution as NonNullable<EvalTask["resolution"]>), action: "save-and-defer" } },
       SAVED,
     },
   };

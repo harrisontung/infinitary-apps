@@ -1,5 +1,4 @@
 import InfinitaryKit
-import LocalAuthentication
 import SwiftUI
 import UIKit
 
@@ -23,16 +22,7 @@ struct PhoneBrowserOpening: Identifiable, Equatable {
 
 extension PhoneBrowserGate {
     /// Face ID, a fingerprint or the passcode, asked afresh each time: no earlier answer is reused.
-    static let phone = PhoneBrowserGate {
-        let context = LAContext()
-        context.touchIDAuthenticationAllowableReuseDuration = 0
-        var problem: NSError?
-        guard context.canEvaluatePolicy(.deviceOwnerAuthentication, error: &problem) else {
-            return problem?.code == LAError.passcodeNotSet.rawValue ? .noLock : .no
-        }
-        let yes = (try? await context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: PhoneMessages.phoneBrowserConfirm())) == true
-        return yes ? .yes : .no
-    }
+    static let phone = PhoneBrowserGate { await ask(PhoneMessages.phoneBrowserConfirm()) }
 }
 
 extension ReadOnlySession {

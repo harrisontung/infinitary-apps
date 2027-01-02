@@ -36,6 +36,7 @@ import {
 import type { DeviceSignIns } from "@shared/signIns";
 import type { DeviceTailscale, TailscaleStatus } from "@shared/tailscale";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { sendForAnswer } from "../app/predictedCards";
 import "../accounts/connectChips.css";
 import { useShellStore } from "../app/store";
 import { isView, updateThereWords } from "../devices/viewWords";
@@ -139,14 +140,18 @@ export function DevicesTab() {
   const thisMac = useShellStore((s) => s.thisMac);
   // Several first mates kept: Your first mates leads, with Leave on the shown row.
   const several = useShellStore((s) => switches(s.firstMates));
-  if (remoteOff) return <HomeDevicesTab remoteOff />;
+  if (remoteOff)
+    return (
+      <>
+        {/* It says why this computer can show no other first mate. */}
+        {!isView(thisMac) && <FirstMatesSection />}
+        <HomeDevicesTab remoteOff />
+      </>
+    );
   if (!isView(thisMac)) {
     return (
       <>
-        {/* Another first mate is reached as its window, a kind the list may leave out. */}
-        {policy && (!remoteAllows || remoteAllows.includes("computer-windows")) && (
-          <FirstMatesSection />
-        )}
+        {policy && <FirstMatesSection />}
         <HomeDevicesTab
           policyPending={!policy}
           policyFailed={failed}
@@ -557,7 +562,9 @@ function HomeDevicesTab({
         else if (when === "when-back") await edits.removeWhenBack(deviceId);
         else
           await during(`remove:${deviceId}`, async () => {
-            await window.infinitary.devices.remove(deviceId, when).finally(refresh);
+            await sendForAnswer(() => window.infinitary.devices.remove(deviceId, when)).finally(
+              refresh,
+            );
           });
       } catch (caught) {
         setProblem(caught instanceof Error ? caught.message : m.settingsDevicesRemoveFailed());
@@ -842,6 +849,14 @@ function HomeDevicesTab({
     }
     setAskingAddress(true);
   }, [cancelWorkerUpdate, keepTyped]);
+  // A first mate's setup linked here instead: the form opens with what was typed there.
+  const addAsked = useShellStore((s) => s.computerAdd);
+  useEffect(() => {
+    if (!addAsked) return;
+    useShellStore.setState({ computerAdd: null });
+    openAddressForm();
+    if (addAsked.address && !useAddTry.getState().underWay) keepTyped(addAsked.address);
+  }, [addAsked, openAddressForm, keepTyped]);
 
   // Fix it: the Mac's window checks its work again, and its row says what it found.
   const fixWork = useCallback(

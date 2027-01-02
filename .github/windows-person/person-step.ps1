@@ -61,12 +61,18 @@ function Show-Output {
     $script:shown = $file.Position
   } finally { $file.Dispose() }
 }
+# Get-ScheduledTask reads every task to find one, and fails when a program in the
+# step deletes another meanwhile. Task Scheduler's own interface reads this one alone.
+$scheduler = New-Object -ComObject Schedule.Service
+$scheduler.Connect()
+$tasks = $scheduler.GetFolder('\')
+$running = 4
 $idle = 0
 while (-not (Test-Path -LiteralPath $codeFile)) {
   Show-Output
   Start-Sleep -Milliseconds 500
   # A task that ended, or never started, writes no code.
-  if ((Get-ScheduledTask -TaskName $task).State -eq 'Running') { $idle = 0 } else { $idle++ }
+  if ($tasks.GetTask($task).State -eq $running) { $idle = 0 } else { $idle++ }
   if ($idle -ge 40) {
     Show-Output
     "::error title=The step never ran as the standard person::Task Scheduler answered $((Get-ScheduledTaskInfo -TaskName $task).LastTaskResult)."

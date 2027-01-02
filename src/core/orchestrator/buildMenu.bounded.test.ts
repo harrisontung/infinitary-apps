@@ -23,6 +23,7 @@ import { describe, expect, it, vi } from "vitest";
 import { fakeCrewTimersEachTest, tick } from "../../../tests/helpers/crewHarness";
 import { freshDatabase } from "../../../tests/helpers/database";
 import { plannerWithPlanCard } from "../../../tests/helpers/planCards";
+import { freeSpentMemory } from "../../../tests/helpers/spentMemory";
 import type { CrewMachines } from "../placed/crewMachines";
 import { formatServedLocalTime } from "../prompts/timeZone";
 import { ScheduleStore } from "../storage/scheduleStore";
@@ -160,7 +161,7 @@ async function approve(
     started.push({ id, at: Date.now(), found: settingsOf(h, h.tasks.get(id)) });
   }) as never);
   vi.setSystemTime(PRESSED_AT);
-  h.supervisor.cardActions.act(h.plan.id, "build", "chrome", {
+  h.supervisor.cardActions.act(h.plan.id, "approve", "chrome", {
     answers: [],
     ...(picks ? { buildSettings: picks } : {}),
   });
@@ -234,6 +235,10 @@ describe("an approval's settings on every build it files", () => {
                     );
                 }
                 expect(startsOf("library-bump"), `before its event ${where}`).toEqual([]);
+                // A spy or a timer left behind keeps the whole home of the case that set it.
+                vi.restoreAllMocks();
+                vi.clearAllTimers();
+                await freeSpentMemory();
               }
       }, 60_000);
 

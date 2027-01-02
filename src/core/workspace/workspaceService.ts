@@ -1,10 +1,7 @@
-import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { existsSync, readdirSync } from "node:fs";
 import { mkdir, realpath, rm } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
-import { promisify } from "node:util";
-import type { UnremovedMounts } from "@shared/folderMounts";
 import type { FolderRefreshRefusal } from "@shared/folderRefresh";
 import type { KnownForgeHost } from "@shared/forge";
 import * as m from "@shared/i18n/messages.generated";
@@ -13,13 +10,16 @@ import { SaidError } from "@shared/i18n/saidError";
 import type { ProjectFileChange, ProjectSettingChange } from "@shared/projectFiles";
 import { cutText } from "@shared/textCut";
 import { COMMITS_UNDER_READ, type SinceRead } from "@shared/work";
-import type { ChangeOnBatch, OwnEarlierAt } from "@shared/workCopies";
-import { retireCopy } from "../computers/copies";
+import type { ChangeOnBatch, CopyHooks, OwnEarlierAt } from "@shared/workCopies";
+import { type CopyRetirement, retireCopy } from "../computers/copies";
 import { homeCopies } from "../computers/homeCopies";
+import { holdsNoFiles } from "../files/holdsNoFiles";
 import { refuseMounts } from "../folderMounts";
 import { hostEnv } from "../hostEnv";
 import type { AppPaths } from "../paths";
 import { processRoots } from "../placed/processRoots";
+import { hostPlatform } from "../platform";
+import { startProgramInline } from "../programThread";
 import { projectFolderChanges } from "../projectFiles/readFolder";
 import { renameUnlocking } from "../removePastRefusals";
 import { atUtilityQos } from "../utilityQos";
@@ -29,22 +29,27 @@ import {
   defaultBranchName,
   isAncestor,
   readChangeReading,
+  readFilesTree,
   resolveCommit,
   reviewDiffBase,
 } from "./changeReading";
 import { CLONE_SETTINGS_FOLDER } from "./cloneSettings";
+import { readCopyHooks } from "./copyHooks";
 import { CopyInUse, renameRefusal } from "./copyInUse";
 import { forgetCopy } from "./copyNote";
 import { DefaultRepo } from "./defaultRepo";
 import { deleteTree, removeInPlace } from "./deleteTree";
 import {
+  askCleanup,
+  askRemotesCleanup,
   git,
   gitFailure,
   inheritWorktreeRemotes,
-  readFilesTree,
+  NO_LAZY_FETCH,
   releaseTaskRemote,
   taskRemoteName,
 } from "./git";
+import { KeptReadings } from "./keptReadings";
 import { saveKeptCommit } from "./keptSave";
 import { batchCountBase, countChangeLines, type LineTotals } from "./lineCount";
 import { linkOutOf, NODE_MODULES_LEADS_OUT } from "./linkOut";
@@ -62,14 +67,22 @@ import {
   copyToCleanUp,
   type FolderLeft,
   folderAtCopy,
+  historyUnread,
   holds,
   type MovedCopyEnd,
   markCopy,
   removeLeftBranch,
 } from "./ownCopy";
-import { PNPM_NOT_FOUND, type PnpmCommand, pnpmCommand } from "./pnpmCommand";
+import {
+  PNPM_NOT_FOUND,
+  PNPM_UNATTENDED,
+  PNPM_WHOLE_INSTALL,
+  type PnpmCommand,
+  pnpmCommand,
+} from "./pnpmCommand";
 import { ReviewBases } from "./reviewBases";
 import { changedPaths, readBranchHead, readSince } from "./reviewRevision";
+import { type ScriptShell, scriptShell } from "./scriptShell";
 import { MergeSigner } from "./signedMerge";
 import { type ApprovedVersion, stackedBase } from "./stackedBase";
 import { type DispatchBase, type DispatchBaseOptions, StartBases } from "./startBases";
@@ -98,8 +111,9 @@ import {
   makeTaskClone,
   repositoryAt,
   syncTaskClone,
+  takeCloneAway,
 } from "./taskClone";
-import { taskCloneAt } from "./taskCloneFile";
+import { keptCloneAt, taskCloneAt } from "./taskCloneFile";
 import { trackedIntegrationRefs } from "./trackedIntegrationRefs";
 import {
   assertCheckoutRoot,
@@ -123,8 +137,6 @@ import {
 } from "./worktreePool";
 import { isRenewed } from "./worktreeRegistration";
 import { WorktreeSeeds, type WorktreeSeedsOptions } from "./worktreeSeeds";
-
-const execFileAsync = promisify(execFile);
 
 /**
  * The work substrate (decision D-8): crewmates operate on git repos,
@@ -179,10 +191,14 @@ export type WorktreeAcquisition = {
  * attempt missed, not at all because the repo has no pnpm lockfile, or a
  * failure the crewmate can still recover from itself.
  */
-export type DependencyInstall =
+export type DependencyInstall = (
   | { outcome: "skipped" }
   | { outcome: "offline" | "online"; ms: number }
-  | { outcome: "failed"; ms: number; error: string };
+  | { outcome: "failed"; ms: number; error: string }
+) & {
+  /** The Git hooks that run in the copy once the install is over; absent when none were read. */
+  hooks?: CopyHooks;
+};
 
 /**
  * The folders a workspace keeps working copies in: the app's own here, and
@@ -257,7 +273,7 @@ export {
  */
 export type WorktreeRetirement =
   | { outcome: "removed"; kept: KeptWork | null; left?: true }
-  | { outcome: "kept"; reason: string; mounts?: UnremovedMounts; inUse?: true };
+  | Extract<CopyRetirement, { outcome: "kept" }>;
 
 /**
  * Where a repair works while its project's folder is missing (INF-572): the
@@ -282,6 +298,7 @@ export class WorkspaceService {
   private readonly reviewBases: ReviewBases;
   private readonly defaultRepo: DefaultRepo;
   private readonly managedCheckout: ManagedCheckout;
+  private readonly readings = new KeptReadings();
 
   constructor(
     private readonly paths: WorkspacePaths,
@@ -316,14 +333,24 @@ export class WorkspaceService {
    * that is there (`pnpmCommand`).
    * A copy whose node_modules links outside it is left alone: pnpm would
    * write and delete in that other folder, which no one asked for here.
+   * The project's own scripts run as in a person's install, since they set
+   * up its Git hooks and a hook installer skips itself under CI (#2875);
+   * what then runs in the copy is answered beside the outcome, for every
+   * project, one the app installs nothing for included.
    * Never throws: a failed install is an outcome the caller records.
    * `runsHere`: the commands of the task whose clone this is run on this
    * computer, as those of one that left its cloud sandbox may.
    */
   async installDependencies(cwd: string, runsHere = false): Promise<DependencyInstall> {
     // What this computer installs is for its own system, and is a command of the task's run outside its container.
-    if ((taskCloneAt(cwd) && !runsHere) || !existsSync(join(cwd, "pnpm-lock.yaml")))
-      return { outcome: "skipped" };
+    if (taskCloneAt(cwd) && !runsHere) return { outcome: "skipped" };
+    const install = await this.runInstall(cwd);
+    const hooks = await readCopyHooks(cwd);
+    return hooks ? { ...install, hooks } : install;
+  }
+
+  private async runInstall(cwd: string): Promise<DependencyInstall> {
+    if (!existsSync(join(cwd, "pnpm-lock.yaml"))) return { outcome: "skipped" };
     const started = Date.now();
     try {
       if ((await linkOutOf(cwd)) !== null)
@@ -332,29 +359,34 @@ export class WorkspaceService {
       return { outcome: "failed", ms: Date.now() - started, error: installError(caught) };
     }
     const env: NodeJS.ProcessEnv = {
-      ...hostEnv({ CI: "true" }),
+      ...hostEnv(),
       ...(this.options.searchPath ? { PATH: this.options.searchPath } : {}),
       // Corepack 0.26 through 0.31 (Node 22.14 ships 0.31) writes
       // `packageManager` into a package.json that lacks it, an edit to the
       // task's branch; a corepack-enabled pnpm runs through corepack too.
       COREPACK_ENABLE_AUTO_PIN: "0",
+      ...PNPM_WHOLE_INSTALL,
     };
     const pnpm: PnpmCommand | null = this.options.pnpm
       ? [this.options.pnpm]
       : await pnpmCommand(env);
     if (!pnpm) return { outcome: "failed", ms: Date.now() - started, error: PNPM_NOT_FOUND };
-    const base = ["install", "--frozen-lockfile"];
+    let shell: ScriptShell | undefined;
     try {
-      await this.pnpm(pnpm, cwd, [...base, "--offline"], env);
-      return { outcome: "offline", ms: Date.now() - started };
-    } catch {
-      // The shared store lacks something: fetch it.
-    }
-    try {
+      shell = await scriptShell(cwd, (words) => this.pnpm(pnpm, cwd, words, env));
+      const base = ["install", "--frozen-lockfile", ...PNPM_UNATTENDED, ...shell.args];
+      try {
+        await this.pnpm(pnpm, cwd, [...base, "--offline"], env);
+        return { outcome: "offline", ms: Date.now() - started };
+      } catch {
+        // The shared store lacks something: fetch it.
+      }
       await this.pnpm(pnpm, cwd, base, env);
       return { outcome: "online", ms: Date.now() - started };
     } catch (caught) {
       return { outcome: "failed", ms: Date.now() - started, error: installError(caught) };
+    } finally {
+      await shell?.done();
     }
   }
 
@@ -363,20 +395,29 @@ export class WorkspaceService {
     cwd: string,
     args: string[],
     env: NodeJS.ProcessEnv,
-  ): Promise<void> {
+  ): Promise<string> {
     const [file, ...words] = pnpm;
     // An install links thousands of files and may build native modules:
     // below the UI, with everything it starts (../utilityQos.ts).
     const command = atUtilityQos(file, [...words, ...args]);
-    const install = execFileAsync(command.file, command.args, {
+    const run = startProgramInline({
+      ...command,
       cwd,
-      timeout: this.options.installTimeoutMs ?? INSTALL_TIMEOUT_MS,
-      maxBuffer: 16 * 1024 * 1024,
       env,
+      maxBuffer: 16 * 1024 * 1024,
+      limitMs: this.options.installTimeoutMs ?? INSTALL_TIMEOUT_MS,
+      // pnpm waits for a script its own stop does not reach, such as one a shell runs beside others.
+      ownGroup: hostPlatform() !== "win32",
+      // Whatever reads this input would hold the install to its limit on an open pipe (`scriptShell`).
+      input: "",
     });
-    const { child } = install;
-    if (child.pid !== undefined) child.once("exit", processRoots.addOwnWork(child.pid));
-    await install;
+    const unmark = run.pid === undefined ? undefined : processRoots.addOwnWork(run.pid);
+    const end = await run.ended;
+    unmark?.();
+    // pnpm 10 and 11 can end with exit code 0 when the limit stops them (`installError` reads `killed`).
+    if (end.code === 0 && !end.stopped && !end.over) return end.stdout;
+    const failure = end.error ?? new Error(`Command failed: pnpm\n${end.stderr}`);
+    throw Object.assign(failure, { stderr: end.stderr, killed: end.stopped });
   }
 
   /**
@@ -564,14 +605,22 @@ export class WorkspaceService {
         defaultBranch,
         this.options.workingBranch?.(repoDir),
       );
-      const listed = await git(repoDir, [
-        "rev-list",
-        "--topo-order",
-        `--max-count=${COMMITS_UNDER_READ}`,
-        `${headSha}^@`,
-        `^${base}`,
-      ]);
-      return listed.split("\n").filter(Boolean);
+      const tip = await resolveCommit(repoDir, base);
+      if (!tip) return [];
+      return await this.readings.take(repoDir, headSha, { above: tip }, async () => {
+        const listed = await git(
+          repoDir,
+          [
+            "rev-list",
+            "--topo-order",
+            `--max-count=${COMMITS_UNDER_READ}`,
+            `${headSha}^@`,
+            `^${tip}`,
+          ],
+          { env: NO_LAZY_FETCH },
+        );
+        return listed.split("\n").filter(Boolean);
+      });
     } catch {
       return [];
     }
@@ -597,34 +646,65 @@ export class WorkspaceService {
     /** Those of `batchBases` that carried the change's own earlier versions (`batchCountBase`). */
     ownEarlier: readonly OwnEarlierAt[] = [],
   ): Promise<ChangeLineCount | null> {
-    if (!(await resolveCommit(repoDir, headSha))) return null;
+    if (!(await this.readings.holds(repoDir, headSha))) return null;
     try {
-      const main = await reviewDiffBase(
+      const main = await resolveCommit(
         repoDir,
-        defaultBranch,
-        this.options.workingBranch?.(repoDir),
+        await reviewDiffBase(repoDir, defaultBranch, this.options.workingBranch?.(repoDir)),
       );
-      const batch = await nearestAncestor(repoDir, headSha, batchBases);
-      const under = batch
-        ? await batchCountBase(repoDir, { batch, head: headSha, main, ownEarlier })
-        : undefined;
-      const base = await stackedBase(repoDir, {
+      if (!main) return null;
+      const approved = typeof builtOn === "string" ? [{ head: builtOn }] : builtOn;
+      const batches = await this.readings.here(repoDir, batchBases);
+      const here = await this.readings.here(
+        repoDir,
+        approved.flatMap(({ head, landed }) => (landed ? [head, landed] : [head])),
+      );
+      // A commit that is not in this clone has no part in the count, until it arrives.
+      const from = {
         head: headSha,
         main,
-        fork: await git(repoDir, ["merge-base", main, headSha]),
-        ...(under ? { batch: under.base } : {}),
-        versions: typeof builtOn === "string" ? [{ head: builtOn }] : builtOn,
-      });
-      const lines = await countChangeLines(repoDir, base, headSha);
-      return {
-        base,
-        ...(under?.ownLeftIn ? { ownLeftIn: true } : {}),
-        ...lines,
-        ...(await projectFolderChanges(repoDir, base, headSha)),
+        batchBases: batchBases.filter((version) => batches.has(version)),
+        ownEarlier: ownEarlier.filter(({ version }) => batches.has(version)),
+        versions: approved.flatMap(({ head, landed }) =>
+          here.has(head) ? [landed && here.has(landed) ? { head, landed } : { head }] : [],
+        ),
       };
+      return await this.readings.take(repoDir, headSha, from, () =>
+        this.countedLines(repoDir, from),
+      );
     } catch {
       return null;
     }
+  }
+
+  private async countedLines(
+    repoDir: string,
+    from: {
+      head: string;
+      main: string;
+      batchBases: readonly string[];
+      ownEarlier: readonly OwnEarlierAt[];
+      versions: readonly ApprovedVersion[];
+    },
+  ): Promise<ChangeLineCount> {
+    const { head, main, ownEarlier, versions } = from;
+    const batch = await nearestAncestor(repoDir, head, from.batchBases);
+    const under = batch
+      ? await batchCountBase(repoDir, { batch, head, main, ownEarlier })
+      : undefined;
+    const base = await stackedBase(repoDir, {
+      head,
+      main,
+      fork: await git(repoDir, ["merge-base", main, head]),
+      ...(under ? { batch: under.base } : {}),
+      versions,
+    });
+    return {
+      base,
+      ...(under?.ownLeftIn ? { ownLeftIn: true } : {}),
+      ...(await countChangeLines(repoDir, base, head)),
+      ...(await projectFolderChanges(repoDir, base, head)),
+    };
   }
 
   /** The ref a review measures from with a working branch set (`ReviewBases.workingReviewBase`). */
@@ -760,7 +840,14 @@ export class WorkspaceService {
     }
     let leftover = place.place === "take" ? place.source : null;
     const unindexed = place.place === "take" && place.unindexed;
-    if (place.place === "clear") await removeInPlace(cwd);
+    if (place.place === "clear") {
+      // Nobody can tell whose files a folder with no history holds: the task's own copy reads so too once its `.git` is gone.
+      if (!holdsNoFiles(cwd)) {
+        await refuseMounts(cwd);
+        throw historyUnread(cwd);
+      }
+      await removeInPlace(cwd);
+    }
     if (leftover === "pool" && !(await isRenewed(cwd))) {
       // Handed over by a version that kept the closed task's git settings; the switch it waits for would lose nothing, so neither does this.
       await this.discardDir(cwd);
@@ -1035,17 +1122,20 @@ export class WorkspaceService {
    * comes (`landInTurn`). `onSigning` hears that the person's signing
    * program is about to be asked, in a project that signs its commits.
    */
-  landTaskWork(
+  async landTaskWork(
     workspace: TaskWorkspace & { authored?: { head: string; subject: string; body: string } },
     beforeDispatch?: (head?: string) => string | undefined,
     onSigning?: () => void,
   ): Promise<{ mode: "fast-forward" | "merge"; into: string; landed?: LocalLanding }> {
     const signer = new MergeSigner(workspace.repoDir, onSigning, this.options.signingWaitMs);
-    return landInTurn(
+    const land = await landInTurn(
       workspace.repoDir,
       () => this.landTaskWorkNow(workspace, signer, beforeDispatch),
       this.options.heldLockWaitMs,
     );
+    // A project that lands its work here can have no remote, so no fetch would ever ask.
+    if (land.landed) askCleanup(workspace.repoDir);
+    return land;
   }
 
   private async landTaskWorkNow(
@@ -1143,8 +1233,9 @@ export class WorkspaceService {
    * ref, `trackedIntegrationRefs`) nor are in `kept`. Without `strict`, a
    * missing worktree or branch counts as nothing to lose, so a discard can
    * still clean up the bookkeeping. Naming `kept`, null included, is a
-   * removal's last reading, so it also refuses, with `CopyHoldsUnreadFiles`,
-   * a container's copy with files that can be neither read nor kept.
+   * removal's last reading, so it also refuses, with `CopyHoldsUnreadFiles`
+   * or `CopyHoldsRepositories`, a container's copy with work that can be
+   * neither read nor kept.
    */
   async taskWorkStatus(
     workspace: TaskWorkspace,
@@ -1166,6 +1257,23 @@ export class WorkspaceService {
       };
     }
     return unmergedWork(workspace, ["HEAD", ...mainLine], options);
+  }
+
+  /**
+   * The commits of a task that never merged, by `taskWorkStatus`'s rule, of
+   * one whose folder is not there to read. Throws when they cannot be
+   * counted, where `taskWorkStatus` without `strict` answers none.
+   */
+  async unlandedWithNoFolder(
+    repoDir: string,
+    taskId: string,
+    work: { branch: string; tips: string[] },
+  ): Promise<number> {
+    const mainLine = await trackedIntegrationRefs(
+      { taskId, repoDir, branch: work.branch, cwd: "" },
+      this.options.workingBranch?.(repoDir, taskId || undefined),
+    );
+    return countCommits(repoDir, work.tips, ["HEAD", ...mainLine]);
   }
 
   /**
@@ -1208,7 +1316,13 @@ export class WorkspaceService {
     console.warn(
       `[workspace] kept ${workspace.cwd}: ${inUse ? "it is in use" : "its work could not be saved"}: ${reason}`,
     );
-    return { outcome: "kept", reason, ...(inUse ? { inUse } : {}) };
+    const refusal = retired.outcome === "kept" ? retired.refusal : undefined;
+    return {
+      outcome: "kept",
+      reason,
+      ...(refusal ? { refusal } : {}),
+      ...(inUse ? { inUse } : {}),
+    };
   }
 
   /**
@@ -1268,6 +1382,9 @@ export class WorkspaceService {
     }
     const parents = [...new Set([...tips, earlier].filter(Boolean))].flatMap((sha) => ["-p", sha]);
     const sha = await saveKeptCommit(workspace, { tree, parents, ref, unlandedCommits, dirty });
+    // A project none of whose work ever lands would otherwise be asked for by nothing.
+    askCleanup(repoDir);
+    askRemotesCleanup(repoDir);
     return { ref, sha, dirty, unlandedCommits };
   }
 
@@ -1379,9 +1496,8 @@ export class WorkspaceService {
     await letGoOf(workspace.cwd);
     await refuseMounts(workspace.cwd);
     if ((await folderAtCopy(workspace)) === "foreign") return this.leaveFolder(workspace, options);
-    if (taskCloneAt(workspace.cwd)) {
-      await this.takeFromPath(workspace.cwd);
-      await forgetTaskClone(workspace.cwd);
+    if (keptCloneAt(workspace.cwd)) {
+      await takeCloneAway(workspace.cwd, () => this.takeFromPath(workspace.cwd));
     } else if (!(await this.parkInPool(workspace))) {
       if (dirname(resolve(workspace.cwd)) === resolve(this.paths.worktreesDir)) {
         await this.takeFromPath(workspace.cwd);
@@ -1420,7 +1536,11 @@ export class WorkspaceService {
     // i18n-exempt: a log line
     console.warn(`[workspace] left ${cwd}: it is not the task's own copy`);
     await forgetReplacedClone(cwd);
-    if (!keepBranch && branch) {
+    if (keepBranch) {
+      // Git's notes on the copy that stood there still hold the branch, and
+      // git refuses to replace a branch a working copy holds.
+      await pruneWorktrees(repoDir);
+    } else if (branch) {
       const gone = await removeLeftBranch(repoDir, branch).catch(() => false);
       if (gone) await releaseTaskRemote(repoDir, branch).catch(() => undefined);
     }
@@ -1649,7 +1769,8 @@ function installError(caught: unknown): string {
   const lines = `${failure.stderr ?? ""}\n${failure.message ?? ""}`
     .split("\n")
     .map((line) => line.trim())
-    .filter(Boolean);
+    // Node's own warning about pnpm 9 says "errors", ahead of what failed.
+    .filter((line) => line && !line.includes("DeprecationWarning"));
   const reason = lines.find((line) => /ERR_|error/i.test(line)) ?? lines.at(-1) ?? "unknown error";
   return reason.length > 200 ? `${cutText(reason, 200)}...` : reason;
 }

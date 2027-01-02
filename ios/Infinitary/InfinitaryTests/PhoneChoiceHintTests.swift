@@ -4,23 +4,35 @@ import XCTest
 @testable import InfinitaryKit
 
 /// The captain, on the plan that gave each choice its line: "we can have a tooltip per button that has what the "a line per
-/// button" has". Each button of a card gives VoiceOver its own line as its hint, a card without lines gives none, and a
-/// review button's chevron, which opens the model menu and presses nothing, gives none either.
+/// button" has". Each button of a card gives VoiceOver its own line as its hint, a card without lines gives none, and the
+/// chevron of a button with a menu, which opens the menu and presses nothing, gives none either.
 @MainActor
 final class PhoneChoiceHintTests: XCTestCase {
     func testAReviewButtonHintsWhatFollowsItsPress() throws {
         let line = "Another model looks for problems in this plan."
-        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
-        let window = UIWindow(windowScene: scene)
-        window.rootViewController = UIHostingController(rootView: PhoneReviewSplit(
+        try verifyHint(line, press: "card-action-critique", chevron: "review-model-critique", on: PhoneReviewSplit(
             id: "critique", label: "Critique", follows: line, kind: .secondary, armed: false, sending: false, keys: false,
             pick: nil, read: { .null }, choose: { _ in }, press: {}
         ))
+    }
+
+    func testAPlansApprovalHintsWhatFollowsItsPress() throws {
+        let line = "Files both parts. The second waits for the first to merge."
+        try verifyHint(line, press: "card-action-approve", chevron: "build-menu-approve", on: PhoneBuildSplit(
+            id: "approve", label: "Approve and build", follows: line, kind: .primary, armed: false, sending: false, keys: false,
+            picks: nil, read: { .null }, choose: { _ in }, press: {}
+        ))
+    }
+
+    private func verifyHint(_ line: String, press: String, chevron: String, on split: some View) throws {
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        window.rootViewController = UIHostingController(rootView: split)
         window.makeKeyAndVisible()
         defer { window.isHidden = true }
         window.layoutIfNeeded()
-        XCTAssertEqual(button("card-action-critique", in: window)?.accessibilityHint, line)
-        XCTAssertNil(try XCTUnwrap(button("review-model-critique", in: window)).accessibilityHint)
+        XCTAssertEqual(button(press, in: window)?.accessibilityHint, line)
+        XCTAssertNil(try XCTUnwrap(button(chevron, in: window)).accessibilityHint)
     }
 
     /// The shown Home draws a card a computer sent, read as VoiceOver reads it. The same card without lines draws the same
@@ -58,7 +70,7 @@ final class PhoneChoiceHintTests: XCTestCase {
         defer { window.isHidden = true; window.rootViewController = nil }
         var deadline = PhoneWaitDeadline(30)
         while true {
-            let read = heard(in: window)
+            let read = window.heard()
             let found = labels.compactMap { label in read.first { $0.label == label }?.hint }
             if found.count == labels.count {
                 let kept = XCTAttachment(image: window.picture().image)
@@ -73,22 +85,6 @@ final class PhoneChoiceHintTests: XCTestCase {
         }
     }
 
-    /// Every element a screen reader reaches under a view, with its label and hint.
-    private func heard(in root: UIView) -> [(label: String, hint: String)] {
-        var read: [(label: String, hint: String)] = [], met = Set<ObjectIdentifier>(), waiting: [NSObject] = [root]
-        while let next = waiting.popLast() {
-            guard met.insert(ObjectIdentifier(next)).inserted else { continue }
-            if let label = next.accessibilityLabel, next.isAccessibilityElement { read.append((label, next.accessibilityHint ?? "")) }
-            if let children = next.accessibilityElements { waiting += children.compactMap { $0 as? NSObject } }
-            let count = next.accessibilityElementCount()
-            if count != NSNotFound, count > 0 {
-                waiting += (0..<count).compactMap { next.accessibilityElement(at: $0) as? NSObject }
-            }
-            if let view = next as? UIView { waiting += view.subviews }
-        }
-        return read
-    }
-
     private func button(_ identifier: String, in window: UIWindow) -> UIButton? {
         var waiting: [UIView] = [window]
         while let view = waiting.popLast() {
@@ -97,20 +93,6 @@ final class PhoneChoiceHintTests: XCTestCase {
         }
         return nil
     }
-}
-
-/// The simulator's own switch for an accessibility reader, which only this test's process turns.
-private struct AccessibilityReader {
-    private let set: @convention(c) (Int32) -> Void
-
-    init?() {
-        let root = ProcessInfo.processInfo.environment["IPHONE_SIMULATOR_ROOT"] ?? ""
-        guard let library = dlopen(root + "/usr/lib/libAccessibility.dylib", RTLD_NOW),
-              let symbol = dlsym(library, "_AXSSetAutomationEnabled") else { return nil }
-        set = unsafeBitCast(symbol, to: (@convention(c) (Int32) -> Void).self)
-    }
-
-    func turn(on: Bool) { set(on ? 1 : 0) }
 }
 
 /// The sample computer's connection, whose photo card gains Decline and the lines a computer sends beside its buttons.

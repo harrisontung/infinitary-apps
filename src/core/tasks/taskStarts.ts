@@ -10,7 +10,7 @@ import {
   dropReviewKeys,
   sameDropReview,
 } from "@shared/recordDrop";
-import type { WorkShape } from "@shared/routingPolicy";
+import { startsAgainInFolder, type WorkShape } from "@shared/routingPolicy";
 import type { DropTaskReview } from "@shared/taskLifecycleOps";
 import {
   type BacklogStart,
@@ -32,6 +32,7 @@ import {
 } from "@shared/taskQueue";
 import { CAPTAIN_PART_REF, type CaptainPart, type CrewStop, crewStopSchema } from "@shared/tasks";
 import { NO_COMPUTER_YET } from "@shared/workStay";
+import { wordsCardFact } from "../storage/choiceLine";
 import { START_GO_REF, type TaskEventActor } from "../storage/taskEventStore";
 import type { TaskGate, TaskRecord } from "../storage/taskRecords";
 import {
@@ -141,7 +142,13 @@ export class TaskStarts {
     const key = keyOrId(record);
     if (record.kind !== "work" || record.status !== "dropped")
       return `${key} is not dropped work. Only dropped work starts again.`;
-    const replacement = this.tasks.graph.replacementOf(id);
+    // The project's standing folder repair stands in for one that would work in
+    // the same folder beside it (#3276).
+    const standing =
+      record.repoId && startsAgainInFolder(record.shape?.in_place)
+        ? this.tasks.standingFolderRepair(record.repoId)
+        : undefined;
+    const replacement = this.tasks.graph.replacementOf(id) ?? (standing && keyOrId(standing));
     if (replacement) return `${replacement} already replaces ${key}. Open that task instead.`;
     if (this.tasks.graph.children(id).length)
       return `${key} has parts. Start a part again instead.`;
@@ -409,6 +416,7 @@ export class TaskStarts {
           backlog: "left",
           waited: at - record.backlogSince,
           ...(basis ? { basis } : {}),
+          ...(basis && "words" in basis ? wordsCardFact(basis.card) : {}),
           ...(input.via ? { via: input.via } : {}),
           ...(input.panel ? { panel: input.panel } : {}),
           news: true,
@@ -679,7 +687,13 @@ export class TaskStarts {
       else this.writer.touch(id);
       return true;
     });
-    return run();
+    try {
+      return run();
+    } catch (caught) {
+      // Its write went back, so nothing was accepted to show as Starting.
+      this.startAttempts.delete(id);
+      throw caught;
+    }
   }
 
   /**
@@ -1133,8 +1147,18 @@ export class TaskStarts {
    */
   private releaseUnstartedDispatches(): void {
     for (const record of this.writer.store.listByStatus("active"))
-      if (record.kind === "work" && beganNothing(record))
-        this.returnStart(record.id, { kind: "retry", text: UNFINISHED_START_RETURNED, feed: true });
+      if (this.beganNothing(record.id)) this.returnUnbegun(record.id);
+  }
+
+  /** Whether a task was claimed for a start that began nothing (`beganNothing` below). */
+  beganNothing(id: string): boolean {
+    const record = this.writer.store.get(id);
+    return record?.kind === "work" && beganNothing(record);
+  }
+
+  /** Puts a claimed start that began nothing back in line, as the next launch does for one a quit cut. */
+  returnUnbegun(id: string): void {
+    this.returnStart(id, { kind: "retry", text: UNFINISHED_START_RETURNED, feed: true });
   }
 }
 

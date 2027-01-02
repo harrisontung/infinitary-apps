@@ -62,7 +62,7 @@
     "many": "{minutes} minutach bez pracy",
     "other": "{minutes} minuty bez pracy"
   },
-  "integrationsCloudLeaseNote": "Jak długo piaskownica w chmurze działa dalej, odkąd członek załogi ostatnio w niej pracował. Gdy praca trwa dalej, rusza ponownie. Jest usuwana po zamknięciu zadania, a w E2B i Agent37 także 14 dni po zatrzymaniu.",
+  "integrationsCloudLeaseNote": "Jak długo piaskownica w chmurze działa dalej, odkąd członek załogi ostatnio w niej pracował. Gdy praca trwa dalej, rusza ponownie. Jest usuwana po zamknięciu zadania, chyba że zawiera coś, czego nie da się przenieść z powrotem razem z pracą, na przykład osobne repozytorium Git. E2B i Agent37 usuwają ją 14 dni po zatrzymaniu.",
   "integrationsCloudLimit": "Limit miesięczny",
   "integrationsCloudLimitAmount": "Limit miesięczny w dolarach amerykańskich",
   "integrationsCloudLimitNote": "Ile najwięcej mogą kosztować piaskownice w chmurze tego konta w jednym miesiącu kalendarzowym, dla wszystkich jego projektów razem, według cennika {provider}. Powyżej tej kwoty żadna nie ruszy ani nie działa dalej.",
@@ -76,9 +76,12 @@
   "integrationsCloudPauseDetail": "Żadna piaskownica tam nie ruszy, dopóki go nie wznowisz; działające działają, aż się zatrzymają",
   "integrationsCloudRefused": "klucz odrzucony",
   "integrationsCloudRemoveStuck": "{provider} zostaje: nie udało się przenieść stamtąd pracy zadań {tasks}. Niczego nie usunięto.",
+  "integrationsCloudRemoveStuckClosed": "{provider} zostaje: w piaskownicy zamkniętych zadań ({tasks}) jest repozytorium lub podmoduł Git, którego nie da się przenieść z powrotem razem z pracą: {names}. Poproś pierwszego oficera, by odrzucił {tasks}, co usunie piaskownicę wraz z zawartością, a potem usuń {provider} ponownie.",
   "integrationsCloudRemoveStuckLimit": "{provider} zostaje: praca zadań {tasks} jest w zatrzymanej piaskownicy, a w limicie miesięcznym nie ma miejsca na jej uruchomienie. Zwiększ limit, a potem usuń {provider} ponownie.",
   "integrationsCloudRemoveStuckNotServed": "{provider} zostaje: praca zadań {tasks} jest w zatrzymanej piaskownicy, a {provider} nie obsługuje już ich projektu. Zmień „Używaj w”, a potem usuń {provider} ponownie.",
   "integrationsCloudRemoveStuckPaused": "{provider} zostaje: praca zadań {tasks} jest w zatrzymanej piaskownicy, a żadna tam nie ruszy, dopóki {provider} ma pauzę. Wznów {provider}, a potem usuń go ponownie.",
+  "integrationsCloudRemoveStuckRepositories": "{provider} zostaje: w piaskownicy zadań {tasks} jest repozytorium lub podmoduł Git, którego nie da się przenieść z powrotem razem z pracą: {names}. Poproś załogę, by zapisała je gdzie indziej i usunęła z piaskownicy, a potem usuń {provider} ponownie.",
+  "integrationsCloudRemoveStuckUntil": "{why} {provider} usuwa piaskownicę 14 dni po zatrzymaniu.",
   "integrationsCloudRemoveUnanswered": "{provider} nie odpowiada, więc niczego nie usunięto. Spróbuj ponownie za chwilę.",
   "integrationsCloudRemoveWords": "Najpierw praca zadań {tasks} wraca z {provider}. Potem Infinitary usuwa tam piaskownice i zapomina klucz.",
   "integrationsCloudRunning": {

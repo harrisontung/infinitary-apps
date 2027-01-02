@@ -141,7 +141,7 @@ export function TaskYeses({
 }
 
 /**
- * Where directions heard from the captain can let a crewmate's write on a
+ * Where directions the captain confirmed can let a crewmate's write on a
  * forge go (INF-8232 part 3): one line per project, then Everywhere, each
  * opening those directions in Knowledge where the window has it.
  */

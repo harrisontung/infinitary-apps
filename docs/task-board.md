@@ -253,6 +253,7 @@ Without the optional structured waits it keeps the previous reason and recorded-
 A crew filing's wait words wrap onto the status area's second line instead of ending in an ellipsis, so the reason reads whole on the tile.
 A crew filing the first mate has judged adds one dim line under its status, `First mate: <verdict>`, cut with an ellipsis (`crewFiling`, `docs/task-record.md`, "A task waiting to start"); the tile's description carries it, its summary and record show it whole, and a list row never shows it, so the row stays one line.
 Pressing Start, or dragging a tile to Working, shows it in Queued at once, labeled Starting, and moves it to Working when its crewmate begins.
+Every move shows at the press on the board, the row and the record together, before the home answers, and one the home refuses goes back (`primitives/predicted-changes.md`).
 A Starting tile in Queued refuses Back to backlog and Start now with "It is starting.".
 Dragging a tile to Queued that nothing holds is a Start.
 A Start tells the first mate first (`captain-start`, `docs/inbox.md`): it applies the standing directions that bear on the task, then starts it.
@@ -371,7 +372,13 @@ A stop beside a validation record applies as on any report, and the `backlog-new
 The host never infers a stop from a wait on the captain, and counts no rounds.
 The tile's status reads "Stopped by its crewmate" or "Stopped by its review" with the why, from `TaskView.backlogStop` (`TaskStarts.crewStopOf`); the record's Activity carries the stop's line, `crew_status` names who, why and until, and the next-move wake and card name the stop.
 The captain's Start takes it out at once.
-The first mate's `start_now` rests on the captain's words, this turn's or cited with `from`, or on `reason` naming what cleared, and its start line names that basis; a start with none is refused (the captain's answer "You, or the first mate citing your words or a cleared reason").
+The first mate's `start_now` rests on the captain's exact words,
+passed as `quote` from this turn or the source `from` names (`docs/delivery-rigor.md`,
+"The override"),
+or on `reason` naming what cleared,
+and its start line names that basis;
+a start with none is refused (the captain's answer "You,
+or the first mate citing your words or a cleared reason").
 
 A drag works as the Models board's does (`useTileDrag`): a press becomes a drag after 5 px, a ghost of the tile follows the pointer while the tile stays at 40%, Esc lets go and writes nothing, and the body scrolls while the pointer rests near one of its edges.
 While a tile is in the air, each lane that takes it is tinted, the one under the pointer has an accent hairline, and one that refuses has a warn hairline, with its reason on the live line.
@@ -415,9 +422,12 @@ On the record, here and on both phones, Cancel takes the spot Start now was pres
 
 The live line under the body (`role="status"`) says what each move did or why it was refused.
 A Start the host refuses comes back to it as well as to the feed.
-Focus follows an accepted move to the tile's new lane when the view draws it, else to the row now nearest where it was, and comes back to the tile after a refusal or a cancel.
-An accepted move follows focus at once when its result is already drawn; changing the view or a lane's page forgets a follow still waiting for that result, so it never takes focus later in the place you chose next.
+Focus follows a move to the tile's new lane when the view draws it, at the press, else to the row now nearest where it was, and goes back with the tile after a refusal or a cancel.
+A move follows focus at once when its result is already drawn;
+changing the view or a lane's page forgets a follow still waiting for that result,
+so it never takes focus later in the place you chose next.
 When a live change takes the focused tile away - another surface moved its task, or a page shrank under it - focus goes to the task where the view draws it now, turning its lane's page, or else to the row now nearest its old place, and the live line says where the task went.
+When that task's move was just refused, or cancelled because the task changed, the reason stays and where the task went follows it.
 
 ## Keys
 

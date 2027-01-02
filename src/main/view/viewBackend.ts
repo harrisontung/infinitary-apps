@@ -42,6 +42,7 @@ import {
 import { HOME } from "@shared/deviceNames";
 import { type DeviceFold, splitDialAddress, type ThisMac } from "@shared/devices";
 import { replayedPointing } from "@shared/events";
+import { FILES_WAITING, type WaitingPage } from "@shared/filesWaiting";
 import { homeTakes } from "@shared/homeTakes";
 import { HOME_UPDATE_STATUS, homeUpdateSchema } from "@shared/homeUpdate";
 import * as m from "@shared/i18n/messages.generated";
@@ -333,6 +334,7 @@ const WINDOW_FRONT = contractChange("window-front");
 
 /** A window that says whether someone is at its computer (`someone-here.md`). */
 const SOMEONE_HERE = contractChange("someone-here");
+const WAITING = contractChange(FILES_WAITING);
 
 /** A Mac approver's own Touch ID or password; a Windows PC's signer lends no confirmation. */
 function macAuthentication(host: MacApproverHost | undefined) {
@@ -383,6 +385,7 @@ export class ViewBackend {
   private inFront = false;
   /** Whether someone is at this Mac, as its program last read it (`here`). */
   private someoneHere: boolean | null = null;
+  private waitingPages: WaitingPage[] = [];
   /** The fold was asked on this view (`foldOnce`). */
   private folded = false;
   /**
@@ -714,6 +717,7 @@ export class ViewBackend {
         // The first mate there forgot it with the last connection.
         if (this.inFront) this.sayFront(true);
         if (this.someoneHere !== null) this.sayHere(this.someoneHere);
+        this.sayWaiting();
         this.followedLook.followLook();
         void this.followedLook.readPanels();
         void this.approver.refresh();
@@ -1269,6 +1273,25 @@ export class ViewBackend {
     if (this.disposed || !listsChange(this.link.state().homeChanges, SOMEONE_HERE)) return;
     this.link.invoke("inf:window:someone-here", [someoneHere]).catch(() => {
       // Out of reach: the first mate forgot it, and the next welcome says it again.
+    });
+  }
+
+  /**
+   * What waits in this program's reply fields (../filesWaiting.ts), nothing
+   * for a first mate the windows do not show. Said again at each welcome, an
+   * empty list included: this program may have started again without them.
+   */
+  waiting(pages: WaitingPage[]): void {
+    const nothingNew = pages.length === 0 && this.waitingPages.length === 0;
+    this.waitingPages = pages;
+    if (!nothingNew) this.sayWaiting();
+  }
+
+  /** A first mate from before the request is not told, and its other screens show no line. */
+  private sayWaiting(): void {
+    if (this.disposed || !listsChange(this.link.state().homeChanges, WAITING)) return;
+    this.link.invoke("inf:cards:waiting", [this.waitingPages]).catch(() => {
+      // Out of reach: the next welcome says it again.
     });
   }
 

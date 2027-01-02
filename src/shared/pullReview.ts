@@ -106,6 +106,11 @@ export type ReviewDraft = {
      * same approval, since the host may have marked it ready.
      */
     unanswered?: true;
+    /**
+     * The host read it as a draft again after the send had settled, so whoever
+     * marks it ready next, this click no longer carries past a required review.
+     */
+    returned?: true;
   };
 };
 

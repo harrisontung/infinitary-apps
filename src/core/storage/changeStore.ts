@@ -309,6 +309,17 @@ export class ChangeStore {
     ).all(JSON.stringify(commits), repoId) as { taskId: string; head: string }[];
   }
 
+  /** Every task that recorded pull or merge request `number` in `repoId`, using `changes_handle`. */
+  taskIdsForHandle(repoId: string, number: number): string[] {
+    if (!this.exists()) return [];
+    const rows = prepared(
+      this.db,
+      // i18n-exempt: SQL, never shown to a person
+      "SELECT DISTINCT task_id FROM changes WHERE repo_id = ? AND handle_number = ? AND task_id IS NOT NULL",
+    ).all(repoId, number) as { task_id: string }[];
+    return rows.map((row) => row.task_id);
+  }
+
   list(): ChangeRecord[] {
     if (!this.exists()) return [];
     const rows = prepared(

@@ -71,8 +71,12 @@ export type LocalTask = {
    * which says nothing of the task: the Ready list names the computer once.
    */
   unanswered?: true;
-  /** Its own move, while one stands: where to, and why it waits when it cannot go on, naming it. */
-  moving?: { to: string; problem?: string };
+  /**
+   * Its own move, while one stands: where to, and why it waits when it cannot
+   * go on, naming it; `unanswered` when it waits only for the destination to
+   * answer or to be in reach again, which that move asks again by itself.
+   */
+  moving?: { to: string; problem?: string; unanswered?: true };
 };
 
 /**
@@ -97,6 +101,13 @@ type Abandoned = z.infer<(typeof homeMoveOrders)[typeof HOME_ABANDON_ORDER]["res
 
 /** How long the old home waits before asking a destination out of reach again, after the stop. */
 const ASK_AGAIN_MS = 2_000;
+
+/**
+ * How long the destination may give no answer about the started tasks before
+ * the move gives up, long enough for a dropped link to come back. It is asked
+ * again at least once, however long the first silence took.
+ */
+const TASKS_SILENCE_MS = 60_000;
 
 /**
  * How long the destination stays out of reach during the commit before the
@@ -160,6 +171,8 @@ export type OutgoingHost = {
   now?: () => number;
   /** How long the destination stays out of reach before Start here is offered; `START_HERE_OFFER_MS` unless a development run stands in a shorter wait. */
   offerMs?: number;
+  /** How often a destination silent about the started tasks is asked again, and for how long, unless a test stands in shorter waits. */
+  tasksSilence?: { againMs: number; limitMs: number };
   homeKey: () => string;
   /** Adds this home's own entry, by its own name, and hands `destinationId`'s chosen name to the new home. */
   addMovedHome: (
@@ -199,7 +212,13 @@ export type OutgoingHost = {
   sealSignIns?: () => Promise<void>;
   /** The started tasks on this computer, each read against moving to `to`. */
   localTasks: (to: string, signal?: AbortSignal) => Promise<LocalTask[]>;
-  moveTask: (taskId: string, to: string) => Promise<{ ok: boolean; text: string }>;
+  /** Asks a task to move; `unanswered` when it was refused only because the destination did not answer. */
+  moveTask: (
+    taskId: string,
+    to: string,
+  ) => Promise<{ ok: boolean; text: string; unanswered?: true }>;
+  /** Looks again now at a task's move that waits for the destination's answer, which its own look does only once a minute. */
+  lookAgain: (taskId: string) => void;
   cancelTask: (taskId: string) => void;
   /** The project folders the first mate keeps, but the personal workspace, which is in the record. */
   projects: () => { id: string; path: string }[];
@@ -294,6 +313,9 @@ export type MoveApproversRoute = "devices" | "here";
 type SecretsRoute = "stay" | "copy" | "move" | "sign";
 /** Why the Secrets stay, said on the Ready list's Secrets line. */
 type StayReason = "older" | "no-lock" | "closed" | "no-confirm" | "no-approver";
+
+/** The Ready list's line for a destination that stopped answering while the started tasks were read. */
+const STOPPED_ANSWERING = "stopped-answering";
 
 /** The old home's list of the record for a move, in the move's own folder (`MoveList`). */
 const LIST_FILE = "list.db";
@@ -481,7 +503,7 @@ export class OutgoingHomeMove {
     const tasks = await this.host.localTasks(deviceId, signal);
     // A computer that stopped answering is its own line, once, never a reason a task cannot move.
     if (tasks.some((task) => !task.movable && task.unanswered))
-      gaps.push({ id: "stopped-answering", level: "blocks", text: words.stoppedAnswering(shown) });
+      gaps.push({ id: STOPPED_ANSWERING, level: "blocks", text: words.stoppedAnswering(shown) });
     for (const task of tasks)
       if (!task.movable && !task.unanswered)
         gaps.push({
@@ -715,7 +737,10 @@ export class OutgoingHomeMove {
             ready.addressCheck,
           ),
         };
-      const blocking = ready.gaps.find((gap) => gap.level === "blocks");
+      // A destination silent about the tasks is asked again by the move's first step (`moveTasks`).
+      const blocking = ready.gaps.find(
+        (gap) => gap.level === "blocks" && gap.id !== STOPPED_ANSWERING,
+      );
       if (blocking) return { ok: false, text: blocking.text };
       // Kept here and not going: the move's first and last steps say so, as
       // the Ready list the captain read may have said they go.
@@ -1285,15 +1310,55 @@ export class OutgoingHomeMove {
     this.host.removeMovedHome(deviceId);
   }
 
-  /** Every started task here moves to the destination first, keeping its key, branch and files. */
+  /**
+   * Every started task here moves to the destination first, keeping its key,
+   * branch and files. A destination that gives no answer, as the tasks are
+   * read, as one is asked to move or as a task's own move asks it, refused
+   * nothing: the move says so and asks again, and gives up only once it stays
+   * silent (`TASKS_SILENCE_MS`).
+   */
   private async moveTasks(running: Running): Promise<void> {
     const words = HOME_MOVE_WORDS;
+    const { againMs, limitMs } = this.host.tasksSilence ?? {
+      againMs: ASK_AGAIN_MS,
+      limitMs: TASKS_SILENCE_MS,
+    };
     const asked = new Set<string>();
+    let silentSince: number | undefined;
+    const stopIfCancelled = () => {
+      if (!running.cancelled) return;
+      for (const id of asked) this.host.cancelTask(id);
+      throw new Cancelled();
+    };
+    const silent = async (waiting: readonly LocalTask[] = []) => {
+      stopIfCancelled();
+      const now = this.clock();
+      silentSince ??= now;
+      const shown = this.shownOf(running.to, running.name);
+      if (now - silentSince >= limitMs) throw new Error(words.stoppedAnswering(shown));
+      running.steps.waiting(true);
+      this.say(running, "tasks", words.askingAgain(shown));
+      for (const task of waiting) this.host.lookAgain(task.id);
+      await wait(againMs, undefined, { signal: running.remoteSignal });
+    };
+    // Only once a whole look was answered: a destination that answers each reading
+    // and no ask would otherwise keep the move here for good.
+    const answered = () => {
+      silentSince = undefined;
+      running.steps.waiting(false);
+    };
     for (;;) {
       running.remoteSignal?.throwIfAborted();
       const local = await this.host.localTasks(running.to, running.remoteSignal);
-      if (local.some((task) => !task.movable && task.unanswered && !asked.has(task.id)))
-        throw new Error(words.stoppedAnswering(this.shownOf(running.to, running.name)));
+      const waiting = local.filter(
+        (task) =>
+          asked.has(task.id) && task.moving?.to === running.to && task.moving.unanswered === true,
+      );
+      const unread = local.some((task) => !asked.has(task.id) && !task.movable && task.unanswered);
+      if (waiting.length || unread) {
+        await silent(waiting);
+        continue;
+      }
       const stays = local.find((task) => !task.movable && !asked.has(task.id));
       if (stays) throw new Error(words.taskStays(stays.refusal ?? stays.id));
       // A task asked to move that stays here, its move waiting on a problem or gone, stops the move.
@@ -1305,20 +1370,28 @@ export class OutgoingHomeMove {
       }
       const left = local.filter((task) => task.movable || asked.has(task.id));
       if (!left.length) {
+        answered();
         running.steps.tasks(asked.size, asked.size);
         return;
       }
-      if (running.cancelled) {
-        for (const id of asked) this.host.cancelTask(id);
-        throw new Cancelled();
-      }
+      stopIfCancelled();
+      let unheard = false;
       for (const task of left) {
         if (asked.has(task.id)) continue;
         running.remoteSignal?.throwIfAborted();
-        asked.add(task.id);
         const done = await this.host.moveTask(task.id, running.to);
+        if (done.unanswered) {
+          unheard = true;
+          break;
+        }
         if (!done.ok) throw new Error(done.text);
+        asked.add(task.id);
       }
+      if (unheard) {
+        await silent();
+        continue;
+      }
+      answered();
       running.steps.tasks(asked.size - left.length, asked.size);
       this.say(running, "tasks", words.tasks(asked.size - left.length, asked.size, running.name));
       await wait(1_000, undefined, { signal: running.remoteSignal });

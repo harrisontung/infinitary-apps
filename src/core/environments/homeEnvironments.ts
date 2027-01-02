@@ -31,7 +31,7 @@ export function homeEnvironments({
   paths: AppPaths;
   standIns: StandIns;
   db: Cloud["db"];
-  tasks: Pick<TaskService, "get">;
+  tasks: Pick<TaskService, "get" | "refreshPresentation">;
   secrets: Cloud["secrets"];
   integrations: () => { useOn: { standing: Cloud["standing"] }; changed: Cloud["changed"] };
   load: Here["load"];
@@ -49,6 +49,7 @@ export function homeEnvironments({
     standing: (id, projectId) => integrations().useOn.standing(id, projectId),
     environments: () => environments,
     changed: () => integrations().changed(),
+    moved: (taskIds) => tasks.refreshPresentation(taskIds),
     address: standIns.cloudAddress,
     log,
   });

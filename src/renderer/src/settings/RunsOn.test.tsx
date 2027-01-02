@@ -35,34 +35,50 @@ describe("Runs on's option for a computer not in reach", () => {
 /**
  * INF-24121's approved plan: Runs on "takes Cloud sandbox as one more place",
  * also where no second computer is on the list. Automatic picks among
- * computers alone, so it is offered with one to pick.
+ * computers, and sends work to a sandbox a direction names, so it is offered
+ * with another computer or with an account.
  */
 describe("Runs on's list", () => {
-  const list = (runsOn: string | null, computers: DeviceSignIns[], cloud: boolean) =>
+  const list = (
+    runsOn: string | null,
+    computers: DeviceSignIns[],
+    cloud: boolean,
+    connected: boolean,
+  ) =>
     [
       ...renderToStaticMarkup(
         <RunsOnControl
           repo={{ ...repo, runsOn }}
           computers={computers}
           cloud={cloud}
+          connected={connected}
           onChoose={() => {}}
         />,
       ).matchAll(/<option value="([^"]*)"/g),
     ].map((match) => match[1]);
 
   it.each([
-    ["one computer and an account", null, [], true, ["", "cloud"]],
-    ["two computers and an account", null, [mini], true, [AUTOMATIC_COMPUTER, "", "mini", "cloud"]],
-    ["two computers and no account", null, [mini], false, [AUTOMATIC_COMPUTER, "", "mini"]],
-    ["the cloud chosen and its account gone", "cloud", [], false, ["", "cloud"]],
+    ["one computer and an account", null, [], true, true, [AUTOMATIC_COMPUTER, "", "cloud"]],
+    ["one computer and no account yet", null, [], true, false, ["", "cloud"]],
+    [
+      "two computers and an account",
+      null,
+      [mini],
+      true,
+      true,
+      [AUTOMATIC_COMPUTER, "", "mini", "cloud"],
+    ],
+    ["two computers and no account", null, [mini], false, false, [AUTOMATIC_COMPUTER, "", "mini"]],
+    ["the cloud chosen and its account gone", "cloud", [], false, false, ["", "cloud"]],
     [
       "Automatic kept with one computer left",
       AUTOMATIC_COMPUTER,
       [],
       false,
+      false,
       [AUTOMATIC_COMPUTER, ""],
     ],
-  ])("with %s", (_, runsOn, computers, cloud, places) => {
-    expect(list(runsOn, computers, cloud)).toEqual(places);
+  ])("with %s", (_, runsOn, computers, cloud, connected, places) => {
+    expect(list(runsOn, computers, cloud, connected)).toEqual(places);
   });
 });

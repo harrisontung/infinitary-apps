@@ -303,7 +303,9 @@ export class QueuedStarts {
       if (heldForSourceHome(this.core, taskId, record, ignoreAsk)) return;
       // Nor on a computer for one whose Runs on names a cloud sandbox that cannot take it now.
       if (cloud) {
-        if (await this.cloud.held(record, ignoreAsk)) return;
+        const held = await this.cloud.held(record, ignoreAsk);
+        if (held === "freed") return this.dispatchOnce(taskId, options);
+        if (held) return;
         if (moved()) return this.dispatchOnce(taskId, options);
         this.core.options.tasks.placement.setPlacementWait(taskId, null);
       }
@@ -333,6 +335,8 @@ export class QueuedStarts {
             )
           : undefined;
       const selected = choice && "computerId" in choice ? choice : undefined;
+      // Its record names the sandbox now: it starts there the way a task the person named for one does.
+      if (selected?.computerId === CLOUD) return this.dispatchOnce(taskId, options);
       // An added computer left out for a reason only a change ends: the
       // first mate hears it once per project, computer and reason, whichever
       // computer took the task (INF-1456).
@@ -438,6 +442,7 @@ export class QueuedStarts {
               images,
               // A review put back in line still prefers another provider than its builder's (R9).
               ...reviewAvoids(this.core.options.router, { shape, parentId: record.parentId }),
+              mayWait: true,
             })
           : undefined);
       // From here to the claim nothing waits; a quit that came meanwhile starts nothing.
@@ -468,7 +473,9 @@ export class QueuedStarts {
         return;
       }
       if (heldWithNoModel(this.core, record, routed, ignoreAsk)) return;
-      if (cloud && routed && this.cloud.heldForModel(record, routed, named, ignoreAsk)) return;
+      const unserved = cloud && routed && this.cloud.heldForModel(record, routed, named, ignoreAsk);
+      if (unserved === "freed") return this.dispatchOnce(taskId, options);
+      if (unserved) return;
       // The same sign-in wait here, read only once routing found nothing: a
       // model this computer serves with no account of its own never waits
       // on one.
@@ -517,6 +524,7 @@ export class QueuedStarts {
         )
       )
         return;
+      if (routed) this.core.options.router?.claimed(routed);
       // Kept until its brief is written (`startTask`): any failure before
       // that, the project's checks included, leaves it for the next start.
       const captainStart = this.captainStarts.has(taskId);
@@ -613,26 +621,31 @@ export class QueuedStarts {
       const after = this.core.options.tasks.get(taskId);
       if (after && TaskService.isClosed(after)) return;
       const message = caught instanceof Error ? caught.message : String(caught);
-      this.settle.settleOutsideStart(taskId, caught, asked, !options.requested);
-      const current = this.core.options.tasks.get(taskId);
-      if (!this.spent.failed(taskId, caught))
-        this.core.routeCrewEvent(
-          taskId,
-          this.settle.failedWake(
-            {
-              task: { id: taskId, title: record?.title ?? originalTitle },
-              error: capWithOverflow(
-                options.requested?.behind ? startFailureReason(caught) : message,
-                "queue-start-failure",
-              ),
-              ...(options.requested?.by === "captain" ? { by: "captain" } : {}),
-              ...(options.requested?.behind ? { asked: true } : {}),
-              ...(asked && current?.status === "open" ? { open: true } : {}),
-            },
-            caught,
-          ),
-          "agent",
-        );
+      const { unsaved } = this.core;
+      unsaved.attempt(taskId, "start-failed", () =>
+        this.settle.settleOutsideStart(taskId, caught, asked, !options.requested),
+      );
+      unsaved.attempt(taskId, "start-failed-wake", () => {
+        const current = this.core.options.tasks.get(taskId);
+        if (!this.spent.failed(taskId, caught))
+          this.core.routeCrewEvent(
+            taskId,
+            this.settle.failedWake(
+              {
+                task: { id: taskId, title: record?.title ?? originalTitle },
+                error: capWithOverflow(
+                  options.requested?.behind ? startFailureReason(caught) : message,
+                  "queue-start-failure",
+                ),
+                ...(options.requested?.by === "captain" ? { by: "captain" } : {}),
+                ...(options.requested?.behind ? { asked: true } : {}),
+                ...(asked && current?.status === "open" ? { open: true } : {}),
+              },
+              caught,
+            ),
+            "agent",
+          );
+      });
       this.core.facts.broadcastCrewCounts();
       return true;
     }

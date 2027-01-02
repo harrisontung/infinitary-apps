@@ -334,6 +334,8 @@ async function outcome(
     const { unnamedBase: _none, ...standIn } = standInGit(forge);
     return { ...standIn, combine };
   };
+  // The cases share one clone, which keeps the waiting batch's tip: each starts with none.
+  run(repo, "update-ref", "-d", "refs/infinitary/practice/tip");
   const at = home(git, { path: repo, startsAt: AT });
   const batches = () => at.batches();
   await batches().control(REPO, { control: "pause" });
@@ -473,6 +475,8 @@ async function outcome(
     pushed(parser, branchOf(PARSER), { status: "revoked" });
     at.tasks.close(PARSER.id, { status: "dropped", reason: "cancelled", actor: "captain" });
   }
+  // A batch that forms by itself waits for the tries under way (docs/forge.md, "The waiting batch's tip").
+  await batches().fitted(REPO);
   await batches().control(REPO, { control: "resume" });
   await at.pass();
   if (endsInBatch) {
@@ -490,7 +494,7 @@ async function outcome(
     if (key) names[key] = name;
   }
   const record = at.record();
-  return {
+  const got = {
     batch: (record.open?.members ?? []).map((member) => {
       const files = run(repo, "diff", "--name-only", `${member.commit}^`, member.commit);
       return `${names[member.taskId]}: ${files.split("\n").join(" ")}`;
@@ -504,6 +508,9 @@ async function outcome(
       })
       .toSorted(),
   };
+  // A try still under way would keep its tip in the clone the next case reads.
+  await batches().fitted(REPO);
+  return got;
 }
 
 let projects: { settled: Project; merged: Project; untouched: Project; unmerged: Project };

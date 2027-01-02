@@ -3,8 +3,13 @@ import { AUTOMATIC_COMPUTER } from "@shared/placement";
 import { RUNS_ON_THIS_MAC } from "@shared/repos";
 import { CLOUD } from "@shared/runsIn";
 import { describe, expect, it, vi } from "vitest";
-import { BOAT, cloudCrew } from "../../../tests/helpers/cloudCrew";
-import { fakeCrewTimersEachTest, tick, workComputer } from "../../../tests/helpers/crewHarness";
+import { BOAT, cloudCrew, crewInSandbox } from "../../../tests/helpers/cloudCrew";
+import {
+  endTurn,
+  fakeCrewTimersEachTest,
+  tick,
+  workComputer,
+} from "../../../tests/helpers/crewHarness";
 
 /**
  * A task whose Runs on names a cloud sandbox, from the approved plan that made
@@ -109,6 +114,71 @@ describe("a project's first task named for a cloud sandbox", () => {
     h.queue("review", "Review the links", undefined, { parentId: "links", kind: "review" });
     await start(h, "typos", "review");
     await vi.waitFor(() => expect(h.opened).toEqual(["links", "typos", "review"]));
+  });
+
+  // The approved plan for the crew animation's provider groups (INF-24136): a crewmate sits "where it
+  // actually runs", by its own sandbox and never its parent's, and one that ends names none at once.
+  it("names each crewmate's own provider while its task runs there", async () => {
+    const h = await withBuilderInCloud();
+    h.queue("typos", "Fix typos", undefined, { parentId: "links" });
+    const sandbox = (id: string) => {
+      const record = h.tasks.get(id);
+      return record && h.supervisor.placement.taskSandbox(record);
+    };
+    expect(sandbox("links")).toEqual({ provider: "boat" });
+    expect(sandbox("typos")).toBeUndefined();
+    await start(h, "typos");
+    await vi.waitFor(() => expect(sandbox("typos")).toEqual({ provider: "boat" }));
+    expect(h.tasks.get("links")?.deviceId).toBeNull();
+    h.tasks.close("links", { status: "dropped", reason: "cancelled", actor: "captain" });
+    expect(sandbox("links")).toBeUndefined();
+    expect(sandbox("typos")).toEqual({ provider: "boat" });
+    // One picked a provider in a start that never went, then runs on this computer instead.
+    h.queue("title", "Shorten the title", RUNS_ON_THIS_MAC);
+    h.accounts().clouds.choose("title");
+    await start(h, "title");
+    await vi.waitFor(() => expect(startedHere(h)).toEqual(["title"]));
+    expect(sandbox("title")).toBeUndefined();
+  });
+
+  // "One that leaves its sandbox names none in the same update": a started task moved to this
+  // computer sits with this computer's crew, whatever its deleted sandbox's record still says.
+  it("names no provider from the update that moves a started task out of its sandbox", async () => {
+    const h = await crewInSandbox("panel", "task");
+    const seen: [string | null | undefined, unknown][] = [];
+    h.tasks.onChange(() => {
+      const record = h.tasks.get("panel");
+      if (record) seen.push([record.runsIn, h.supervisor.placement.taskSandbox(record)]);
+    });
+    await endTurn(h.crewmate, "panel");
+    await h.supervisor.moves.requestComputerMove("panel", RUNS_ON_THIS_MAC, "captain");
+    await vi.waitFor(() => expect(h.left).toContain("panel deleted"));
+    expect(seen).toContainEqual([CLOUD, { provider: "boat" }]);
+    expect(seen).toContainEqual([null, undefined]);
+    expect(seen.filter(([runsIn, sandbox]) => runsIn !== CLOUD && sandbox)).toEqual([]);
+  });
+
+  // The approved plan for a move in the crew animation (INF-25090) names each end by its id, and
+  // "states retiring and undoing draw nothing": the placement alone says where it landed.
+  it("names the provider a started task leaves and the computer it goes to until it lands", async () => {
+    const h = await crewInSandbox("panel", "task");
+    const seen: [string | null | undefined, string | undefined][] = [];
+    h.tasks.onChange(() => {
+      const record = h.tasks.get("panel");
+      const move = record && h.supervisor.placement.crewMove(record);
+      if (move) expect(move).toMatchObject({ from: "cloud:boat", to: RUNS_ON_THIS_MAC });
+      const now = [record?.runsIn, move?.state] as (typeof seen)[number];
+      if (now.join() !== seen.at(-1)?.join()) seen.push(now);
+    });
+    await endTurn(h.crewmate, "panel");
+    await h.supervisor.moves.requestComputerMove("panel", RUNS_ON_THIS_MAC, "captain");
+    await vi.waitFor(() => expect(h.left).toContain("panel deleted"));
+    expect(seen).toEqual([
+      [CLOUD, undefined],
+      [CLOUD, "waiting"],
+      [CLOUD, "moving"],
+      [null, undefined],
+    ]);
   });
 
   // The same words: only its parent put this part in the cloud, so without it its project decides.

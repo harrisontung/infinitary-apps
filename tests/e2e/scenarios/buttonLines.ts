@@ -3,13 +3,15 @@ import type { Scenario } from "../mockProvider";
 import { answering, sinceLastUser } from "../providerRequest";
 
 /**
- * A ready plan card whose every button says what its press does. A first
- * mate turn carrying `BUTTON_LINES_MARKER` spawns a planning task; its mock
- * planner first emits the card with one button's line left empty, which the
- * real emit_card refuses, then emits it with every line. The captain's reply
- * `BUTTON_LINES_REPLY` gets the same card back with other lines and a button
- * that opens Settings, and `LATER_REPLY` gets one that puts the card off in
- * its place, since a card takes three choices.
+ * A planner's question whose every button says what its press does, then the
+ * plan itself. A first mate turn carrying `BUTTON_LINES_MARKER` spawns a
+ * planning task; its mock planner first asks with one button's line left
+ * empty, which the real emit_card refuses, then with every line. The
+ * captain's reply `BUTTON_LINES_REPLY` gets the same card back with other
+ * lines and a button that opens Settings, and `LATER_REPLY` gets one that
+ * puts the card off in its place, since a card takes three choices.
+ * `PLAN_REPLY` gets the plan: the card declares its two parts and still
+ * carries the planner's own buttons, which the app draws its four over.
  */
 export const BUTTON_LINES_MARKER = "plan the export page:";
 export const BUTTON_LINES_TITLE = "Plan: one export button for both lists";
@@ -17,6 +19,8 @@ export const BUTTON_LINES_REPLY = "Can the docs part wait for a release?";
 export const BUTTON_LINES_ANSWER = "Yes, the docs part now waits for the next release.";
 export const LATER_REPLY = "Can the whole plan wait until I ask?";
 export const LATER_ANSWER = "Yes, one button now puts the plan off until you ask.";
+export const PLAN_REPLY = "Good, put the whole plan up";
+export const PLAN_ANSWER = "Here is the plan, in two parts.";
 
 export const BUILD = { id: "build", label: "Build the export button" };
 export const KEEP = { id: "keep", label: "Keep the two buttons" };
@@ -62,14 +66,14 @@ const card = (lines: { build: string; keep: string }): CrewmateCardArgs => ({
   id: "plan-export-button",
   title: BUTTON_LINES_TITLE,
   body: BODY,
-  parts: PARTS,
+  asking: true,
   actions: [
     { ...BUILD, default: true, follows: lines.build },
     { ...KEEP, follows: lines.keep },
   ],
 });
 
-/** Only the revisions have these: a plan card with a button the app carries out offers no Critique. */
+/** Only the revisions have these, whose press the app carries out. */
 const PUTS_OFF = { ...LATER, follows: PROMISED.later, until: { kind: "word" } } as const;
 const OPENS_SETTINGS = {
   ...SETTINGS,
@@ -93,6 +97,18 @@ export const buttonLines: Scenario = () => {
               constraints: [{ kind: "read-only" }],
               shape: { kind: "plan" },
             },
+          },
+        ],
+      };
+    }
+    if (latestUserTail.includes(PLAN_REPLY)) {
+      if (hasToolResults) return { text: "done" };
+      const { asking: _, ...plan } = card(REVISED_LINES);
+      return {
+        calls: [
+          {
+            name: "emit_card",
+            args: { ...plan, parts: PARTS, reply: PLAN_ANSWER, ...answering(latestUserTail) },
           },
         ],
       };

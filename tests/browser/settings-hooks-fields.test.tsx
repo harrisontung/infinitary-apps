@@ -12,7 +12,9 @@ import { openSize, openWindow } from "./window";
  * where one ends and the next starts in view, an `if` rule Infinitary does
  * not read, a `shell` or `args` it cannot run as written, and a hook turned
  * on before its `args` were read. The bug showed such a hook as its command
- * alone, with Turn on beside it. Another: a hook that stops its calls read
+ * alone, with Turn on beside it. INF-23764: where Infinitary cannot tell which
+ * files a program runs, the row says so plainly (docs/hooks.md, "Programs
+ * that start another"). Another bug: a hook that stops its calls read
  * Not run, and named a Turn on again its row lacks, when its source cannot
  * run.
  */
@@ -43,6 +45,7 @@ const ROWS: HookRow[] = [
   { hook: hook("if", { command: "exit 2", if: "Bash(git push *)" }), state: "off" },
   { hook: hook("shell", { notRun: "type", notRunField: "shell" }), state: "off" },
   { hook: hook("unread", { notRun: "type", notRunField: "args" }), state: "off" },
+  { hook: hook("module", { command: "python3 -m pytest", mayRun: "python3 -m" }), state: "off" },
   {
     hook: { ...withArgs, id: "user-older" },
     state: "changed",
@@ -71,7 +74,7 @@ const words = (place: string) => row(place).textContent;
 const turnsOn = (place: string) =>
   [...row(place).querySelectorAll("button")].map((button) => button.textContent);
 
-test("Hooks shows a hook's args, its if rule and each field Infinitary cannot run", async () => {
+test("Hooks shows a hook's args, its if rule and what Infinitary cannot run or tell", async () => {
   await openSize();
   const bridge = fakeBridge({
     ...freshHome(),
@@ -93,6 +96,12 @@ test("Hooks shows a hook's args, its if rule and each field Infinitary cannot ru
   expect(words("unread")).toContain(m.settingsHooksNotRunArgs());
   for (const place of ["shell", "unread"])
     expect(turnsOn(place)).not.toContain(m.settingsHooksTurnOn());
+
+  const cannotTell = page
+    .elementLocator(row("module"))
+    .getByText(m.settingsHooksMayRun({ program: "python3 -m" }));
+  await expect.element(cannotTell).toBeVisible();
+  expect(turnsOn("module")).toContain(m.settingsHooksTurnOn());
 
   expect(words("older")).toContain(m.settingsHooksFieldMissedNote({ field: "args" }));
   expect(turnsOn("older")).toContain(m.settingsHooksTurnOnAgain());

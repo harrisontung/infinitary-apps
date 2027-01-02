@@ -31,6 +31,7 @@
   "settleApprovalDraftNoOne": "nikt nie dostałby prośby automatycznie; wskaż recenzenta w odpowiedzi",
   "settleApprovalDraftNoOneWaits": "twoje kliknięcie wyśle zmianę do recenzji, nikogo nie poprosi i scali ją, gdy ktoś ją zatwierdzi; wskaż recenzenta w odpowiedzi",
   "settleApprovalDraftSignInMaySkip": "twoje kliknięcie oznaczy zmianę jako gotową i od razu ją scali; twoje logowanie pozwala scalać bez recenzji",
+  "settleApprovalDraftSignInMaySkipChecks": "twoje kliknięcie oznaczy zmianę jako gotową i scali ją, gdy jej testy przejdą; twoje logowanie pozwala scalać bez recenzji",
   "settleApprovalDraftSwitchOff": "twoje kliknięcie oznaczy zmianę jako gotową, a potem ją scali, chyba że host projektu nadal wymaga zatwierdzenia",
   "settleApprovalDraftUnknown": "twoje kliknięcie wyśle zmianę do recenzji, a po zatwierdzeniu ją scali",
   "settleApprovalLabel": "Zatwierdzenie",

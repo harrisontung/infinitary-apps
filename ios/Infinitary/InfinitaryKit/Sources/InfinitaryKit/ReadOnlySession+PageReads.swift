@@ -15,20 +15,27 @@ extension ReadOnlySession {
     /// the computer to be in reach and asks again after a reconnect, so a panel out of reach keeps what it last drew; a
     /// change is sent once and never repeated.
     public func panelAsk(_ channel: PhonePanelRequest, _ args: [PhoneJSON]) async throws -> PhoneJSON {
+        try await panelAnswer(channel, args, Self.value)
+    }
+
+    /// `panelAsk` for a page: the answer as the JSON the page parses in its own process. A whole board handed over as web
+    /// values held the main thread for about a second each time a panel read it (docs/ios.md, "What may run on the main
+    /// thread").
+    public func panelAskText(_ channel: PhonePanelRequest, _ args: [PhoneJSON]) async throws -> String {
+        try await panelAnswer(channel, args, Self.text)
+    }
+
+    private func panelAnswer<Made: Sendable>(
+        _ channel: PhonePanelRequest, _ args: [PhoneJSON], _ make: @Sendable (Data) async throws -> Made
+    ) async throws -> Made {
         guard servesPanels else { throw PhoneError.unavailable }
-        let ask = { () async throws -> PhoneJSON in
-            let answer = try await self.invoke(channel.rawValue, changes: channel.changes, args: args.map { try $0.foundation })
-            try Task.checkCancellation()
-            do { return try JSONDecoder().decode(PhoneJSON.self, from: answer) }
-            catch { throw channel.changes ? PhoneError.unconfirmed : PhoneError.invalidReply }
+        if channel.changes {
+            let answer = try await answered(channel.rawValue, changes: true, args)
+            do { return try await make(answer) } catch { throw PhoneError.unconfirmed }
         }
-        if channel.changes { return try await ask() }
-        var asked = -1
-        while true {
-            try await inReach(after: asked)
-            asked = reaches
-            do { return try await ask() }
-            catch PhoneError.unavailable { continue }
+        return try await readOnceInReach {
+            let answer = try await self.answered(channel.rawValue, changes: false, args)
+            do { return try await make(answer) } catch { throw PhoneError.invalidReply }
         }
     }
 
@@ -37,11 +44,33 @@ extension ReadOnlySession {
     /// reconnect or a trip to the background fails every ask in flight; such an ask is sent again once in reach.
     public func read(_ channel: PhoneCardRequest, _ args: [PhoneJSON]) async throws -> PhoneJSON {
         guard !channel.changes else { return try await ask(channel, args) }
+        return try await readOnceInReach {
+            let answer = try await self.answered(channel.rawValue, changes: false, args)
+            do { return try await Self.value(answer) } catch { throw PhoneError.invalidReply }
+        }
+    }
+
+    private func answered(_ channel: String, changes: Bool, _ args: [PhoneJSON]) async throws -> Data {
+        let answer = try await invoke(channel, changes: changes, args: args.map { try $0.foundation })
+        try Task.checkCancellation()
+        return answer
+    }
+
+    @concurrent private nonisolated static func value(_ answer: Data) async throws -> PhoneJSON {
+        try JSONDecoder().decode(PhoneJSON.self, from: answer)
+    }
+
+    @concurrent private nonisolated static func text(_ answer: Data) async throws -> String {
+        guard let text = String(data: answer, encoding: .utf8) else { throw PhoneError.invalidReply }
+        return text
+    }
+
+    private func readOnceInReach<Made>(_ read: () async throws -> Made) async throws -> Made {
         var asked = -1
         while true {
             try await inReach(after: asked)
             asked = reaches
-            do { return try await ask(channel, args) }
+            do { return try await read() }
             catch PhoneError.unavailable { continue }
         }
     }

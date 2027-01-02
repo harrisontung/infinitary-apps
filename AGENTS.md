@@ -12,7 +12,7 @@ Vision and interaction: `.claude/skills/infinitary-design/readme.md`.
 
 - **Hide the machinery.** Expose as few concepts as possible beyond the first mate and settings.
 - **Subscriptions run through Pi**; Claude, Antigravity and Cursor (through Grok Build, crew only) are the three exceptions (`docs/principles.md`, `docs/antigravity-client.md`).
-- **Phone-only features need the captain’s prior approval; phone accessibility work waits for the captain’s ask** (`docs/principles.md`).
+- **Phone-only features need the captain’s prior approval; phone accessibility awaits their ask; explain window-only requests** (`docs/principles.md`).
 - **Phone changes edit both apps together**, or the story names which needs no edit and why (`docs/principles.md`).
 - **Change the center crew animation together on desktop, iOS and Android** (`docs/principles.md`).
 - **Every feature works from the keyboard** (`docs/keyboard.md`, "A new feature").

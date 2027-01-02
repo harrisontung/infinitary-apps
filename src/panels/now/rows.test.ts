@@ -1,5 +1,6 @@
 import type { PanelProject, PanelTaskBoard, PanelTaskRow } from "@infinitary/contracts";
 import { describe, expect, it } from "vitest";
+import { board, project, task } from "../../../tests/helpers/panelTasks";
 import { pickFrom, seededRandom } from "../../../tests/helpers/seededRandom";
 import { RECORD_NEXT_LABELS } from "../../shared/recordBar";
 import { taskMovesOf } from "../../shared/taskMoves";
@@ -43,52 +44,6 @@ import {
  * the right, the open row - is read off the real frame by
  * tests/e2e/now-panel.spec.ts.
  */
-
-function task(overrides: Partial<PanelTaskRow> = {}): PanelTaskRow {
-  return {
-    id: "t1",
-    key: "FI3-12",
-    projectId: "proj-r1",
-    parentId: null,
-    kind: "work",
-    title: "Ship the row chrome",
-    goal: null,
-    priority: 2,
-    status: "active",
-    activity: "idle",
-    closedReason: null,
-    startPolicy: "when-ready",
-    flags: { blocked: false, held: false, needsYou: false, ready: true },
-    blockedBy: [],
-    children: { total: 0, closed: 0 },
-    assignee: null,
-    model: null,
-    repo: null,
-    outcomeSummary: null,
-    waitingCardId: null,
-    createdAt: 0,
-    updatedAt: 1,
-    startedAt: null,
-    closedAt: null,
-    ...overrides,
-  };
-}
-
-function project(overrides: Partial<PanelProject> = {}): PanelProject {
-  return {
-    id: "proj-r1",
-    key: "FI3",
-    name: "firstmate-3000",
-    repo: { name: "firstmate-3000" },
-    archived: false,
-    counts: { needsYou: 0, waitingOnYou: 0, open: 0, active: 1, doneRecent: 0 },
-    ...overrides,
-  };
-}
-
-function board(overrides: Partial<PanelTaskBoard> = {}): PanelTaskBoard {
-  return { seq: 1, at: 1, projects: [project()], tasks: [task()], ...overrides };
-}
 
 const scratch = project({
   id: "scratch",

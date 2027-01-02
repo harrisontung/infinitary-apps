@@ -824,7 +824,8 @@ export class ClaudeRollingSession extends ClaudeQueryCore<SessionEvent> implemen
       current &&
       !current.closing &&
       !this.reopen &&
-      current.fileEventsGeneration === fseventsdGeneration()
+      // Closing a client stops its background work, so lost file watches wait for that to end.
+      (current.fileEventsGeneration === fseventsdGeneration() || this.background.running.length > 0)
     )
       return current;
     if (current) {

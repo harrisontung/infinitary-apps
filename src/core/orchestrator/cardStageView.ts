@@ -198,7 +198,11 @@ export class CardStageView {
     };
   }
 
-  /** Saved note eligibility survives reading it, a restart and the author leaving. */
+  /**
+   * Saved note eligibility survives reading it, a restart and the author
+   * leaving. It ends when the author withdraws the note, which then asks
+   * nothing (`CardStore.newestHeadForTask`).
+   */
   answerNoteForTask(taskId: string): Card | undefined {
     const record = this.host.tasks.get(taskId);
     if (

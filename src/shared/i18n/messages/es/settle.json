@@ -28,6 +28,7 @@
   "settleApprovalDraftNoOne": "no se le pediría revisión a nadie automáticamente; indica quién la revisa en una respuesta",
   "settleApprovalDraftNoOneWaits": "tu clic la envía a revisión, no se la pide a nadie y fusiona cuando alguien la apruebe; indica quién la revisa en una respuesta",
   "settleApprovalDraftSignInMaySkip": "tu clic la marca como lista y fusiona de inmediato; tu sesión puede fusionar sin revisión",
+  "settleApprovalDraftSignInMaySkipChecks": "tu clic la marca como lista y fusiona cuando pasen sus comprobaciones; tu sesión puede fusionar sin revisión",
   "settleApprovalDraftSwitchOff": "tu clic la marca como lista y luego la fusiona, salvo que el host del proyecto aún exija una aprobación",
   "settleApprovalDraftUnknown": "tu clic la envía a revisión y fusiona cuando se apruebe",
   "settleApprovalLabel": "Aprobación",

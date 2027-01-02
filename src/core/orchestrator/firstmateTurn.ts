@@ -31,6 +31,8 @@ export type FirstmateTurn = {
   replyRefused?: ReplyRefused;
   /** The running turn's failure text, for the ask it files. */
   error?: string;
+  /** The service's own reason beside `error` (`turn_failed`'s `serverReason`). */
+  serverReason?: string;
   /** The coarse kind of this turn's first failure, for Diagnostics; never its text. */
   failureKind?: TurnFailureReason;
   /** The closing assistant text of the running turn: its reply line, a card-thread answer, a fallback question's answer. */
@@ -58,6 +60,8 @@ export type FirstmateTurn = {
    * an idle runTurn so closing prose can land in that card's thread.
    */
   aboutCardId?: string;
+  /** The one card that asks the captain to confirm every rule this turn cites, named when the first is saved. */
+  directionsCard?: string;
   /** The tools the running turn called, for the digest. */
   tools: string[];
   cutOff?: CutOff;
@@ -84,6 +88,7 @@ export function beginTurn(turn: FirstmateTurn): void {
     summaryRefused: undefined,
     replyRefused: undefined,
     error: undefined,
+    serverReason: undefined,
     failureKind: undefined,
     closingText: undefined,
     delivered: false,
@@ -91,6 +96,7 @@ export function beginTurn(turn: FirstmateTurn): void {
     pendingReads: [],
     sourcesRead: [],
     toldChoices: [],
+    directionsCard: undefined,
     tools: [],
     cutOff: undefined,
     refusal: undefined,
@@ -136,6 +142,7 @@ export type TurnEnd =
       failure: {
         reason: TurnFailureReason;
         error: string | undefined;
+        serverReason: string | undefined;
         cutOff: CutOff | undefined;
         /** Absent when something else explains the failure, such as a cut-off or a full conversation. */
         refusal: FirstmateTurn["refusal"];
@@ -199,8 +206,11 @@ export function endedTurn(
   return {
     kind: threw ? "broke" : "failed",
     failure: {
-      reason: turn.failureKind ?? turnFailureReason(turn.error, turn.failed, turn.summaryRefused),
+      reason:
+        turn.failureKind ??
+        turnFailureReason(turn.error, turn.failed, turn.summaryRefused, turn.cutOff),
       error: turn.error,
+      serverReason: threw ? undefined : turn.serverReason,
       cutOff: turn.cutOff,
       refusal:
         threw || turn.cutOff || turn.contextOverflow || recoverContext ? undefined : turn.refusal,
@@ -223,8 +233,10 @@ export function turnFailureReason(
   error: string | undefined,
   providerFailed: boolean,
   summaryRefused?: true,
+  cutOff?: CutOff,
 ): TurnFailureReason {
   if (summaryRefused) return "provider";
+  if (cutOff?.class === "signed_out") return "sign_in";
   // Classified from the raw message: the model-labelled one moves a status
   // code out of the position the auth classifier reads.
   const message = error ?? "";

@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { integrationKeys } from "../../../../../tests/helpers/integrationKeys";
 import { scratchDir } from "../../../../../tests/helpers/scratchDirs";
 import { MemoryCloud } from "../../../../../tests/worker-environments/memoryCloud";
@@ -32,7 +32,8 @@ vi.mock("../../../../../worker-environments/drivers/cloud/providers.ts", async (
     await importOriginal<
       typeof import("../../../../../worker-environments/drivers/cloud/providers.ts")
     >();
-  return { ...real, PROVIDERS: { ...real.PROVIDERS, e2b: () => account.now?.provider("app") } };
+  const kept = () => account.now?.provider("app");
+  return { ...real, PROVIDERS: { ...real.PROVIDERS, e2b: kept, boat: kept } };
 });
 
 const NOW = new Date("2026-06-10T09:00:00Z");
@@ -40,6 +41,7 @@ const tasks: Record<string, CloudTask> = {
   cart: { repoId: "website", projectId: "shop", key: "SHOP-1", title: "Fix the cart", open: true },
   help: { repoId: "website", projectId: "shop", key: "SHOP-2", title: "Write help", open: true },
   next: { repoId: "website", projectId: "shop", key: "SHOP-3", title: "Add a gift", open: true },
+  done: { repoId: "website", projectId: "shop", key: "SHOP-4", title: "Old page", open: false },
 };
 
 let db: AppDatabase;
@@ -67,7 +69,7 @@ beforeEach(async () => {
     dataDir,
     resourcesDir: ".",
     taskOf: (id) => tasks[id],
-    standing: () => ({ name: "E2B", paused, served }),
+    standing: (id) => ({ name: id === "boat" ? "boat.dev" : "E2B", paused, served }),
     environments: () => ({ account: () => hosts.account(), leave: () => leave() }),
     changed: () => {},
     log: () => {},
@@ -139,8 +141,8 @@ it("offers only actions that read", () => {
   ]);
 });
 
-const removed = () =>
-  Promise.resolve(binding.remove("e2b")).then(
+const removed = (account = "e2b") =>
+  Promise.resolve(binding.remove(account)).then(
     () => "gone",
     (error: unknown) => {
       expect(error).toBeInstanceOf(IntegrationRefusal);
@@ -249,4 +251,39 @@ it("refuses Remove by the task's key and forgets nothing when its work could not
     "E2B stays: the work of SHOP-1 could not come home from there. Nothing was forgotten.",
   );
   expect(binding.connections()).toHaveLength(1);
+});
+
+// The ask: "the container or sandbox stays and the reason names the path".
+describe("the repositories a sandbox stays for", () => {
+  const FOLDERS = Array.from({ length: 12 }, (_, one) => `kits/${one + 1}`);
+  const OPEN =
+    "E2B stays: the sandbox of SHOP-2 holds a Git repository or submodule that cannot come home with the work: tools/kit, vendor/units. Have your crew save it elsewhere and delete it from the sandbox, then remove E2B again.";
+  // Nobody works in a closed task's sandbox. Found in review: it was told to have its crew save them.
+  const closed = (names: string) =>
+    `E2B stays: the sandbox of closed work (SHOP-4) holds a Git repository or submodule that cannot come home with it: ${names}. Have your first mate discard SHOP-4, which deletes the sandbox with what is in it, then remove E2B again.`;
+  const UNTIL = "E2B deletes the sandbox 14 days after it stops.";
+
+  it.each([
+    ["an open task", { help: ["tools/kit", "vendor/units"] }, [OPEN, UNTIL]],
+    [
+      "a closed one, by the first ten",
+      { done: FOLDERS },
+      [closed(`${FOLDERS.slice(0, 10).join(", ")}, …`), UNTIL],
+    ],
+    ["both", { done: ["kit"], help: ["tools/kit", "vendor/units"] }, [OPEN, closed("kit"), UNTIL]],
+  ])("are named with the way out for %s, and when they go", async (_, held, said) => {
+    leave = async () => {
+      throw new TasksStay(["cart", ...Object.keys(held)], new Map(Object.entries(held)));
+    };
+    expect(await removed()).toBe(said.join(" "));
+    expect(binding.connections()).toHaveLength(1);
+  });
+
+  it("have no day to go by at a provider that keeps a stopped machine", async () => {
+    await sandboxes.add({ provider: "boat", key: KEY });
+    leave = async () => {
+      throw new TasksStay(["done"], new Map([["done", ["kit"]]]));
+    };
+    expect(await removed("boat")).toBe(closed("kit").replaceAll("E2B", "boat.dev"));
+  });
 });

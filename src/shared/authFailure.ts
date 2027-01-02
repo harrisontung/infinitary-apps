@@ -151,6 +151,31 @@ export function isAuthFailureMessage(message: string): boolean {
   );
 }
 
+/** An error a provider answered with, as its client kept it: the HTTP status and the machine code. */
+export type ProviderAnswer = { status?: number; code?: string };
+
+/** Codes that say the sign-in itself is refused; `permission_denied` and its like are a 403's. */
+const SIGN_IN_REFUSED_CODES: ReadonlySet<string> = new Set([
+  "authentication_error",
+  "invalid_api_key",
+  "invalid_grant",
+  "invalid_token",
+  "token_expired",
+  "token_invalidated",
+  "token_revoked",
+  "unauthenticated",
+]);
+
+/**
+ * Whether ChatGPT's answer to a Codex request refuses the sign-in
+ * (docs/quota.md, "Typed cut-offs"). The status decides alone where there is
+ * one; an error inside a started reply has only its code. Never the words.
+ */
+export function codexRefusesSignIn({ status, code }: ProviderAnswer): boolean {
+  if (status !== undefined && status >= 400) return status === 401;
+  return code !== undefined && SIGN_IN_REFUSED_CODES.has(code);
+}
+
 /**
  * A refresh the provider's sign-in server answered 401 or `invalid_grant`,
  * where Pi's refresh errors put them: "(401)", "status 401". A 403 is not

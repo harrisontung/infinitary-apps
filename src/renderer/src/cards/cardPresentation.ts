@@ -51,6 +51,9 @@ function laidOutHeight(element: Element): number {
  */
 function heldHeight(shown: HTMLElement): number {
   const laidOut = laidOutHeight(shown);
+  // A phone's card reaches past its surface under the page's bars, so its surface's own box says it.
+  const plate = shown.querySelector("[data-card-plate]");
+  if (plate) return Math.max(laidOut, laidOutHeight(plate));
   return shown.scrollHeight > laidOut + 1 ? shown.scrollHeight : laidOut;
 }
 
@@ -132,7 +135,7 @@ function inRetiredEntry(shell: HTMLElement, element: Element): boolean {
  * is `ready` - its current document drew at its width - then eases once,
  * centre-fixed, while the stage crossfades the drawings. Natural height is
  * measured from the shown entry alone, never from a drawing that is leaving
- * or a successor being prepared. Geometry is presentation only: neither
+ * or an entry being prepared. Geometry is presentation only: neither
  * controls nor intrinsic frame heights wait on it.
  */
 export function useCardPresentation(

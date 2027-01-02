@@ -10,7 +10,13 @@ import { scratchDir } from "./helpers/scratchDirs";
 // counts line edit to the Batches panel (35499f2a2be) adds data-batches-line-practice,
 // which batch-panel reads; that reason comes only from the diff the command line takes.
 
-const SCRIPTS = ["affected-journeys.ts", "screen-journeys.ts", "window-messages.ts"];
+const SCRIPTS = [
+  "affected-journeys.ts",
+  "journey-imports.ts",
+  "journey-words.ts",
+  "screen-journeys.ts",
+  "window-messages.ts",
+];
 
 const fixture = JSON.parse(
   readFileSync(join(root, "tests/fixtures/affected-journeys/runbook-panel-batches.json"), "utf8"),

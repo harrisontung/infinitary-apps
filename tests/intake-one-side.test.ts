@@ -56,7 +56,9 @@ import {
 /**
  * Formal verification, bounded check. The rule, from INF-18783's goal: every owed issue is on
  * exactly one side's list, GitHub's or the local rounds'. An open issue is owed a reply when the crew
- * never answered it or someone outside wrote after the crew's newest reply. Every filing age below,
+ * never answered it or someone outside wrote after the crew's newest reply. INF-19712 leaves the
+ * first reply to GitHub alone, so an unlabeled issue nobody answered is on its list at every age.
+ * Every filing age below,
  * every history of up to three comments, every label that names a side, and issues, closed issues
  * and pull requests run through both real lists, each side reading every comment or only those of the
  * window an hour-old round leaves, in all four pairs. The side expected is worked out here from the
@@ -106,13 +108,14 @@ describe("Rule: every owed issue is on exactly one side's list", () => {
     if (lastCrew < 0) return filed;
     return said[lastCrew + 1]?.age ?? null;
   };
-  /** The same as one side can tell it from the comments it read. */
+  /** The same as one side can tell it from the comments it read, and whether it knows no crew reply came. */
   const owedAsRead = (filed: number, said: Said[], wide: boolean) => {
     const read = wide ? said : said.filter(({ age }) => age <= WINDOW);
+    const noneRead = read.every(({ by }) => by === "author");
     // An older report's first words may have been answered before the window, so only new ones count.
     const mayBeAnswered = !wide && filed > WINDOW && said.length > 0;
-    if (mayBeAnswered && read.every(({ by }) => by === "author")) return read[0]?.age ?? null;
-    return owedFor(filed, read);
+    if (mayBeAnswered && noneRead) return { owed: read[0]?.age ?? null, unanswered: false };
+    return { owed: owedFor(filed, read), unanswered: noneRead };
   };
 
   function listed(filed: number, said: Said[], label: string | null, kind: string, wide: boolean) {
@@ -159,7 +162,7 @@ describe("Rule: every owed issue is on exactly one side's list", () => {
     kind: string,
     wide: boolean,
   ) {
-    const owed = owedAsRead(filed, said, wide);
+    const { owed, unanswered } = owedAsRead(filed, said, wide);
     if (label === WAITING) return { github: 0, local: 0 };
     if (kind === "closed issue") {
       const last = said.at(-1);
@@ -169,7 +172,7 @@ describe("Rule: every owed issue is on exactly one side's list", () => {
     if (kind === "issue" && (label === NEEDS_REPRODUCE || label === NEEDS_MAINTAINER))
       return { github: 0, local: 1 };
     if (owed === null) return { github: 0, local: 0 };
-    const githubs = kind === "issue" && label !== "pr-welcome" && owed < 6 * HOUR;
+    const githubs = kind === "issue" && label !== "pr-welcome" && (unanswered || owed < 6 * HOUR);
     return { github: Number(githubs), local: Number(!githubs) };
   }
 

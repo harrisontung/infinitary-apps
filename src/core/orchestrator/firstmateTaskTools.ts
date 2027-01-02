@@ -2,18 +2,20 @@ import { cardWord } from "@shared/cards";
 import { formatUsd } from "@shared/costLimit";
 import type { CrewStopOwner } from "@shared/crewStopOwners";
 import { standingOverride } from "@shared/holds";
-import { effectiveTaskPolicies } from "@shared/taskPolicies";
+import { type Said, said } from "@shared/i18n/said";
+import { effectiveTaskPolicies, mergeAsksLess } from "@shared/taskPolicies";
 import type { BacklogStart } from "@shared/taskQueue";
 import type { CaptainGives } from "@shared/tasks";
 import { cutText } from "@shared/textCut";
 import { inSeatCommands, seatTool } from "../axi/appToolWords";
-import type { TaskToolsDelegate } from "../pi/taskTools";
+import { EDIT_CITES, type TaskToolsDelegate } from "../pi/taskTools";
 import {
   PRESS_ASKS_FIRST,
   START_DIRECTION_REFUSED,
   START_DIRECTION_STARTED,
 } from "../prompts/startDirection";
 import { formatServedLocalTime } from "../prompts/timeZone";
+import { wordsCardFact } from "../storage/choiceLine";
 import type { TaskRecord } from "../storage/taskRecords";
 import { pressAsksFirst, tagWaitWords } from "../tasks/planChain";
 import { eventStartWait, startTimeOf } from "../tasks/queueWait";
@@ -77,6 +79,15 @@ const STOP_OWNER_WORDS: Record<Exclude<CrewStopOwner, "captain" | "firstmate">, 
   outside: "someone outside the captain and crew",
 };
 
+// i18n-exempt: ends refusals served to the first mate, never shown to a person
+const AUTONOMY_ON_WAYS =
+  "Enable autonomy only on the captain's explicit words for this task, quoted from this turn or a cited task message, or before it starts from a confirmed direction naming its kind with autonomy on.";
+
+const MERGE_OFFER_READS = `Not updated: the merge decision model applies standing directions at the merge offer. ${AUTONOMY_ON_WAYS}`;
+
+/** The id alone of a direction cited as `d:<id>`, or as `d:<id> item <n>` once its item is joined to it. */
+const citedDirectionId = (direction: string): string => direction.trim().split(/\s/, 1)[0] ?? "";
+
 /**
  * The graph tools' host side (P2). Each write attaches the turn's ask to
  * the task it acts on (attach first, D1); a graph refusal - a cycle, a
@@ -91,9 +102,81 @@ export function firstmateTaskTools(host: FirstmateTaskToolsHost): TaskToolsDeleg
     open: supervisor.cards,
     tasks,
     unreadChoices: () => unreadFirstmateChoices(host.options.inbox),
-    captainWords: host.authority().typed,
     captainPressedStart: supervisor.hostOps.captainStartPending(taskId),
   });
+  type Quoted = { from?: string; quote?: string; refusesMergeClick?: true; turnOnly?: true };
+  /** The words a line quotes, and the card whose own words they are (`CitedWords.card`). */
+  type Quote = { words: string; card?: string };
+  const quotedOn = (record: TaskRecord, named: Quoted, lead: string) =>
+    captainWordsIn(host.authority(), { ...named, lead }, (cite) =>
+      supervisor.overrides.citedCaptainWords(record.id, cite, { partOf: true }),
+    );
+  /**
+   * Whether the first mate's own open question holds this start, and the
+   * quote that passed it: words the captain typed this turn pass it only as
+   * the exact ones the first mate names (INF-6091, INF-23141).
+   */
+  const cardQuestion = (
+    record: TaskRecord,
+    named: Pick<Quoted, "quote">,
+    edit?: "when-ready" | "wait-removal" | "waits-ended",
+  ): { refused: string } | { passed?: Quote } => {
+    const facts = { ...cardHold(record.id), ...(edit ? { edit } : {}) };
+    const refused = cardHeldStartRefusal(record, facts);
+    if (!refused) return {};
+    if (!host.authority().typed) return { refused };
+    const cited = quotedOn(record, { quote: named.quote, turnOnly: true }, "");
+    if (cited.ok) return { passed: cited };
+    const unquoted = cited.text.trim();
+    return { refused: cardHeldStartRefusal(record, { ...facts, unquoted }) ?? refused };
+  };
+  /**
+   * The yes an autonomy edit rests on, judged on the record this edit just
+   * wrote (`landed`) in each repository it may end up in (`repoIds`): a
+   * started task's move runs after the edit is saved and can be refused, so
+   * it may stay where it is. The yes is the captain's quoted words, or a
+   * direction they confirmed that is served there. An edit that leaves the
+   * merge asking them as much as before needs none; one with neither is
+   * refused, which rolls it back.
+   */
+  const mergingYes = (
+    before: ReturnType<typeof tasks.policiesOf>,
+    landed: TaskRecord,
+    repoIds: readonly (string | null)[],
+    input: Quoted & { direction?: string },
+  ): Quote | undefined => {
+    const useOn = !!supervisor.mergeDirections?.enabled();
+    const asksLess = repoIds.filter((repoId) =>
+      mergeAsksLess(
+        before,
+        effectiveTaskPolicies(landed, repoId ? host.options.repos.get(repoId) : undefined),
+        useOn,
+      ),
+    );
+    if (asksLess.length === 0) return undefined;
+    if (input.direction) {
+      for (const repoId of asksLess) {
+        const cited = supervisor.overrides.startDirection(
+          { taskId: landed.id, repoId: repoId ?? "", handle: landed.key || landed.id },
+          citedDirectionId(input.direction),
+          START_DIRECTION_REFUSED,
+        );
+        if (!cited.ok) throw new TaskGraphRefusal(cited.text);
+      }
+      return undefined;
+    }
+    const cited = quotedOn(landed, { ...input, refusesMergeClick: true }, "Not updated:");
+    if (!cited.ok) throw new TaskGraphRefusal(`${cited.text} ${AUTONOMY_ON_WAYS}`);
+    if (cited.direction || cited.mergeClick) throw new TaskGraphRefusal(MERGE_OFFER_READS);
+    return cited;
+  };
+  /** The captain's quoted words on the task's line, for what no other line quotes them. */
+  const quoteNoted = (taskId: string, line: Said, quote: Quote): void =>
+    tasks.note(taskId, line, {
+      news: true,
+      actor: "firstmate",
+      data: wordsCardFact(quote.card),
+    });
   /**
    * The open parts under a task whose override changed (INF-1939 friction 5):
    * a part does not carry its parent's override, so the captain's words reach
@@ -156,7 +239,7 @@ export function firstmateTaskTools(host: FirstmateTaskToolsHost): TaskToolsDeleg
   };
   /**
    * What a first mate's start of a task its crew stopped rests on: the
-   * captain's words it cites (`from`, else this turn's), or the reason the
+   * captain's words it quotes (from `from`, else this turn), or the reason the
    * stop's wait cleared. Neither refuses with what passes, as consent for
    * the start; a task with no crew stop needs none, and a reason given for
    * one in the backlog, such as the close its next-move wake named, is kept
@@ -164,22 +247,20 @@ export function firstmateTaskTools(host: FirstmateTaskToolsHost): TaskToolsDeleg
    */
   const crewStopBasis = (
     record: TaskRecord,
-    input: { from?: string; reason?: string },
+    input: Quoted & { reason?: string },
   ): BacklogStart | { refused: string } | undefined => {
     const stop = tasks.starts.crewStopOf(record);
     if (!stop)
       return record.status === "active" && record.backlogSince != null && input.reason?.trim()
         ? { reason: input.reason }
         : undefined;
-    if (input.from) {
-      const cited = captainWordsIn(host.authority(), input.from, (cite) =>
-        supervisor.overrides.citedCaptainWords(record.id, cite, { partOf: true }),
-      );
-      return cited.ok ? { words: cited.words } : { refused: cited.text };
+    if (input.from || input.quote) {
+      const cited = quotedOn(record, input, "Not started:");
+      return cited.ok
+        ? { words: cited.words, ...(cited.card === undefined ? {} : { card: cited.card }) }
+        : { refused: cited.text };
     }
     if (input.reason) return { reason: input.reason };
-    const turnWords = host.authority().asked.join("\n").trim();
-    if (turnWords) return { words: turnWords };
     const who = stop.by === "review" ? `its review ${stop.review ?? ""}` : "its crewmate";
     // A wait the captain does not own gets no card (INF-15889's plan, part wait-owner).
     // i18n-exempt: served to the first mate's start tool, never shown to a person
@@ -190,7 +271,7 @@ export function firstmateTaskTools(host: FirstmateTaskToolsHost): TaskToolsDeleg
           ? "its stop said you end the wait: do what it waits until, then start it with reason naming what you did"
           : `leave it waiting, since its stop said ${STOP_OWNER_WORDS[stop.owner]} ends the wait; when another task's close ends it, link it with ${seatTool("link_tasks")} blocks from that task`;
     return {
-      refused: `Not started: ${record.key || record.id} waits in the backlog on a stop ${who} declared: "${stop.why}", until ${stop.until}. Start it on the captain's words (this turn's, or cited with from), or pass reason naming how that wait cleared; if neither holds, ${otherwise}.`,
+      refused: `Not started: ${record.key || record.id} waits in the backlog on a stop ${who} declared: "${stop.why}", until ${stop.until}. Start it on the captain's words, passed as quote (from this turn, or the source from names), or pass reason naming how that wait cleared; if neither holds, ${otherwise}.`,
     };
   };
   const asText = (run: () => string): string => {
@@ -286,7 +367,7 @@ export function firstmateTaskTools(host: FirstmateTaskToolsHost): TaskToolsDeleg
             !!input.direction?.trim() &&
             !!supervisor.mergeDirections?.enabled();
           if (startSet && input.policies && input.direction) {
-            // INF-15301: a direction heard from the captain may set merging by
+            // INF-15301: a direction the captain confirmed may set merging by
             // itself as the task starts; its merge card is still read to hold.
             if (record.status !== "open") throw new TaskGraphRefusal(START_DIRECTION_STARTED);
             if (pressAsksFirst(tasks, record)) throw new TaskGraphRefusal(PRESS_ASKS_FIRST);
@@ -311,21 +392,10 @@ export function firstmateTaskTools(host: FirstmateTaskToolsHost): TaskToolsDeleg
             };
           } else if (
             input.policies?.autonomy !== undefined &&
+            input.direction &&
             supervisor.mergeDirections?.enabled()
-          ) {
-            const cited = captainWordsIn(host.authority(), input.from, (from) =>
-              supervisor.overrides.citedCaptainWords(record.id, from, { partOf: true }),
-            );
-            if (
-              input.direction ||
-              (cited.ok
-                ? cited.direction || cited.mergeClick
-                : input.policies.autonomy !== false || input.from)
-            )
-              throw new TaskGraphRefusal(
-                "Not updated: the merge decision model applies standing directions at the merge offer. Enable autonomy only on the captain's explicit words for this task, from this turn or a cited task message, or before it starts from a heard direction naming its kind with autonomy on.",
-              );
-          }
+          )
+            throw new TaskGraphRefusal(MERGE_OFFER_READS);
           // A task that combines others also waits for each listed task still
           // open or running (`mergeFromWaits`), as its filing does.
           const combining = mergeFromWaits(tasks, input.mergeFrom);
@@ -464,12 +534,11 @@ export function firstmateTaskTools(host: FirstmateTaskToolsHost): TaskToolsDeleg
           };
           // INF-6091 finding 1: when-ready would let the ready sweep start
           // what the first mate's own open card still asks about.
+          let startQuote: Quote | undefined;
           if (input.startPolicy === "when-ready" && record.status !== "active") {
-            const held = cardHeldStartRefusal(record, {
-              ...cardHold(record.id),
-              edit: "when-ready",
-            });
-            if (held) throw new TaskGraphRefusal(held);
+            const held = cardQuestion(record, input, "when-ready");
+            if ("refused" in held) throw new TaskGraphRefusal(held.refused);
+            startQuote = held.passed;
           }
           // A program's bound is the captain's consent (INF-799): raised only on the captain's turn.
           if (input.programBound !== undefined && host.authority().origin !== "captain-turn")
@@ -509,6 +578,7 @@ export function firstmateTaskTools(host: FirstmateTaskToolsHost): TaskToolsDeleg
               : {}),
           };
           let priorityTold = false;
+          const mergedAs = tasks.policiesOf(record);
           const changes = tasks.atomic(
             () => {
               const waited = tasks.graph.waitingOn(record.id).length > 0;
@@ -569,12 +639,33 @@ export function firstmateTaskTools(host: FirstmateTaskToolsHost): TaskToolsDeleg
                 now?.startPolicy === "when-ready" &&
                 tasks.graph.waitingOn(record.id).length === 0
               ) {
-                const held = cardHeldStartRefusal(now, {
-                  ...cardHold(record.id),
-                  edit: "waits-ended",
-                });
-                if (held) throw new TaskGraphRefusal(held);
+                const held = cardQuestion(now, input, "waits-ended");
+                if ("refused" in held) throw new TaskGraphRefusal(held.refused);
+                startQuote ??= held.passed;
               }
+              const mergingQuote =
+                now && input.policies?.autonomy !== undefined
+                  ? mergingYes(
+                      mergedAs,
+                      now,
+                      toRepository === undefined
+                        ? [now.repoId]
+                        : [now.repoId, tasks.repositoryInProject(record.id, toRepository).id],
+                      input,
+                    )
+                  : undefined;
+              if (mergingQuote)
+                quoteNoted(
+                  record.id,
+                  said("recordNoteMergingOnYourWords", { words: mergingQuote.words }),
+                  mergingQuote,
+                );
+              if (startQuote)
+                quoteNoted(
+                  record.id,
+                  said("recordNoteStartOnYourWords", { words: startQuote.words }),
+                  startQuote,
+                );
               priorityTold = supervisor.notePriority(record.id, record.priority);
               return changed;
             },
@@ -670,9 +761,9 @@ export function firstmateTaskTools(host: FirstmateTaskToolsHost): TaskToolsDeleg
           // where it runs, goes there.
           if (runsOn !== undefined || input.parent !== undefined || input.project !== undefined)
             supervisor.placement.runsOnChanged(record.id);
-          // Policy edits alone never dispatch a queued row.
+          // Policy edits alone, with what they rest on, never dispatch a queued row.
           const edited = Object.keys(input).filter(
-            (key) => key !== "task" && key !== "policies" && key !== "direction",
+            (key) => key !== "task" && key !== "policies" && !EDIT_CITES.has(key),
           );
           if (edited.length > 0) {
             // An edit its crewmate never hears still sparks to it: its task
@@ -914,24 +1005,28 @@ export function firstmateTaskTools(host: FirstmateTaskToolsHost): TaskToolsDeleg
     override: (input) =>
       asText(() => {
         const record = resolve(input.task);
-        // Consent is the one fact the host checks: the words are the
-        // captain's own - this turn's, or the words on this task the
+        // Consent is the one fact the host checks: the quote is the
+        // captain's own words - from this turn, or the words on this task the
         // first mate cites (INF-1216) - which the row keeps and nothing
         // reads. This turn's are every message of his it carries, however
         // it began: typed while it ran, or batched beside a crewmate's
         // report (INF-1582 finding 2). A scheduled check carries none.
         // A click on a merge is his approval of it, never words that pass
         // the checks (INF-1966): the host says which, from the card's action.
-        // A heard direction of the task's project or everywhere is his words too, kept on
+        // A confirmed direction of the task's project or everywhere is his words too, kept on
         // the record, so a scheduled check may cite it (INF-7021).
         const from = input.from?.trim();
         const cited = from?.startsWith("d:")
           ? supervisor.overrides.citedDirection(record.id, from)
           : captainWordsIn(
               host.authority(),
-              input.from,
+              {
+                from,
+                quote: input.quote,
+                scheduledElse: SCHEDULED_CITES_DIRECTION,
+                refusesMergeClick: true,
+              },
               (cite) => supervisor.overrides.citedCaptainWords(record.id, cite, { partOf: true }),
-              SCHEDULED_CITES_DIRECTION,
             );
         // INF-11899 part G: no override records a task's proof gaps; the
         // captain accepts them on a card bound to them, which the refusal names.
@@ -939,14 +1034,15 @@ export function firstmateTaskTools(host: FirstmateTaskToolsHost): TaskToolsDeleg
           ? gapAcceptanceRoute(record, stackAsks(supervisor.cards))
           : "";
         if (!cited.ok) return `${cited.text}${gapRoute}`;
-        const said = {
+        const given = {
           words: cited.words,
           ...("mergeClick" in cited && cited.mergeClick ? { mergeClick: true as const } : {}),
           ...(cited.direction ? { direction: cited.direction } : {}),
+          ...("card" in cited && cited.card !== undefined ? { card: cited.card } : {}),
         };
         host.asks.attach(record.id, "update_task", undefined, "tie");
         const declared = supervisor.overrides.declareOverride(record.id, {
-          ...said,
+          ...given,
           holds: input.holds,
           until: input.until,
         });
@@ -1021,8 +1117,8 @@ export function firstmateTaskTools(host: FirstmateTaskToolsHost): TaskToolsDeleg
       // stays in the thread that filed it (INF-6115).
       host.asks.attach(record.id, "update_task", false, "tie");
       // INF-6091 finding 1: the first mate's own open card still asks.
-      const held = cardHeldStartRefusal(record, cardHold(record.id));
-      if (held) return held;
+      const held = cardQuestion(record, input);
+      if ("refused" in held) return held.refused;
       // A stop the crew declared ends only on a recorded start (INF-10347's
       // plan, part crew-stop; the captain's starter answer "fm-cites"): the
       // first mate starts it on the captain's words or the reason that cleared.
@@ -1043,6 +1139,12 @@ export function firstmateTaskTools(host: FirstmateTaskToolsHost): TaskToolsDeleg
         // work: the merge question reads it, where the run that filed it may differ.
         const run = host.asks.startOrigin();
         if (run?.kind === "automation") tasks.capture.saveStartedRun(record.id, run);
+        if (held.passed)
+          quoteNoted(
+            record.id,
+            said("recordNoteStartOnYourWords", { words: held.passed.words }),
+            held.passed,
+          );
         tookEffect(record.id, startedReply(record.title));
       }
       return text;
@@ -1055,6 +1157,7 @@ export function firstmateTaskTools(host: FirstmateTaskToolsHost): TaskToolsDeleg
       host.asks.attach(from.id, "link_tasks", undefined, "tie");
       // INF-6091 finding 1: removing the last wait of when-ready work lets
       // the ready sweep start what the first mate's own open card asks about.
+      let startQuote: Quote | undefined;
       if (input.remove && input.type === "blocks" && to.startPolicy === "when-ready") {
         // The ready sweep's own rule: an approved base answers a wait too,
         // and a tag-moment task's hold names the merged parts under a
@@ -1071,11 +1174,9 @@ export function firstmateTaskTools(host: FirstmateTaskToolsHost): TaskToolsDeleg
         const others = tasks.graph
           .waitingOn(to.id)
           .filter((blocker) => !(leaving.has(blocker.id) && !kept.has(blocker.id)));
-        const held =
-          others.length === 0
-            ? cardHeldStartRefusal(to, { ...cardHold(to.id), edit: "wait-removal" })
-            : undefined;
-        if (held) return held;
+        const held = others.length === 0 ? cardQuestion(to, input, "wait-removal") : {};
+        if ("refused" in held) return held.refused;
+        startQuote = held.passed;
       }
       const linked = () =>
         tasks.graph
@@ -1087,6 +1188,12 @@ export function firstmateTaskTools(host: FirstmateTaskToolsHost): TaskToolsDeleg
         : supervisor.intake.linkTasks(from.id, to.id, input.type);
       // A refusal comes back as text; only an edge that now differs took effect.
       if (linked() !== before) {
+        if (startQuote)
+          quoteNoted(
+            to.id,
+            said("recordNoteStartOnYourWords", { words: startQuote.words }),
+            startQuote,
+          );
         host.asks.attach(to.id, "link_tasks");
         host.asks.attach(from.id, "link_tasks");
         host.turn.replyFacts.app = `${input.remove ? "Unlinked" : "Linked"} ${from.key} and ${to.key}`;

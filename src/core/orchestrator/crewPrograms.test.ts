@@ -36,7 +36,7 @@ import { bindTool } from "../session/tools";
 import { forkChildProcess } from "../sql/forkChildProcess";
 import { CardStore } from "../storage/cardStore";
 import { DecisionStore } from "../storage/decisionStore";
-import { InboxStore } from "../storage/inboxStore";
+import { FIRSTMATE_RECIPIENT, InboxStore } from "../storage/inboxStore";
 import type { TaskRecord } from "../storage/taskRecords";
 import { queueWaitOf } from "../tasks/queueWait";
 import { seedTask } from "../tasks/seedTask";
@@ -1098,6 +1098,36 @@ describe("programs (INF-799 piece 2)", () => {
     await turn("The checks passed.", { result: { done: true } });
     await vi.waitFor(() => expect(h.tasks.get(h.program.id)?.status).toBe("done"), PROGRAM_WAIT);
     expect(h.tasks.latestResult(h.program.id)?.value).toEqual({ done: true });
+  });
+
+  // Outside #2906, the captain on a crewmate that closes its unanswered ask for a kept yes: "Tell the
+  // first mate at once, whatever still runs." The program closes the part as it answers.
+  it("reads the answer of a part that closed its unanswered consent card, and its first mate still hears of the card", async () => {
+    const h = await programHarness(`return await task("Cap the meter.");`, 1);
+    const part = await h.part(0);
+    await h.specs[0]?.onCard?.({
+      id: "emulator",
+      title: "Start the emulator?",
+      body: "<p>The meter's screens need it.</p>",
+      allows: { action: "yes", covers: "starting the emulator" },
+      actions: [
+        { id: "yes", label: "Use the emulator", default: true },
+        { id: "no", label: "Read the code only" },
+      ],
+    });
+    const card = h.supervisor.cards.snapshot().find((entry) => entry.taskId === part.id);
+    if (!card) throw new Error("the card did not go up");
+    await h.specs[0]?.onCloseCard?.({ cardId: card.id, reason: "The code is enough." });
+    await h.report(0, "Capped the meter.");
+    await vi.waitFor(() => expect(h.tasks.get(h.program.id)?.status).toBe("done"), PROGRAM_WAIT);
+    expect(h.tasks.get(part.id)?.status).toBe("done");
+    // The inbox drops a closed task's own wakes, so this one is read as it stands there.
+    const naming = h.opWakes.filter(({ line }) => line.includes(card.id));
+    expect(naming).toHaveLength(1);
+    for (const { wake, origin, ref } of naming)
+      h.inbox.enqueueWake(FIRSTMATE_RECIPIENT, wake, origin, ref);
+    h.inbox.purgeTask(part.id);
+    expect(h.inbox.allFor(FIRSTMATE_RECIPIENT)).toHaveLength(1);
   });
 
   async function unstartedPart() {

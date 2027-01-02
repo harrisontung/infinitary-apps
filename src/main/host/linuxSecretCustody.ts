@@ -74,6 +74,8 @@ export type LibsecretApi = {
   setup(): Promise<CustodySetup | undefined>;
   /** Whether the store is GNOME Keyring, whose own password methods open a keyring without a prompt. */
   passwordOffered(): Promise<boolean>;
+  /** Whether the store's default keyring is there and locked, read without a prompt. */
+  defaultLocked?(): Promise<boolean>;
   /** Opens or makes the keyring with a typed password (`KeyringPassword.open`); never a prompt. */
   openWithPassword(
     store: string,
@@ -241,6 +243,13 @@ export function createLinuxSecretCustody(
       async offered() {
         try {
           return (await api?.passwordOffered()) ?? false;
+        } catch {
+          return false;
+        }
+      },
+      async locked() {
+        try {
+          return (await api?.defaultLocked?.()) ?? false;
         } catch {
           return false;
         }
@@ -488,6 +497,14 @@ export function libsecretFromService(native: LibsecretService): LibsecretApi {
           // Reading the alias starts a store the bus can start, so its names have an owner.
           await service.collection();
           return await service.gnomeKeyring();
+        } catch {
+          return false;
+        }
+      }),
+    defaultLocked: () =>
+      run(async (service) => {
+        try {
+          return (await service.collection())?.locked ?? false;
         } catch {
           return false;
         }

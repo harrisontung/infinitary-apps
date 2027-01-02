@@ -144,7 +144,11 @@ Reads search for unlocked and locked paths separately: a locked match returns `l
 Its schema is made with `SECRET_SCHEMA_DONT_MATCH_NAME`, so searches match the store and slot alone: GNOME Keyring loads a keyring that is locked at its start, as after an automatic login, without each item's plain `xdg:schema`, and a search naming the schema would find nothing there and read a locked root as absent, then `lost`.
 Writes still set `xdg:schema` on each item.
 Writes check the collection before creating an item, never run a returned creation prompt, and replace existing items through SetSecret, which cannot request an unlock.
-Outside recovery, only two explicit capabilities may unlock: `LinuxSecretCustody.unlock()` invokes the service's unlock flow and its prompt, and `keyringPassword.open` sends a password typed in a window to GNOME Keyring's own password methods ("Opening GNOME Keyring with its password"); each checks the resulting lock state rather than treating a dismissed prompt or a sent password as success.
+Outside recovery,
+only two explicit capabilities may unlock:
+`LinuxSecretCustody.unlock()` invokes the service's unlock flow and its prompt,
+and `keyringPassword.open` sends a password typed in a window or on a phone to GNOME Keyring's own password methods ("Opening GNOME Keyring with its password");
+each checks the resulting lock state rather than treating a dismissed prompt or a sent password as success.
 The same gesture makes the default keyring when the store has none ("When the store needs setting up").
 Potentially blocking service calls run in Koffi's native worker pool; local memory allocation, decoding and release do not make service calls.
 A keyring that gives no answer is given up on, never waited on for good ("When the keyring does not answer").
@@ -294,7 +298,10 @@ A sealed home reads its credential, not the keyring, so it is never silent.
 
 #### Opening GNOME Keyring with its password
 
-GNOME Keyring also opens without its prompt: custody's `keyringPassword` (`KeyringPassword`, `src/core/secrets/custody.ts`) unlocks or makes the login keyring with a password typed in a window on another computer ("From a window on another computer"), for a first mate's computer with no screen.
+GNOME Keyring also opens without its prompt:
+custody's `keyringPassword` (`KeyringPassword`,
+`src/core/secrets/custody.ts`) unlocks or makes the login keyring with a password typed in a window on another computer ("From a window on another computer") or on a phone ("From a phone"),
+for a first mate's computer with no screen.
 It is offered only where the Secret Service answering now is GNOME Keyring, read from the bus without a prompt: the owner of `org.freedesktop.secrets` is the owner of `org.gnome.keyring`.
 KWallet, KeePassXC, macOS and Windows offer none.
 It calls GNOME Keyring's own password methods on `/org/freedesktop/secrets` (`org.gnome.keyring.InternalUnsupportedGuiltRiddenInterface`): `UnlockWithMasterPassword` on each locked keyring holding a custody item, or the default keyring where an item is still missing, and `CreateWithMasterPassword` for a keyring named login, set as `default` when the store did not make it so.
@@ -305,7 +312,12 @@ It never makes a second keyring: where one already exists it answers `changed`, 
 A first mate's computer with no screen shows no store prompt, since nobody would see it (`HostCapabilities["secrets"].screen`, `src/main/host/sessionScreen.ts`).
 It reads the screen at each Unlock and each ask: a yes when the app started with `DISPLAY` or `WAYLAND_DISPLAY`, otherwise whether the person's desktop session names one in `systemctl --user show-environment`, since a desktop start by systemd hands the app neither, and a no where no user manager answers.
 The display a run starts for itself is never a screen, because no one sees it.
-Its own Unlock and Set up keyring answer with a line saying so, naming a window on another computer where the store is GNOME Keyring, and the ask card draws no Unlock or Set up keyring, saying the same.
+Its own Unlock and Set up keyring answer with a line saying so,
+naming a window on another computer where the store is GNOME Keyring,
+and the ask card draws no Unlock or Set up keyring,
+saying where the password can be typed:
+on that card on a phone,
+or in a window's Settings.
 
 The root opens once per owner start and is read again at every use, so a locked or replaced root stops a use that was already approved.
 An owner that opened its store is kept until recovery replaces it, so its uses wait and run on it even once the store locks again.
@@ -346,18 +358,33 @@ with that answer's own words:
 | `no-dialog` | macOS could not show a dialog, as outside the account's logged-in session or behind a locked screen. |
 | `refused-asks` | A saved item's dialog was shown and was not answered with Always Allow. |
 | `refused-silently` | macOS refused a saved item, and no dialog is known to have shown. |
+| `app-damaged` | No dialog is known to have shown, and macOS finds that Infinitary's own copy changed since it was signed. |
 
 Only the words of `refused-asks` name a button of a Keychain dialog.
 Its proof is macOS saying the person cancelled,
 or a value handed once that a silent read is still refused;
 errSecAuthFailed (-25293) is none,
 since macOS answers it for a rejected password and for a refusal with nothing on screen alike.
+The Keychain's service checks the asking app's signature before it shows a saved item's dialog, and refuses with no dialog when that check fails.
+It answers errSecAuthFailed, or the check's own failure for an item open to every program, and custody reads both as locked, so the ask card offers Unlock either way.
+The saved items are whole then, and no Unlock or restart opens them in that copy.
+So when storage stays locked and no dialog is known to have shown,
+Unlock makes the same check of the running app (`checkOwnCopy`,
+[`../src/main/host/darwinOwnCopy.ts`](../src/main/host/darwinOwnCopy.ts)).
+Only errSecCSSignatureFailed (-67061) and errSecCSInfoPlistFailed (-67030) call the copy damaged: a copy replaced while it runs, an unsigned one and a check macOS cannot make keep the answer they had.
+The words then name the first mate's computer and say to replace the copy in Applications,
+and the ask card and Settings (`appDownload` in the Secrets view) offer a whole copy:
+the downloads page,
+or for an alpha its own version's disk image,
+since the page's stable may refuse work an alpha has moved on (`macAppDownload`,
+[`../src/core/update/appDownload.ts`](../src/core/update/appDownload.ts)).
+Infinitary replaces nothing itself and changes no saved item's access.
 After a failed unlock of a file read as locked,
 the slots are read silently only:
 a read with dialogs allowed can open the unlock dialog in the app's process too, inside securityd's own access list request,
 and answering it, or ending the asking process under it, can abort securityd,
 which leaves the login keychain locked.
-Each Unlock writes one log line with the status codes of the lock, the unlock and each slot's two reads, never a value.
+Each Unlock writes one log line with the status codes of the check of the app's own copy, the lock, the unlock and each slot's two reads, never a value.
 The login keychain's lock is kept per session, so the store is unlocked only for a run in the account's logged-in session, where the log in unlocked it.
 `start-at-boot` starts the run there, as a login agent, at boot too once the Mac logs the account in automatically ([run](run.md), "Starting at boot").
 Where an installed Mac app's window starts that same run through that agent and opens beside it ([run](run.md), "The window starts it"), Secrets, their confirmations and the Unlock dialog come from the run, in the logged-in session; where the window runs its first mate itself, as when the command cannot start or after Start it here, they come from the window's own process.
@@ -386,6 +413,9 @@ The protected owner serializes replacements and compares both the displayed vers
 The Settings form and a Forget offer carry that revision, so removing and re-adding the same reference cannot make an old form or offer apply to its replacement.
 The revision is derived when metadata is read, without changing existing records' authenticated encoding.
 Metadata includes an environment label, which grants no authority.
+A whole reading of the vault opens its records together,
+64 at a time (`RECORDS_AT_ONCE`),
+since on a busy computer each record read alone waits its own turn and a list then grows by that wait with every kept secret.
 A record an earlier version sealed with project/computer discovery links keeps them inside its authenticated bytes: it still opens, its revision is unchanged, and the links are never read as metadata or written again.
 Replacing such a value writes the record without them.
 Removing or replacing a value invalidates the prepared program uses of that secret (`SecretWrites`, each secret's own count of writes).
@@ -534,7 +564,10 @@ On Windows (`windowsSecretClipboard.ts`) it writes through user32 with the forma
 On Linux (`linuxSecretClipboard.ts`) it writes through Electron's clipboard, which carries no such marker, so the row says a clipboard history tool may keep it, and a tool that shares the clipboard with other devices may carry it there; the clear compares a keyed digest of the clipboard's text.
 Beside a background run on Linux (`docs/run.md`, "The window opened beside it"), the run draws on a hidden display of its own, whose clipboard no desktop app reads, so the window opened beside it writes the value with its own writer (`OwnWindow.secretClipboard`, `src/core/ownWindow.ts`).
 The run asks that window with a single-use token alone, since the ask reaches every connection; the window's program takes the value once with `inf:own-window:secret-copy`, which the run answers only to the connection that said it is this computer's own window, and never to its page.
-The 90-second clear and Clear now ask the window to clear, and the window also clears its own write after `SECRET_COPY_SECONDS` and as it closes, even when the run can no longer ask (`BesideWindow`, `src/main/besideWindow.ts`).
+The 90-second clear and Clear now ask the window to clear,
+and the window also clears its own write after `SECRET_COPY_SECONDS` and as it closes,
+even when the run can no longer ask (`BesideAnswers`,
+`src/main/besideAnswers.ts`).
 With no window open, or one from before it could, the run writes with its own writer as before; on a Mac and a Windows PC the run's own writer reaches the person's clipboard, so it always writes itself.
 A value that is not UTF-8 text writes nothing on any of them.
 What the person pastes it into can keep it; the clipboard's time limits only how long it waits there.
@@ -566,7 +599,7 @@ When the first mate cannot confirm locally, its row starts a handoff to a reacha
 That Mac shows the confirmation on its Secrets page, outside the originating row; if it already has a question, the handoff does not start and leaves that question intact.
 Keep returns focus to the button that asked; after Forget, focus moves to the next secret, or Add secret when none is left.
 Each window that controls the first mate asks its own: the view it reads carries only the question that window asked, and only that window can spend its passes (`askingWindow`, `src/core/secrets/fromAWindow.ts`).
-A paired phone never sees these questions: it has no Secrets page.
+A paired phone never sees these questions: it has no Secrets page, only Secrets approvals ("From a phone").
 
 ### From a window on another computer
 
@@ -599,6 +632,53 @@ Each secret or use-history change a window on another computer makes - adding, r
 A window whose first mate's computer does not list the change shows the Secrets tab with one line saying to update Infinitary there and sends none of the five requests (`secretsNeedUpdateThere`, `viewBackend.ts`).
 Command search's Open Secrets opens the tab in every window that controls the first mate, and Move secrets from another tool starts there as the page's button does, refused with that update line while the tab offers no such button (`commandRefusals.ts`).
 The first mate's card for a page or a row of Secrets opens it in the window it was pressed in; an older window still refuses it there.
+
+### From a phone
+
+A paired phone or tablet has no Secrets page,
+but it can open a Linux computer's GNOME Keyring,
+so a phone can be the only controller of a server with no screen (the contract change `keyring-from-phone`).
+Settings → Secrets approvals shows there while the store keeps Secrets shut, whatever approvals read.
+
+`inf:secrets:approvals` carries `store` for a phone that lists the change (`storeNeeds`,
+`keyringFromAWindow.ts`):
+`locked`,
+`no-keyring`,
+`no-store`,
+`unanswered`,
+`empty`,
+`checking` or, once a save it could not confirm stopped Secrets, `restart`,
+whether a typed password opens it,
+and `restart` while the computer waits locked since its start.
+A keyring that holds nothing of Infinitary's reads `uninitialized` even while it is locked, so custody's `keyringPassword.locked()` tells `locked` from `empty`.
+`no-store` carries the line that installs GNOME Keyring on that system (`linuxStoreInstall.ts`,
+read from `/etc/os-release`),
+and `installRestarts` where the store's library was missing when Infinitary started.
+A system it has no line for sends none, and the phone names the package manager instead.
+A computer whose TPM keeps the key, a Mac and a Windows PC send no `store`, so the phone asks nothing, and neither does one whose Secrets is being restored or started over.
+KWallet and KeePassXC take no typed password, so the phone and the ask card say that only that computer's screen opens the store.
+The store's readings can wait on programs that do not answer, so after `STORE_ANSWER_MS` (3 seconds) the phone is told `checking`, and a change event brings the rest when it is read.
+
+The password goes in its own request, `inf:secrets:keyring`, over the paired connection's encryption, with `create` when it makes the keyring; a phone is refused a window's `inf:secrets:action`.
+The phone sends it only after its owner confirmed that one request with Face ID, a fingerprint or the device's passcode (`PhoneKeyringGate`), and a phone with no lock sends nothing.
+The home opens the keyring as it does for a window ("Opening GNOME Keyring with its password"),
+zero-fills its copy,
+records nothing of it and answers one word:
+`unlocked`,
+`wrong`,
+`changed`,
+`unanswered`,
+`elsewhere` or `restart`.
+A wrong password changes nothing.
+The phone clears its fields once it sends, and keeps, logs and shows the password nowhere.
+
+Where the form takes no password it has Check again, which reads the store once more and is off while the computer is out of reach.
+The same form takes the place of an ask card's fields and its Save,
+Unlock or Set up keyring while the store takes its password ("Asking to keep a secret"),
+stands above the card's own Check again where no store is installed,
+and a notice under the message box offers it while the computer waits locked since its start.
+An older home sends no `store`, so a phone whose approvals read `locked` names the computer to update; an older phone reads on the ask card to update itself.
+`settings.keyringPhone.test.ts` holds the home's half, and the kits' `PhoneKeyringTests` and `PhoneKeyringTest` try every reading of the store, typed pair and answer to the phone's question.
 
 ### Asking to keep a secret
 
@@ -635,6 +715,7 @@ The card reads the lock when it is raised, again after a restart, and when a Sav
 Once Unlock opens storage the card comes back with its fields and Save;
 an Unlock that leaves it locked keeps the warning and says to unlock again,
 on a Mac with what the Unlock came to ("In the app").
+Where that is a damaged copy of the app, which no Unlock opens, the warning says to replace it and links the download, and Unlock stays without the filled look or the default.
 A Linux store with no keyring, or no store at all, does the same with its own step ("When the store needs setting up"): Set up keyring, or Check again with what to install, holds Save's place, read when the card is raised, after a restart and when a Save meets it, and a press that leaves it missing says so on the card; no answer for these says to try Save again.
 What was kept stays kept, and the card asks again only for the rest.
 When the ask ends, its asker hears once, through its inbox (`secrets-ask-ended`), each kept secret's name, place, reference and version, that the captain chose Don't save, or that it was withdrawn; never a value.
@@ -753,6 +834,7 @@ and the line hides exactly one whole key by the same reading that hides it,
 so there is no second rule for what a key is.
 A recovery code the page shows reads `[key hidden]` by that reading, so one alone on its line, or after its own name there, qualifies too; two in one line do not.
 A setting's line, such as `API_KEY=...`, keeps what follows the equals sign.
+A Healthchecks hosted ping address shown as two pieces of text, `hc-ping.com/` and the UUID, keeps the UUID, which is whole in its own piece; with more of an address after it, it is refused.
 A field, an editable part of the page and anything inside one never qualify, whatever they hold, because they read `(value hidden)` and may be a card number, a code or a password someone typed.
 The browser writes what a field holds into the name of whatever the field sits in or labels,
 such as a radio button beside "Use my own key",
@@ -791,6 +873,7 @@ to know that it is one whole key;
 what is kept of it is a digest keyed by a secret of this run (`HiddenKeys.digest`),
 which is never saved,
 sent or shown.
+The browser keeps such a digest of every value it hid, keyed by a secret of its own, to hide the value again in an address ([`task-browser.md`](task-browser.md), "A signed-in page").
 
 **The press** reads the place again and keeps the key only while the browser,
 page,
@@ -814,7 +897,7 @@ These are refused or never read as a hidden key, and the crewmate asks the capta
 
 - a key the page gives only through its own Copy button, or shows only in a picture;
 - a key inside a field, a read-only one included, since the browser's facts do not say who filled it;
-- a key inside an address, or run together with other characters, or split over pieces of text;
+- a key inside an address in one piece of text, or run together with other characters, or split over pieces of text;
 - a key the page masks, until its own control shows it whole;
 - a key with spaces or line breaks inside, such as a private key's block;
 - a key in a tooltip or a link's address alone, and several keys in one line;
@@ -1000,7 +1083,8 @@ The button starts on Allow for this task wherever the card offers it,
 and otherwise on the narrowest allow:
 a task that needs a secret once usually needs it again,
 and the captain asked for that start on Secrets cards alone.
-The start is the card's default action, so an older window and a phone start there too.
+The start is the card's default action, so an older window starts there too.
+A phone draws the same menu and starts there when it can sign that yes; a yes it cannot sign is a dim row ("Remote decisions").
 For this project and Always stay in the menu dim, with why, where the administrator's policy turned them off and other allows remain.
 On an approving Mac or Windows PC, each allow it cannot sign stays dim, naming the first mate's computer as the one that can give it (`MacApprover`).
 
@@ -1155,7 +1239,7 @@ Allow for each task grants each ticked row its own task's allowance ("Allow for 
 Allow for each project gives each ticked row's project its own yes, once that row's program began ("For this project");
 Always allow sets every secret a ticked row names to Always allowed in one authority revision under the same confirmation,
 once this press has started every ticked row.
-Allow for each task, Allow for each project and Always allow show only when every row offers them; phones keep the computer-only link for Always allow.
+Allow for each task, Allow for each project and Always allow show only when every row offers them; on a phone the last two are dim rows of the menu.
 Not now refuses every row it listed without asking the system.
 A row that ends, by a cancel, its task closing or a fact it binds changing, leaves the card, which is drawn again with the rest or taken down with the last.
 A card taken down is first drawn once more without the line saying a system prompt is open, since that prompt has ended and the closed card stays readable (`takeDown` in `useOffers.ts`).
@@ -1798,6 +1882,7 @@ A paired view reaches this through three channels, answered in `SecretsSettings`
 - `inf:secrets:approvals` reads one device's enrollment and the uses waiting now, described as their approval cards describe them; a use's challenge goes only to an enrolled device.
   It also lists each waiting bring that hands kept keys to its program (`brings`): its card, pass, prepared request, digest, expiry, program and the kept keys it gives, with its challenge only for an enrolled device; an older home sends none.
   Each requested secret comes with its name, environment label, reference and version as the use prepared them, never its value, so two secrets with the same name stay apart.
+  It reads the kept secrets' metadata only while a use waits, to tell those names apart.
 - `inf:secrets:enroll` offers a device's key.
   A Windows PC asked to approve whose Windows Hello is not set up sends `cannot: "windows-hello"` instead of a key (`secret-approver-windows-hello.md`), and its waiting row then says to set Windows Hello up on it.
   It raises a host card only while Secrets is set up and open and the key is one the home reads that it does not already hold for that device, or the key it holds offered from a paired phone it has not linked that key to.
@@ -1805,7 +1890,22 @@ A paired view reaches this through three channels, answered in `SecretsSettings`
   A signed Allow that moves the use to executing closes its approval card on every view without waiting for the program to finish.
 
 A computer that controls a first mate asks these three, `inf:secrets:bring` with the picked rows and any signed decision ("Bringing secrets from another tool"), `inf:secrets:keep`, which carries the values typed on an ask's card with its one-time pass ("Asking to keep a secret"), and Settings → Secrets' own requests ("From a window on another computer"); a use's rehearsal stays on the home (`docs/view.md`, "What the window asks").
-KWallet and KeePassXC need their own prompt; GNOME Keyring also accepts its password from another window ("From a window on another computer").
+KWallet and KeePassXC need their own prompt; GNOME Keyring also accepts its password from another window ("From a window on another computer") or a phone ("From a phone").
+
+### A list that comes late
+
+A phone knows a use's card from the card itself (`PhoneSecrets.asksUse`), so the approvals list may come late, fail or keep changing (#2917):
+
+- Until the list names the card's use, or while it names other rows than the card draws, the card says the phone is still reading the request from the computer.
+  Every Allow is dimmed, names no computer to go to, sends nothing and keeps nothing to send later.
+- Not now works at once: it goes as the card's own choice, which refuses every row the card lists and needs neither the list nor a signature.
+- Each Secrets change starts a read of its own, up to four at once; a change past those is read once one of them ends.
+  An answer is shown unless one asked for later already came, so changes that come faster than the computer answers cannot keep a list from landing.
+- A press on Bring into Secrets asks for a list of its own, however many reads are out, and goes on once that list lands or fails.
+- A failed read keeps the last list, whose uses the home still checks one by one as they are decided.
+  The phone reads again after 2 seconds, then 4, up to a minute, while the newest read failed or a use card in reach has no use in the list.
+- The read never counts as a computer that stopped answering (`request`'s `waits`, `docs/ios.md`), so a busy home's list may take minutes and still land.
+- A decision is answered as soon as the home answers it, before the next list comes.
 
 ### Signed removals
 
@@ -1880,8 +1980,13 @@ Only this time confirms and signs on an enrolled phone holding the use's challen
 Allow for this task confirms and signs the same way, as a task yes over the card's rows, for a computer whose `formats` lists the task kind; from an older computer it stays a choice made on the computer.
 For this project,
 Always allowed or a short read allowance is given only on a computer:
+For this project,
+Always and For 10 minutes are dim rows of the phone's Allow menu that say to choose them on a computer (`docs/ios.md`,
+"The Allow button's menu").
+With an older computer,
+which draws no menu,
 Allow for this project,
-Always allow and Allow for 10 minutes stay on the phone as a small link after the card's note,
+Always allow and Allow for 10 minutes stay a small link after the card's note,
 so the choices made here keep one row;
 they send nothing and point to an approving Mac or Windows PC while the first mate’s computer cannot confirm,
 otherwise to the first mate’s computer.
@@ -1914,8 +2019,10 @@ An unenrolled window names where to approve.
 Older homes keep Always allow and Allow for 10 minutes on the home; Not now goes to the home as pressed.
 The home leaves any Allow pass a paired view presses unspent (`askingView`), so its own confirmation never rises for a press made elsewhere.
 The phone check's `testSecretsApprovals` enrolls the simulator, allows one brokered read with its Face ID and denies another, against the real controller with disposable custody; before enrolling it presses Bring on a bring that hands a kept key to its program and reads that nothing ran, and after enrolling it brings one with Face ID and reads the key's use as the phone's approval.
-It then has three tasks run a script with a key at once, so their uses share one Secrets card, and allows all three with one Face ID (`tests/helpers/phoneSecretUses.ts`).
-Before it allows, it reads the shared body's prepared environment and computer-only temporary scope, scrolling to that scope and then to the choices.
+It then has three tasks run a script with a key at once,
+so their uses share one Secrets card,
+picks Only this time in its menu and allows all three with one Face ID (`tests/helpers/phoneSecretUses.ts`).
+Before it is set up it opens the Allow menu and reads that the short allowance is dim there, and before it allows it scrolls to the body's fine print and then to the choices.
 Then one task runs a script seven times: the phone presses Allow for this task on the first run's card with one Face ID, the other six run with no card, and the computer asks no confirmation of its own.
 
 A Windows PC that controls the first mate approves as a Mac does, through the same `MacApprover` with Windows Hello's signer (`createWindowsHelloSigner`, `src/main/host/windowsHelloKey.ts`), set up once on the home, or from a computer that controls it as a Mac is.

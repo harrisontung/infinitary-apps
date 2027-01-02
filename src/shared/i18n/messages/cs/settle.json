@@ -31,6 +31,7 @@
   "settleApprovalDraftNoOne": "nikdo by nebyl požádán automaticky; uveďte posuzovatele v odpovědi",
   "settleApprovalDraftNoOneWaits": "vaše kliknutí ho pošle k posouzení, nikoho nepožádá a sloučí ho, až ho někdo schválí; uveďte posuzovatele v odpovědi",
   "settleApprovalDraftSignInMaySkip": "vaše kliknutí ho označí jako připravený a hned sloučí; vaše přihlášení smí sloučit i bez posouzení",
+  "settleApprovalDraftSignInMaySkipChecks": "vaše kliknutí ho označí jako připravený a sloučí, jakmile jeho kontroly projdou; vaše přihlášení smí sloučit i bez posouzení",
   "settleApprovalDraftSwitchOff": "vaše kliknutí ho označí jako připravený a sloučí, pokud hostitel projektu stále nevyžaduje schválení",
   "settleApprovalDraftUnknown": "vaše kliknutí ho pošle k posouzení a po schválení se sloučí",
   "settleApprovalLabel": "Schválení",

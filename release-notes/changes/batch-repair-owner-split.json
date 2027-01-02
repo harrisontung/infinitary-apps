@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "batch-repair-owner-split",
+      "reason": "Internal: held-batch answers, early repair run entry points, and hold notices move together without changing batch behavior or wording."
+    }
+  ]
+}

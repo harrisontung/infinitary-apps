@@ -275,6 +275,7 @@ export const SETTINGS_CHANGE_PRESSES = {
   "inf:secrets:action": NEEDS_CONFIRMING,
   "inf:secrets:entry": NEEDS_CONFIRMING,
   "inf:secrets:keep": NEEDS_CONFIRMING,
+  "inf:secrets:keyring": NEEDS_CONFIRMING,
   "inf:secrets:bring": NEEDS_CONFIRMING,
   "inf:secrets:enroll": APP_ITSELF,
   "inf:secrets:enroll-confirm": APP_ITSELF,

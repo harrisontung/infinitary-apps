@@ -318,8 +318,9 @@ Most recorded stalls began in the seconds right after the once-a-minute pass ove
 The recorder now times each step and tags each stall with the step that was running (`src/core/freeze/passSteps.ts`, `PassSteps`).
 A step is one pass the ticker runs (`src/core/orchestrator/ticker.ts`),
 named as it registered,
+such as `gate-sweep` or `check-watch`,
+one turn of a pass that rests between its parts (`Ticker.registerParts`),
 such as `idle-ladder`,
-`gate-sweep` or `check-watch`,
 and five pieces of work that run in turns of their own:
 `sweep-release`,
 which lets the held board and presentation updates go,
@@ -458,6 +459,8 @@ It does nothing else, and the main thread hears each program's end as a message:
 - every git the app runs and reads once it ended, except one whose caller asks for its process number as it starts (`onStart`);
 - the readings of open files, processes and this computer's hardware and memory: `lsof`, `ps`, `top`, `pgrep`, `ioreg`, `sysctl` and `vm_stat`.
 
+A caller that reads only some lines of a long listing hands over an expression (`keepLines`),
+and the thread drops the other lines before they count toward the output limit or cross to the main thread.
 A slow collection there delays the answers of the other programs on that thread, never the window.
 That thread also makes the system call that starts each program, which held the main thread about 0.8 ms for each git.
 Since the main thread goes on meanwhile,

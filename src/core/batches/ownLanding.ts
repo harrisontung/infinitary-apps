@@ -1,4 +1,4 @@
-import { git } from "../workspace/git";
+import { git, NO_LAZY_FETCH } from "../workspace/git";
 import { mergedTree, rebased, unread } from "./stackReplay";
 
 /**
@@ -21,7 +21,9 @@ export async function ownLanding(
   subject: string,
   tip: string,
 ): Promise<string | undefined> {
-  const from = await git(repoDir, ["merge-base", version, tip]).catch(unread);
+  const from = await git(repoDir, ["merge-base", version, tip], { env: NO_LAZY_FETCH }).catch(
+    unread,
+  );
   if (!from) return undefined;
   const listed = await git(repoDir, [
     "log",

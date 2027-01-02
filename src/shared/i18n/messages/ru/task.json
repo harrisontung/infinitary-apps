@@ -63,6 +63,13 @@
   },
   "taskChecksIncomplete": "данные неполные",
   "taskChecksMergedOutside": "слито вне приложения",
+  "taskChecksNamedStartOnReady": {
+    "plural": "count",
+    "one": "{names}: запуск после отметки о готовности",
+    "few": "{names}: запуск после отметки о готовности",
+    "many": "{names}: запуск после отметки о готовности",
+    "other": "{names}: запуск после отметки о готовности"
+  },
   "taskChecksNeedsDecision": "ждёт решения",
   "taskChecksNeedsDecisionCount": {
     "plural": "count",
@@ -122,6 +129,14 @@
     "few": "{count} пропущены",
     "many": "{count} пропущено",
     "other": "{count} пропущены"
+  },
+  "taskChecksStartOnReady": "запустится после отметки о готовности",
+  "taskChecksStartOnReadyCount": {
+    "plural": "count",
+    "one": "{count} запустится после отметки о готовности",
+    "few": "{count} запустятся после отметки о готовности",
+    "many": "{count} запустятся после отметки о готовности",
+    "other": "{count} запустятся после отметки о готовности"
   },
   "taskChecksTimedOut": "прервана по времени",
   "taskChecksTimedOutCount": {
@@ -218,6 +233,7 @@
   "taskNoteStepPutOff": "Вы отложили этот шаг кнопкой «Не сейчас». {back}.",
   "taskNoteStepPutOffNothing": "Вы отложили этот шаг кнопкой «Не сейчас». Ничего не настроено, чтобы вернуть карточку; «Показать карточку» в этой задаче покажет её снова.",
   "taskOverrideDirectionGone": "Ваше указание d:{direction} больше не действует, поэтому оно перестаёт снимать задержки в этой задаче: {holds}.",
+  "taskOverrideDirectionPaused": "Ваше указание d:{direction} приостановлено или не подтверждено вашим нажатием, поэтому оно перестаёт снимать задержки в этой задаче: {holds}.",
   "taskOverrideDirectionRevised": "У вашего указания d:{direction} новая редакция, поэтому оно перестаёт снимать задержки в этой задаче: {holds}.",
   "taskOverrideDirectionTask": "Ваше указание d:{direction} снимает задержки ({holds}) до конца этой задачи, пока его не изменят или не отзовут: «{words}»",
   "taskOverrideDirectionVersion": "Ваше указание d:{direction} снимает задержки ({holds}) для этой версии, пока его не изменят или не отзовут: «{words}»",

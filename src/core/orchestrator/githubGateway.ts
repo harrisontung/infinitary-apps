@@ -2,7 +2,7 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { createReadStream, lstatSync } from "node:fs";
 import { PassThrough, pipeline, Readable } from "node:stream";
 import { type ForgeKind, forgeOf } from "@shared/forge";
-import { CHANGE_REQUEST_HOSTS, changeHostOf, changeRequestKind } from "@shared/forgeKinds";
+import { changeHostOf, changeRequestKind } from "@shared/forgeKinds";
 import { softHoldWords } from "@shared/holds";
 import { servedNumber } from "@shared/i18n/format";
 import { INTEGRATION_KIND_NAMES, type IntegrationApprovalChoice } from "@shared/integrations";
@@ -39,7 +39,7 @@ import {
   smallerPage,
 } from "../forge";
 import { fieldsRefusal } from "../forge/answerFields";
-import { apiDialectAt, fromPlace, heldFrom, PlaceholderPathError, rawApiKind } from "../forge/api";
+import { apiDialectAt, fromPlace, heldFrom, PlaceholderPathError } from "../forge/api";
 import { guardApiWrite } from "../forge/apiWriteGuard";
 import { callsByTask } from "../forge/callOwners";
 import { readingRun, runReadIn } from "../forge/hostCalls";
@@ -51,6 +51,7 @@ import { ANSWER_WHOLE_MAX_CHARACTERS } from "../session/answerFiles";
 import { fitsWhole } from "../session/answerPages";
 import { progressCounter } from "../session/requestLimit";
 import { storyLedgers } from "../storage/changeProjection";
+import { wordsCardFact } from "../storage/choiceLine";
 import { isOwnRun } from "../tasks/ownRuns";
 import type { TaskService } from "../tasks/taskService";
 import type { RepoRegistry } from "../workspace/repoRegistry";
@@ -61,9 +62,11 @@ import {
   type KeepReason,
   MODE_WORDS,
   modeKeepOf,
+  type StandingYes,
   shapeFacts,
   standingYes,
 } from "../yeses/outsideYeses";
+import { guardOpening } from "./changeOpening";
 import { render, rendered } from "./gatewayAnswer";
 import {
   accountAskFields,
@@ -247,7 +250,7 @@ export class GithubGatewayService {
         write: ValidationForgeWrite,
       ) => Promise<void>;
       sleep?: (ms: number) => Promise<void>;
-      /** The standing directions, whose heard captain-origin rows a kept write may name as its yes. */
+      /** The standing directions, whose confirmed rows a kept write may name as its yes. */
       directions?: Pick<StandingDirections, "standing">;
     },
   ) {
@@ -1032,7 +1035,10 @@ export class GithubGatewayService {
     );
   }
 
-  /** Raw JSON writes cannot bypass this task's all-attachments-first publication barrier. */
+  /**
+   * Raw JSON writes cannot bypass the all-attachments-first publication barrier of this task's own
+   * change; an opening from any other branch goes on to the checks every write meets.
+   */
   private guardPresentationWrite(
     taskId: string,
     forge: Forge,
@@ -1050,10 +1056,7 @@ export class GithubGatewayService {
       .replace(/\/+$/, "");
     const kind = apiDialectAt(forge.kind, forge.host) ?? "github";
     if (route.method === "POST" && rest === KIND_REST[kind].opensChange)
-      throw new ForgeError(
-        "refused",
-        `Use ${appTool("prepare_change")} and ${appTool("open_change")} to publish this task's saved story with its ${CHANGE_REQUEST_HOSTS[rawApiKind(forge.kind) ?? "github"].changeWord}. Native media hosts confirm every selected attachment first.`,
-      );
+      guardOpening(this.options.tasks, taskId, forge, kind, route, body);
     // Every change keeps its own story (INF-2490), so each one's description is guarded.
     const delivery = record?.delivery;
     const changes = record ? this.options.tasks.changesFor(taskId) : [];
@@ -1205,7 +1208,7 @@ export class GithubGatewayService {
     taskId: string,
     target: Target,
     route: ApiRoute,
-    yes: { card: string; words: string },
+    yes: Omit<StandingYes, "gate">,
     call: { body?: string; file?: string; validationEffect?: string },
   ): Promise<string> {
     const ask = this.askOf(target, route, call, yes.card);
@@ -1223,7 +1226,7 @@ export class GithubGatewayService {
         news: false,
         feed: true,
         actor: "host",
-        data: { said: line.said },
+        data: { said: line.said, ...wordsCardFact(yes.wordsCard) },
       });
     }
     return sentOnYesWords(sent, yes.card);

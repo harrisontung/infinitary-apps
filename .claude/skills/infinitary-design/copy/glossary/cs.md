@@ -21,6 +21,7 @@ A count, a price or a version a person types keeps the form the app reads, such 
 | a panel by <name> | panel od autora <name> | The name stays in the nominative after "autora". |
 | A phone (the item under Devices) | „Telefon“ | Quoted mid-sentence. |
 | a stronger model | silnější model | |
+| Abandon (a plan card's button) | Zahodit | Closes the plan and files none of it; never the word for Cancel. |
 | About (the phone's Settings row) | O aplikaci | Under This phone; holds the app's version and the privacy policy. |
 | account | účet | |
 | action (an integration action) | akce | |
@@ -44,6 +45,7 @@ A count, a price or a version a person types keeps the form the app reads, such 
 | Appearance | Vzhled | As macOS Czech names it. |
 | approval mode (`allowedApprovalModes`) | režim schvalování | One of the Crew actions modes an organization's policy allows. |
 | approval screen (a provider's, before its model is turned on) | obrazovka se souhlasem | |
+| Approve and build / Save and defer (a plan card's buttons) | Schválit a postavit / Uložit a odložit | |
 | approve, approval | schválit, schválení | |
 | Approves secret uses (switch) | Schvaluje použití tajných údajů | The computer's Settings → Devices should show the same words. |
 | Ask first (a Crew actions mode) | Nejdřív se zeptat | The mode's name; a task's "Asks first" stays "Nejdřív se zeptá". |
@@ -161,6 +163,7 @@ A count, a price or a version a person types keeps the form the app reads, such 
 | Graphics chip | grafický čip | The part of a computer that draws and runs local models, apart from its processors; the word a task's Use line shows its share by. |
 | Group Policy (Windows) | Zásady skupiny | Windows' own Czech name; kept apart from a direction, "zásada", by „skupiny“. |
 | guest (an anonymous viewer of a shared card) | host | "Host 3"; kept apart from "hostitel", the project's host. |
+| guidance (a direction you have not confirmed) | vodítko | Neuter; approves nothing. |
 | guidance (words held for a crewmate) | usměrnění | Neuter; kept apart from "pokyny", a person's instructions. |
 | hand-over folder | složka pro předání | |
 | harness (the program the crew runs in, which enforces its rules) | běhové prostředí | Neuter; "Infinitary je svým vlastním běhovým prostředím". |

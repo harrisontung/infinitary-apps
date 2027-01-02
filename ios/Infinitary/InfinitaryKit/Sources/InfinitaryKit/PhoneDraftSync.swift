@@ -2,7 +2,7 @@ import Foundation
 
 /// A shown card's unsent draft as the first mate's computer keeps it for every screen that shows the card
 /// (docs/card-authoring.md, "Unsent picks follow you"; `CardDraft` in src/shared/cardDrafts.ts): the body's answers by
-/// question, the words in the card's own field and the notes waiting to go with them.
+/// question, the words in the card's own field, the notes waiting to go with them and what is picked on its buttons.
 public struct PhoneCardDraft: Equatable, Sendable {
     public var cardID: String
     /// The card's opening the draft belongs to (`lifecycleId`); nil for a card written before openings were kept.
@@ -13,19 +13,24 @@ public struct PhoneCardDraft: Equatable, Sendable {
     public var notes: [PhoneJSON]
     /// The model picked on the card's review button (`PhoneReviewPick`), as the computer keeps it; `.null` is Auto.
     public var reviewModel: PhoneJSON
+    /// The settings picked on the plan card's approval (`PhoneBuildPicks`), as the computer keeps them; `.null` is as usual.
+    public var buildSettings: PhoneJSON
     /// On an ended card, how many picks the captain has not sent, as the computer counts them; nil on an open card, and
     /// from a computer that keeps no ended card's draft.
     public var unsentPicks: Int?
     /// On an open card, the questions that still hold a pick brought over from an ended card that asked the same
     /// (docs/card-authoring.md, "A question asked again").
     public var broughtOver: [String]
+    /// The kind picked on the card's Allow menu (`PhoneAllowMenu`); `.null` is the button's start.
+    public var allow: PhoneJSON
 
     public init(cardID: String, lifecycle: String? = nil, revision: Int = 0, answers: [PhoneJSON] = [], words: String = "",
-                notes: [PhoneJSON] = [], reviewModel: PhoneJSON = .null, unsentPicks: Int? = nil,
-                broughtOver: [String] = []) {
+                notes: [PhoneJSON] = [], reviewModel: PhoneJSON = .null, buildSettings: PhoneJSON = .null,
+                unsentPicks: Int? = nil, broughtOver: [String] = [], allow: PhoneJSON = .null) {
         self.cardID = cardID; self.lifecycle = lifecycle; self.revision = revision
         self.answers = answers; self.words = words; self.notes = notes; self.reviewModel = reviewModel
-        self.unsentPicks = unsentPicks; self.broughtOver = broughtOver
+        self.buildSettings = buildSettings
+        self.unsentPicks = unsentPicks; self.broughtOver = broughtOver; self.allow = allow
     }
 
     /// A draft as the computer sent it; nil for anything else in its place.
@@ -36,9 +41,9 @@ public struct PhoneCardDraft: Equatable, Sendable {
               answers.allSatisfy({ $0["name"].text != nil }) else { return nil }
         if value["lifecycle"] != .null && value["lifecycle"].text == nil { return nil }
         self.init(cardID: cardID, lifecycle: value["lifecycle"].text, revision: Int(revision), answers: answers, words: words,
-                  notes: notes, reviewModel: value["reviewModel"],
+                  notes: notes, reviewModel: value["reviewModel"], buildSettings: value["buildSettings"],
                   unsentPicks: value["unsentPicks"].numeric.map { Int($0) },
-                  broughtOver: value["broughtOver"].list.compactMap(\.text))
+                  broughtOver: value["broughtOver"].list.compactMap(\.text), allow: value["allow"])
     }
 }
 
@@ -56,8 +61,14 @@ public struct PhoneDraftParts: Equatable, Sendable {
     public var notes: [PhoneJSON]?
     /// The review button's model pick; `.null` takes it back to Auto.
     public var reviewModel: PhoneJSON?
-    public init(answers: [PhoneJSON]? = nil, words: String? = nil, notes: [PhoneJSON]? = nil, reviewModel: PhoneJSON? = nil) {
+    /// The approval's picked settings; `.null` takes them all back to usual.
+    public var buildSettings: PhoneJSON?
+    /// The Allow menu's pick; `.null` takes the button back to its start.
+    public var allow: PhoneJSON?
+    public init(answers: [PhoneJSON]? = nil, words: String? = nil, notes: [PhoneJSON]? = nil, reviewModel: PhoneJSON? = nil,
+                buildSettings: PhoneJSON? = nil, allow: PhoneJSON? = nil) {
         self.answers = answers; self.words = words; self.notes = notes; self.reviewModel = reviewModel
+        self.buildSettings = buildSettings; self.allow = allow
     }
 }
 
@@ -70,9 +81,15 @@ public struct PhoneDraftLocal: Equatable, Sendable {
     public var notes: [PhoneJSON]?
     /// The review button's model pick, `.null` for Auto; nil while the computer reads none, so none is sent or taken.
     public var reviewModel: PhoneJSON?
+    /// The approval's picked settings, `.null` for as usual; nil while the computer reads none.
+    public var buildSettings: PhoneJSON?
+    /// The Allow menu's pick, `.null` for its start; nil while the computer reads none, as above.
+    public var allow: PhoneJSON?
     public init(answers: [PhoneJSON]? = nil, pageSet: Set<String> = [], words: String? = nil, notes: [PhoneJSON]? = nil,
-                reviewModel: PhoneJSON? = nil) {
+                reviewModel: PhoneJSON? = nil, buildSettings: PhoneJSON? = nil, allow: PhoneJSON? = nil) {
         self.answers = answers; self.pageSet = pageSet; self.words = words; self.notes = notes; self.reviewModel = reviewModel
+        self.buildSettings = buildSettings
+        self.allow = allow
     }
 }
 
@@ -133,6 +150,8 @@ public struct PhoneDraftLocal: Equatable, Sendable {
     private static let words = "words"
     private static let notes = "notes"
     private static let reviewModel = "reviewModel"
+    private static let buildSettings = "buildSettings"
+    private static let allow = "allow"
     private static let answerMark = "answer:"
     private static func answerPart(_ name: String) -> String { answerMark + name }
     private static func isAnswer(_ part: String) -> Bool { part.hasPrefix(answerMark) }
@@ -334,7 +353,9 @@ public struct PhoneDraftLocal: Equatable, Sendable {
             let passedAnswers = answer["passed"]["answers"].list.compactMap(\.text).map(Self.answerPart)
             let passed = Set(passedAnswers + (answer["passed"]["words"].flag ? [Self.words] : [])
                 + (answer["passed"]["notes"].flag ? [Self.notes] : [])
-                + (answer["passed"]["reviewModel"].flag ? [Self.reviewModel] : []))
+                + (answer["passed"]["reviewModel"].flag ? [Self.reviewModel] : [])
+                + (answer["passed"]["buildSettings"].flag ? [Self.buildSettings] : [])
+                + (answer["passed"]["allow"].flag ? [Self.allow] : []))
             if var again = self.dirty[cardID] {
                 for part in flight.parts.keys where !passed.contains(part) {
                     if case .at(let base) = again[part] { again[part] = .at(max(base, draft.revision)) }
@@ -360,8 +381,8 @@ public struct PhoneDraftLocal: Equatable, Sendable {
         let flown = flying[cardID]?.parts
         var take: Parts = [:]
         for (part, value) in Self.parts(of: latest) {
-            // A phone whose computer reads no model pick holds none, and takes none either.
-            if part == Self.reviewModel && local[part] == nil { continue }
+            // A phone whose computer reads no pick of a menu holds none, and takes none either.
+            if (part == Self.reviewModel || part == Self.buildSettings || part == Self.allow) && local[part] == nil { continue }
             let elsewhere = was == nil || was?[part] != value
             let refusedHere = sent?[part] != nil && sent?[part] != value
             if !elsewhere && !refusedHere { continue }
@@ -386,7 +407,7 @@ public struct PhoneDraftLocal: Equatable, Sendable {
     private func notePlaced(_ cardID: String, _ take: Parts, _ local: Parts) {
         var held = placed[cardID] ?? [:]
         let now = localParts(cardID, presentOnly: false)
-        // No body reads the card's words, notes or model pick back over what `apply` wrote.
+        // No body reads the card's words, notes or menu picks back over what `apply` wrote.
         for (part, taken) in take where Self.isAnswer(part) {
             let shown = if let entry = held[part] { entry.shown } else { local[part] }
             // A preview's setting a body took stays out of the answers here, so nothing was put in its place.
@@ -429,6 +450,8 @@ public struct PhoneDraftLocal: Equatable, Sendable {
         parts[words] = .string(draft.words)
         parts[notes] = .array(draft.notes)
         parts[reviewModel] = draft.reviewModel
+        parts[buildSettings] = draft.buildSettings
+        parts[allow] = draft.allow
         return parts
     }
 
@@ -439,6 +462,8 @@ public struct PhoneDraftLocal: Equatable, Sendable {
         if local.words != nil || !presentOnly { parts[words] = .string(local.words ?? "") }
         if local.notes != nil || !presentOnly { parts[notes] = .array(local.notes ?? []) }
         if let pick = local.reviewModel, pick != .null || !presentOnly { parts[reviewModel] = pick }
+        if let picks = local.buildSettings, picks != .null || !presentOnly { parts[buildSettings] = picks }
+        if let pick = local.allow, pick != .null || !presentOnly { parts[allow] = pick }
         return parts
     }
 
@@ -450,6 +475,8 @@ public struct PhoneDraftLocal: Equatable, Sendable {
             if part == words { named.words = value.text ?? "" }
             else if part == notes { named.notes = value.list }
             else if part == reviewModel { named.reviewModel = value }
+            else if part == buildSettings { named.buildSettings = value }
+            else if part == allow { named.allow = value }
             else { answers.append(value) }
         }
         if !answers.isEmpty { named.answers = answers }
@@ -465,6 +492,8 @@ public struct PhoneDraftLocal: Equatable, Sendable {
         if let words = named.words { fields["words"] = .string(words) }
         if let notes = named.notes { fields["notes"] = .array(notes) }
         if let pick = named.reviewModel { fields["reviewModel"] = pick }
+        if let picks = named.buildSettings { fields["buildSettings"] = picks }
+        if let pick = named.allow { fields["allow"] = pick }
         return .object(fields)
     }
 

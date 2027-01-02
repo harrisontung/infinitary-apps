@@ -68,16 +68,23 @@ When that computer does not let the person's SSH key in and takes a password, th
 Then that computer's open Infinitary makes a one-use link, the one its Settings → Devices makes, and this computer holds it: the link is never shown, written or logged.
 The aside asks the paste path's question below, naming the computer the typed address names (`studio` for `kun@studio`), and "Control it from here" joins exactly as a pasted link does, dialing first the address SSH reached.
 
+Under the field, "Paste its link instead" as a small secondary opens the paste aside.
+
 Each stop is one `warn` line in the aside, with the address kept in its field and "Try again":
 - Infinitary is closed there: "Infinitary is not open on kun@studio.
   Open it there, then try again."
   Nothing is started there.
-  On the welcome screen it reads "Infinitary is not open on kun@studio.
+  On the welcome screen and in Settings it reads "Infinitary is not open on kun@studio.
   Open it there and ask again, or set it up from here." with a small secondary "Set it up from here" under it, which opens Another computer's setup with that address in its field (`SetUpThere.prompt.md`).
 - too old: "Infinitary on kun@studio is too old to make a link this way.
   Update it there, or paste a link from it instead."
 - it controls another computer: "Infinitary on kun@studio controls your first mate on another computer.
   Join that computer instead."
+- an organization there that lets no other computer control its first mate: "studio's organization lets no other computer control the first mate there."
+- an account there that runs work for a first mate elsewhere, named when this computer keeps it: "No first mate runs on kun@studio.
+  That account runs work for your first mate on MacBook Pro, which this window already controls.", else "No first mate runs on kun@studio.
+  That account runs work for a first mate on another computer.
+  Connect to that computer instead."
 - this computer's own: "kun@studio is this computer.
   Type the address of the computer your first mate is on."
 - a Linux computer with no curl: "kun@studio has no curl, which this computer asks Infinitary there for a link with.

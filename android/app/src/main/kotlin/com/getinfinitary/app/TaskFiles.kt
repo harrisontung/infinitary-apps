@@ -23,6 +23,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -70,6 +71,7 @@ fun TaskFilesContent(
     val context = LocalContext.current
     val tall = with(LocalDensity.current) { TILE.roundToPx() }
     val cards = task.cards.orEmpty()
+    val bringing by session.bringing.collectAsState()
     val listing = PhoneTaskFiles.list(cards)
     val pictures = listing.pictures.map { it.item }
     var presentation by remember { mutableStateOf<JsonElement?>(null) }
@@ -91,11 +93,15 @@ fun TaskFilesContent(
     Column(Modifier.fillMaxWidth().testTag("task-files"), verticalArrangement = Arrangement.spacedBy(PhoneTheme.space5)) {
         for (group in PhoneTaskFiles.groups(listing, cards)) {
             Column(Modifier.fillMaxWidth().testTag("task-files-card"), verticalArrangement = Arrangement.spacedBy(PhoneTheme.space3)) {
-                Text(
-                    group.card.title, style = PhoneFonts.headline.ownDirectionFromLeading(), color = LocalPalette.current.accent,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp).clickable(role = Role.Button) { openCard(group.card.id) }
-                        .padding(vertical = PhoneTheme.space2).testTag("task-files-card-link"),
-                )
+                Row(horizontalArrangement = Arrangement.spacedBy(PhoneTheme.space2)) {
+                    val working = group.card.id in bringing
+                    Text(
+                        group.card.title, style = PhoneFonts.headline.ownDirectionFromLeading(), color = LocalPalette.current.accent,
+                        modifier = Modifier.weight(1f, fill = !working).heightIn(min = 44.dp).clickable(role = Role.Button) { openCard(group.card.id) }
+                            .padding(vertical = PhoneTheme.space2).testTag("task-files-card-link"),
+                    )
+                    if (working) WorkingMark(Modifier.padding(top = PhoneTheme.space2 + 5.dp))
+                }
                 if (group.files.isNotEmpty()) CardFileRows(session, group.card.id, group.files, inset = false)
                 if (group.pictures.isNotEmpty() || group.recordings.isNotEmpty()) {
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(PhoneTheme.space2)) {

@@ -1,7 +1,8 @@
-import type { SwitchOptions } from "@shared/modelSwitch";
+import type { ModelSwitchView, SwitchOptions } from "@shared/modelSwitch";
 import { createRoot } from "react-dom/client";
 import { expect, test } from "vitest";
 import { userEvent } from "vitest/browser";
+import { useShellStore } from "../../src/renderer/src/app/store";
 import { RecordModelValue } from "../../src/renderer/src/cards/RecordModelMenu";
 import { fakeBridge } from "./bridge";
 import { drawnAgain, slowReads } from "./slowReads";
@@ -45,24 +46,33 @@ async function close() {
   await expect.poll(rows).toEqual([]);
 }
 
-test("the record's model menu opens again with its rows until the task's model changes", async () => {
+/** The record's Model value on its own, over a home that answers its menu when told to. */
+function modelValue() {
   const bridge = fakeBridge();
   Object.defineProperty(window, "infinitary", { value: bridge.api, configurable: true });
   const options = slowReads(bridge, "inf:task:switch-options");
   const host = document.createElement("div");
   document.body.replaceChildren(host);
   const root = createRoot(host);
-  const draw = (model: string) =>
-    root.render(
-      <RecordModelValue
-        taskId="task-1"
-        model={model}
-        tier="high"
-        modelSwitch={undefined}
-        switchable
-      />,
-    );
-  draw("Opus 5.6");
+  return {
+    options,
+    unmount: () => root.unmount(),
+    draw: (taskId: string, model: string, modelSwitch?: ModelSwitchView) =>
+      root.render(
+        <RecordModelValue
+          taskId={taskId}
+          model={model}
+          tier="high"
+          modelSwitch={modelSwitch}
+          switchable
+        />,
+      ),
+  };
+}
+
+test("the record's model menu opens again with its rows until the task's model changes", async () => {
+  const { options, draw, unmount } = modelValue();
+  draw("task-1", "Opus 5.6");
   await expect.poll(trigger).not.toBeNull();
 
   expect(await open()).toEqual(["reading"]);
@@ -76,8 +86,49 @@ test("the record's model menu opens again with its rows until the task's model c
   expect(rows()).toEqual(["level:high"]);
   await close();
 
-  draw("GPT-5.6");
+  draw("task-1", "GPT-5.6");
   await expect.poll(() => trigger().textContent).toContain("GPT-5.6");
   expect(await open()).toEqual(["reading"]);
-  root.unmount();
+  unmount();
+});
+
+/**
+ * "So a check never stands on an earlier choice" (docs/task-record.md, "The model menu"), for a
+ * switch drawn at its press: the home lists the menu from the record as it was until it has
+ * recorded the switch (`TaskMoves.switchOptions`).
+ */
+test("rows read while a switch is only pressed do not stand once the home shows it", async () => {
+  const { options, draw, unmount } = modelValue();
+  const waiting: ModelSwitchView = { running: "Opus 5.6", to: "GPT-5.6", state: "waiting" };
+  draw("task-2", "Opus 5.6");
+  await expect.poll(trigger).not.toBeNull();
+  expect(await open()).toEqual(["reading"]);
+  options.answer(OPTIONS);
+  await expect.poll(rows).toEqual(["level:high"]);
+  await close();
+
+  useShellStore.setState({
+    presses: [
+      {
+        id: 1,
+        at: 0,
+        state: "sent",
+        intent: {
+          kind: "model",
+          task: "task-2",
+          to: { model: "openai/gpt-5.6", name: "GPT-5.6" },
+          running: "Opus 5.6",
+        },
+      },
+    ],
+  });
+  draw("task-2", "Opus 5.6", waiting);
+  await expect.poll(options.count).toBe(2);
+  options.answer(OPTIONS);
+  await drawnAgain();
+
+  useShellStore.setState({ presses: [] });
+  await expect.poll(options.count).toBe(3);
+  expect(await open()).toEqual(["reading"]);
+  unmount();
 });

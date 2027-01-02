@@ -4,7 +4,9 @@ import type { TaskBrowserField } from "@shared/taskBrowser";
 import { onTestFinished } from "vitest";
 import { taskBrowserLimit } from "../../src/core/browser/browserLimit";
 import type { ConnectionGuardOptions } from "../../src/core/browser/connectionGuard";
+import type { HostTyped } from "../../src/core/browser/keys";
 import type { BrowserNode } from "../../src/core/browser/outline";
+import type { OwnChromeChoice } from "../../src/core/browser/ownChrome";
 import type { ProjectServer } from "../../src/core/browser/projectServer";
 import {
   type BrowserReturned,
@@ -14,22 +16,26 @@ import {
   type TaskBrowsersOptions,
 } from "../../src/core/browser/taskBrowsers";
 import type { WebSignIns } from "../../src/core/browser/webSignIns";
-import type {
-  HostBrowserCookies,
-  HostBrowserEngine,
-  HostBrowserFrame,
-  HostBrowserInput,
-  HostBrowserInputAnswer,
-  HostBrowserOpen,
-  HostBrowserPage,
-  HostChosen,
-  HostCookie,
-  HostDialogAnswer,
-  HostEngineRefused,
-  HostLoadOutcome,
-  HostOriginStorage,
-  HostPageStorage,
-  HostTaskBrowser,
+import {
+  type HostBrowserCookies,
+  type HostBrowserEngine,
+  type HostBrowserFrame,
+  type HostBrowserInput,
+  type HostBrowserInputAnswer,
+  type HostBrowserOpen,
+  type HostBrowserPage,
+  type HostChosen,
+  type HostCookie,
+  type HostDialogAnswer,
+  type HostEngineRefused,
+  type HostLoadOutcome,
+  type HostOriginStorage,
+  type HostOwnChrome,
+  type HostOwnChromeGap,
+  type HostOwnChromeOpen,
+  HostOwnChromeRefused,
+  type HostPageStorage,
+  type HostTaskBrowser,
 } from "../../src/core/host";
 import { MAC_16GB } from "./computerSizes";
 import { scratchDir } from "./scratchDirs";
@@ -173,6 +179,8 @@ export class FakePage implements HostBrowserPage {
   pendingBox: Promise<void> | undefined;
   /** Who watches the page now: the view's pictures go here. */
   watcher: ((frame: HostBrowserFrame) => void) | undefined;
+  /** What a tab in the person's own Chrome was opened with; nothing for any other page. */
+  inOwnChrome: HostOwnChromeOpen | undefined;
   /** The size it lays out at: the one it opened at, until the core resizes it. */
   size: { width: number; height: number };
 
@@ -263,6 +271,16 @@ export class FakePage implements HostBrowserPage {
     await this.pendingBox;
     return this.boxes.get(target) ?? null;
   };
+  /** Elements a click has no clear part of, as one whose own controls cover it. */
+  covered = new Set<number>();
+  clearPoint = async (target: number) => {
+    const box = this.boxes.get(target);
+    if (!box) return null;
+    if (this.covered.has(target)) return "covered" as const;
+    const point = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    this.effects.push(`clear ${target}`);
+    return point;
+  };
   click = async (point: { x: number; y: number }) => {
     this.effects.push(`click ${point.x},${point.y}`);
   };
@@ -272,8 +290,9 @@ export class FakePage implements HostBrowserPage {
   hover = async (point: { x: number; y: number }) => {
     this.effects.push(`hover ${point.x},${point.y}`);
   };
-  drag = async (source: number, destination: number) => {
-    this.effects.push(`drag ${source} ${destination}`);
+  drag = async (source: number, destination: number, options?: { clear?: boolean }) => {
+    if (options?.clear && this.covered.has(source)) return false;
+    this.effects.push(`drag ${source} ${destination}${options?.clear ? " clear" : ""}`);
     return this.boxes.has(source) && this.boxes.has(destination);
   };
   focus = async (target: number, options?: { selectAll?: boolean }) => {
@@ -281,6 +300,17 @@ export class FakePage implements HostBrowserPage {
   };
   insertText = async (text: string) => {
     this.effects.push(`insert ${text}`);
+  };
+  /** What stops the next typing at the cursor short, and after how many characters. */
+  typingStops: HostTyped | undefined;
+  /** The time each typing at the cursor was given, in milliseconds. */
+  typingWithin: number[] = [];
+  typeKeys = async (target: number, text: string, withinMs: number): Promise<HostTyped> => {
+    this.typingWithin.push(withinMs);
+    const stops = this.typingStops ?? { typed: Array.from(text).length };
+    const typed = Array.from(text).slice(0, stops.typed).join("");
+    if (typed) this.effects.push(`type ${target} ${typed}`);
+    return stops;
   };
   press = async (key: string) => {
     this.effects.push(`press ${key}`);
@@ -424,6 +454,12 @@ export function harness(
     session?: string;
     /** The pages' saved starts; none, so `--start` is refused, when absent. */
     starts?: TaskBrowsersOptions["starts"];
+    /** The person's own Chrome (docs/task-browser.md, "The person's own Chrome"), and what they chose of it; none when absent. */
+    ownChrome?: OwnChromeChoice & {
+      gap?: () => HostOwnChromeGap | undefined;
+      /** A real one in place of the stand-in. */
+      host?: HostOwnChrome;
+    };
     /** Runs as each change is told, after it is recorded, so a test can act at that moment. */
     onChange?: (taskId: string) => void;
     /** Where each audit event goes (docs/audit-stream.md); none when absent. */
@@ -475,6 +511,26 @@ export function harness(
       pages.push(page);
       return page;
     },
+    ...(options.ownChrome
+      ? {
+          own: options.ownChrome.host ?? {
+            ready: () => options.ownChrome?.gap?.() === undefined,
+            gap: async () => options.ownChrome?.gap?.(),
+            open: async (input) => {
+              await options.holdOpen?.();
+              const gap = options.ownChrome?.gap?.();
+              if (gap) throw new HostOwnChromeRefused(gap);
+              const page = new FakePage(input);
+              page.inOwnChrome = input;
+              const refused = () => Promise.reject(new Error("no storage is read there"));
+              page.storage = { read: refused, write: refused, clear: refused };
+              page.session = page.storage;
+              pages.push(page);
+              return page;
+            },
+          },
+        }
+      : {}),
     ...(options.chooseFiles ? { chooseFiles: options.chooseFiles } : {}),
     ...(options.openApp ? { openApp: options.openApp } : {}),
     kept: {
@@ -524,6 +580,7 @@ export function harness(
     ...(options.disabled ? { disabled: options.disabled } : {}),
     ...(options.audit ? { audit: options.audit } : {}),
     ...(options.auditing ? { auditing: options.auditing } : {}),
+    ...(options.ownChrome ? { ownChrome: options.ownChrome } : {}),
     guard: async (guardOptions) => {
       const guard = {
         ...guardOptions,
@@ -603,6 +660,7 @@ export function openPopup(opener: FakePage, url: string): FakePage | undefined {
     opener.store,
   );
   page.current = url;
+  page.inOwnChrome = opener.inOwnChrome;
   popup.opened(page);
   return page;
 }

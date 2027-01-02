@@ -615,6 +615,18 @@ describe("a GNOME Keyring opened with its password", () => {
     expect(f.service.createDefault).not.toHaveBeenCalled();
   });
 
+  // docs/secrets.md, "From a phone": a keyring holding nothing of Infinitary's reads absent locked or open.
+  it("tells a locked keyring that holds nothing yet from an open one, without a prompt", async () => {
+    const f = fixture();
+    expect(await f.custody.keyringPassword.locked?.()).toBe(false);
+    f.lock();
+    expect(await f.custody.read("root")).toEqual({ kind: "absent" });
+    expect(await f.custody.keyringPassword.locked?.()).toBe(true);
+    f.noCollection();
+    expect(await f.custody.keyringPassword.locked?.()).toBe(false);
+    expect(f.service.unlock).not.toHaveBeenCalled();
+  });
+
   it("keeps the keyring locked on a wrong password and answers still-locked", async () => {
     const f = fixture();
     f.add("root");

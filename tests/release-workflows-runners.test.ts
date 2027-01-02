@@ -728,6 +728,8 @@ it("sends every Linux job to LINUX_RUNNER, and hosted Ubuntu when it is unset, u
     // It writes the computer's own Chrome policy as root, so it runs only on a
     // throwaway machine GitHub hosts (docs/testing.md, "The installed browser policy check on request").
     "installed-browser-policy.yml:policy",
+    // It names a relay in the account's own registry on Windows (docs/testing/own-chrome.md).
+    "installed-browser-policy.yml:own-chrome",
     // It writes Claude Code's own managed policy as root (docs/testing.md, "The Claude managed tier check on request").
     "claude-managed-tier.yml:tier",
     // The AppImage restart check needs FUSE, which a container has none of.
@@ -847,19 +849,25 @@ it("sends every Linux job to LINUX_RUNNER, and hosted Ubuntu when it is unset, u
     "missing-basics.yml:read",
     "missing-basics.yml:post",
     // GitHub's review of outside pull requests, whose readers hold the intake plan's token and read
-    // strangers' words, and whose post job holds a write token (docs/outside-intake.md, "Reviewed on GitHub").
+    // strangers' words, whose try job runs what one of them wrote, and whose post job holds a write
+    // token (docs/outside-intake.md, "Reviewed on GitHub").
     "outside-review.yml:list",
     "outside-review.yml:checks",
     "outside-review.yml:review",
+    "outside-review.yml:try",
     "outside-review.yml:look",
     "outside-review.yml:second",
     "outside-review.yml:decide",
     "outside-review.yml:post",
+    // Main's checks of one outside version, whose files it holds as data (docs/outside-intake.md, "Main's checks from GitHub").
+    "outside-checks.yml:checks",
     // The failed-check note, which holds a write token for an outside pull
     // request (docs/public-ci.md, "Outside contributors").
     "failed-checks.yml:note",
     // It decides when a stranger's code runs, and its token may start runs (docs/public-ci.md, "Outside contributors").
     "outside-start.yml:start",
+    // It names a version to an automation, which trusts its success (docs/outside-intake.md, "Check starts").
+    "outside-conflict.yml:hand-over",
     // The rerun of a batch's jobs GitHub never placed, which holds an Actions
     // write token (docs/testing.md, "A job GitHub never placed").
     "unplaced-jobs.yml:rerun",

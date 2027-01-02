@@ -1,18 +1,11 @@
 import { randomUUID } from "node:crypto";
 import type { AbilityChoice } from "@shared/deviceAbilities";
 import { COMPUTER } from "@shared/deviceNames";
-import { type DeviceChip, type DeviceView, deviceLabel, KEY_TEXT_PATTERN } from "@shared/devices";
-import type { FmEvent } from "@shared/events";
-import { FACT_GAP } from "@shared/factGap";
+import { type DeviceChip, type DeviceView, deviceLabel } from "@shared/devices";
 import type { HomeAtAnswer, HomeAtOptions } from "@shared/homeAt";
-import * as m from "@shared/i18n/messages.generated";
 import type { JoinAtOptions, LinkAtAnswer } from "@shared/joinByAddress";
 import { REMOTE_ACCESS_DISABLED, REMOTE_ACCESS_DISABLED_REASON } from "@shared/managedPolicy";
 import {
-  LINUX_INSTALLERS,
-  type LinuxInstaller,
-  type LinuxInstalls,
-  type LocalYesUpdateState,
   localYesUpdateState,
   POLICY_STABLE,
   parseRemoteLoginAddress,
@@ -38,24 +31,23 @@ import type { BuildFlavor } from "@shared/userDataFolders";
 import { UPDATE_RETURN_MS } from "@shared/workUpdate";
 import { thisDeviceSystem } from "../platform";
 import { githubTwin } from "../update/updateSource";
-import { AddressSignIn, RemoteLoginRefusedError, type SignInStep } from "./addressSignIn";
+import { AddressSignIn } from "./addressSignIn";
 import { copyCount } from "./appArchive";
-import { asDeviceName } from "./computerName";
 import type { RestartOverSsh } from "./computerRestart";
 import { type FarBuild, FarBuilds, sendCopy } from "./farBuilds";
+import { type Look, type LookAnswer, lookThere } from "./farLook";
 import {
   type FarSystem,
   farFolderArgs,
   farSystemNamed,
   farSystemOf,
-  LOOK,
   onHomeMacWord,
   REMOTE_PATH,
   REMOVE,
   RESTART,
 } from "./farSystems";
 import { fuseMountLimit } from "./fuseMountLimit";
-import { type HomeReach, homeAt } from "./homeAt";
+import { HomeSetUp } from "./homeSetUp";
 import { signInUser } from "./hostKey";
 import { type Locality, type LocalityChallenge, placeLocalityChallenge } from "./locality";
 import type { DevicePairing, SshCleanup } from "./pairing";
@@ -70,10 +62,10 @@ import {
   UPDATE_STARTING,
 } from "./remoteDownload";
 import { afterLogoutLines, type BeforeUpdateSteps, RemoteLoginUbuntu } from "./remoteLoginUbuntu";
-import { runSsh, SSH_FAILED, SshMaster, type SshProgram, type SshResult } from "./ssh";
-import { type PasswordMethod, passwordMethods } from "./sshPassword";
+import { type DeviceSetupEvent, type SetupSteps, type StepFacts, setupSteps } from "./setupSteps";
+import { runSsh, SSH_FAILED, SshMaster, type SshProgram } from "./ssh";
 import { sshRefusal } from "./sshRefusal";
-import { PACKAGE_SETUP, type SudoRight, ubuntuPackageRelease } from "./ubuntuPackage";
+import { PACKAGE_SETUP, ubuntuPackageRelease } from "./ubuntuPackage";
 
 /**
  * Adding a Mac or a Linux computer by its address over SSH (docs/devices.md,
@@ -127,9 +119,6 @@ import { PACKAGE_SETUP, type SudoRight, ubuntuPackageRelease } from "./ubuntuPac
  * A refusal is two feed lines, what happened and what to do, each `warn`,
  * and nothing changed there; the link nobody used is closed at once.
  */
-
-/** One step of an operation over Remote Login, as the feed says it. */
-export type DeviceSetupEvent = Extract<FmEvent, { type: "device_setup" }>;
 
 export type RemoteLoginOptions = {
   remoteAccessDisabled?: () => boolean;
@@ -185,6 +174,8 @@ export type RemoteLoginOptions = {
   idleTimeoutMs?: number;
   /** This app's version, which an Ubuntu package there is compared with. */
   version?: string;
+  /** The port a first mate answers at on another computer; `CONNECTION_PORT` unless a test's stands in. */
+  farConnectionPort?: number;
 };
 
 /**
@@ -193,48 +184,6 @@ export type RemoteLoginOptions = {
  * update as out of reach when that save could not finish.
  */
 export type SaveBeforeUpdate = (lost: () => never) => Promise<void>;
-
-/**
- * What one look at the other Mac found (`LOOK`): with `joined`, the pin of
- * the Firstmate that user runs work for and the id it gave it, when its
- * grant says them.
- */
-export type Look = {
-  os: string;
-  /** What `uname -m` answered there. */
-  arch?: string;
-  /** What its work lacks there (`LINUX_NEEDS`), as the look names it, each once. */
-  needs: string[];
-  /** How it names what it installs there, which the refusal for `needs` says. */
-  installs: LinuxInstalls;
-  /** The copy it gets could not keep Chromium's sandbox on there. */
-  sandboxOff: boolean;
-  /** `/etc/os-release` ID, when the look could read one. */
-  distro?: string;
-  /** `/etc/os-release` VERSION_ID. */
-  release?: string;
-  /** The installed Ubuntu package's version, or empty when none is installed. */
-  pkg?: string;
-  /** Whether that account may install software. */
-  sudo?: SudoRight;
-  user?: string;
-  uid?: number;
-  name?: string;
-  joined?: boolean;
-  keptAppImage?: boolean;
-  home?: string;
-  device?: string;
-  /**
-   * With no grant kept for its work there, the home and id of the grant its
-   * window keeps, when that window joined a Firstmate as a Mac.
-   */
-  windowHome?: string;
-  windowDevice?: string;
-  /** What it read at the path this Mac left its token at, when it could read one. */
-  here?: string;
-  /** systemd runs there, on Linux (docs/run.md, "Starting at boot"). */
-  systemd?: boolean;
-};
 
 const LOOK_TIMEOUT_MS = 90_000;
 /** The work mode's code for a command it does not know: its usage, from a copy older than the command. */
@@ -257,9 +206,8 @@ export class RemoteLogin {
   private readonly underWay = new Set<string>();
   /** Which Firstmate each system gets: this app's own, or the one published for it. */
   private readonly builds: FarBuilds;
-  /** Setups from the welcome screen the person cancelled, by address, until they stop. */
-  private readonly homeCancels = new Set<string>();
   private readonly ubuntu: RemoteLoginUbuntu;
+  private readonly home: HomeSetUp;
   /** Signing in by address with the yeses and key this core's pairing keeps. */
   private readonly signIn: AddressSignIn;
 
@@ -282,6 +230,23 @@ export class RemoteLogin {
       sshFor: (address) => this.sshFor(address),
       refusedOver: (address, refusal, sending) => this.refusedOver(address, refusal, sending),
       device: (deviceId) => this.device(deviceId),
+    });
+    this.home = new HomeSetUp({
+      signIn: this.signIn,
+      trust: options.pairing,
+      ownUid: options.pairing.ownUid,
+      builds: this.builds,
+      ubuntu: this.ubuntu,
+      flavor: options.flavor,
+      emit: (event) => options.emit(event),
+      once: (key, run) => this.once(key, key, run),
+      underWay: (key) => this.underWay.has(key),
+      here: options.here,
+      self: () => options.pairing.identity().pin,
+      connectionPort: options.farConnectionPort,
+      lookTimeoutMs: options.lookTimeoutMs,
+      sendTimeoutMs: options.sendTimeoutMs,
+      copyEveryMs: options.copyEveryMs,
     });
   }
 
@@ -316,7 +281,7 @@ export class RemoteLogin {
       );
     return this.once(address, address, async () => {
       const { pairing } = this.options;
-      const step = this.stepper(address, "add");
+      const step = this.steps(address, "add");
       if (!this.builds.canSendAny()) return step.refuse("cannot-send");
       const gated = await this.confirmHost(address, options.confirm);
       if ("asks" in gated) return gated;
@@ -330,7 +295,7 @@ export class RemoteLogin {
       } catch {
         return step.refuse("failed");
       }
-      let look: Awaited<ReturnType<RemoteLogin["look"]>>;
+      let look: LookAnswer;
       try {
         look = await this.look(address, here.path);
         // That Mac did not let the captain's key in: its user's password,
@@ -445,54 +410,15 @@ export class RemoteLogin {
     );
   }
 
-  /**
-   * Sets a first mate up on the computer at `text`, from the welcome
-   * screen's Another computer (`homeAt`, ./homeAt.ts): one step each call,
-   * as Join by its address asks, the first five of seven.
-   */
+  /** Sets a first mate up on the computer at `text` (`HomeSetUp.homeAt`), one step each call. */
   async homeAt(text: string, options: HomeAtOptions = {}): Promise<HomeAtAnswer> {
     if (this.options.remoteAccessDisabled?.()) throw new Error(REMOTE_ACCESS_DISABLED);
-    return homeAt(this.homeReach(), text, options);
+    return this.home.homeAt(text, options);
   }
 
-  /** Cancel on that screen: the setup at `text` stops at its next step. */
+  /** Cancel: the setup at `text` stops at its next step. */
   cancelHomeAt(text: string): void {
-    const address = parseRemoteLoginAddress(text);
-    if (address && this.underWay.has(address)) this.homeCancels.add(address);
-  }
-
-  /** What a setup from the welcome screen reaches of this class. */
-  private homeReach(): HomeReach {
-    return {
-      options: this.options,
-      builds: this.builds,
-      cancels: this.homeCancels,
-      confirmHost: (address, confirm) => this.confirmHost(address, confirm),
-      look: (address, here) => this.look(address, here),
-      withPassword: (address, password, step, attempt) =>
-        this.withPassword(address, password, step, attempt),
-      refusedOver: (address, refusal, sending) => this.refusedOver(address, refusal, sending),
-      installUbuntu: (look, at) => this.ubuntu.installUbuntu(look, at),
-      askLink: (address) => this.askLink(address),
-      sshFor: (address) => this.sshFor(address),
-      stepper: (address) => this.stepper(address, "add"),
-      once: (key, run) => this.once(key, key, run),
-    };
-  }
-
-  /** Runs `attempt` signed in with the person's own SSH (`AddressSignIn.withPassword`). */
-  private withPassword<R extends object>(
-    address: string,
-    password: string | undefined,
-    step: SignInStep,
-    attempt: () => Promise<R>,
-  ) {
-    return this.signIn.withPassword(address, password, step, attempt);
-  }
-
-  /** One run of the fixed command there (`AddressSignIn.askLink`). */
-  private askLink(address: string) {
-    return this.signIn.askLink(address);
+    this.home.cancelHomeAt(text);
   }
 
   /**
@@ -538,7 +464,7 @@ export class RemoteLogin {
             // A joined computer brought to this Mac's version meanwhile is told
             // no refusal or question its update no longer needs.
             const stillNeeded = oneTime ? options.stillNeeded : undefined;
-            const step = this.stepper(address, "update", device, stillNeeded);
+            const step = this.steps(address, "update", device, stillNeeded);
             if (!this.builds.canSendAny()) return step.refuse("cannot-send");
             if (oneTime) {
               // A join link does not grant Remote Login. Ask for a verified host
@@ -809,7 +735,7 @@ export class RemoteLogin {
   async removeThere(device: DeviceView): Promise<boolean> {
     const address = device.remoteLogin;
     if (!address) return false;
-    const step = this.stepper(address, "remove", device);
+    const step = this.steps(address, "remove", device);
     step.say("removing", remoteLoginSaid.removing(device), { deviceId: device.id });
     const outcome = await this.removeOver(address, device.id);
     if (outcome === "unremoved") {
@@ -877,7 +803,7 @@ export class RemoteLogin {
       throw new Error(`${deviceLabel(device)} was not added by its address.`);
     return this.once(deviceId, deviceLabel(device), () =>
       this.holding(deviceId, async () => {
-        const step = this.stepper(address, "address", device);
+        const step = this.steps(address, "address", device);
         const changed = await this.changedKey(address);
         if (changed) return step.refuse(changed.refusal, reachOf(changed.reach));
         step.say("reaching", remoteLoginSaid.reaching(address), { deviceId });
@@ -910,7 +836,7 @@ export class RemoteLogin {
     chip: DeviceChip;
     locality: Locality;
     name: string;
-    step: ReturnType<RemoteLogin["stepper"]>;
+    step: SetupSteps;
     /** The captain agreed to leave the other Firstmate that user runs work for. */
     leave: boolean;
     /** Set up anew, or a computer on the list found again, which the copy's lines name. */
@@ -1289,74 +1215,12 @@ export class RemoteLogin {
       : operation(async () => {});
   }
 
-  /**
-   * One look at the other Mac, reading what is at `here` there; nothing is
-   * written there. A refused key says which password methods that Mac
-   * offered (`passwordMethods`).
-   */
-  private async look(
-    address: string,
-    here: string,
-  ): Promise<
-    | Look
-    | { refusal: RemoteLoginRefusal; methods?: PasswordMethod[] | null; reach?: RemoteLoginReach }
-  > {
-    const ran = await runSsh({
-      ...this.sshFor(address),
-      command: ["/bin/sh", "-c", LOOK, "firstmate", ...this.folder(), here],
-      timeoutMs: this.options.lookTimeoutMs ?? LOOK_TIMEOUT_MS,
+  /** One look at the other computer (`lookThere`). */
+  private look(address: string, here: string): Promise<LookAnswer> {
+    return lookThere(this.signIn, address, here, {
+      flavor: this.options.flavor,
+      timeoutMs: this.options.lookTimeoutMs,
     });
-    if (ran.code === SSH_FAILED) {
-      const refusal = sshRefusal(ran.stderr);
-      if (refusal === "key-refused") return { refusal, methods: passwordMethods(ran.stderr) };
-      return this.refusedOver(address, refusal);
-    }
-    const said = new Map<string, string>();
-    const needs: string[] = [];
-    for (const line of ran.stdout.split("\n")) {
-      const match = /^infinitary:([a-z0-9]+)=(.*)$/.exec(line.trim());
-      // A library says its need once for each of its libraries there is none of.
-      if (match?.[1] === "needs") {
-        const need = match[2] ?? "";
-        if (/^[a-z]{1,16}$/.test(need) && !needs.includes(need) && needs.length < 16)
-          needs.push(need);
-      } else if (match?.[1] && !said.has(match[1])) said.set(match[1], match[2] ?? "");
-    }
-    const os = said.get("os");
-    if (ran.code !== 0 || os === undefined) return { refusal: "failed" };
-    const uid = Number(said.get("uid"));
-    const name = asDeviceName(said.get("name") ?? "");
-    const home = said.get("home");
-    const device = said.get("device");
-    const windowHome = said.get("windowhome");
-    const windowDevice = said.get("windowdevice");
-    const read = said.get("here");
-    const arch = said.get("arch");
-    return {
-      os,
-      ...(arch ? { arch } : {}),
-      needs,
-      installs: {
-        ...installerField(said.get("installer")),
-        ...(said.get("t64") === "yes" ? { t64: true } : {}),
-      },
-      sandboxOff: said.get("sandbox") === "off",
-      ...tokenField("distro", said.get("distro"), /^[a-z0-9._-]{1,32}$/),
-      ...tokenField("release", said.get("release"), /^[0-9.]{1,16}$/),
-      ...(pkgField(said.get("pkg")) ? { pkg: pkgField(said.get("pkg")) } : { pkg: "" }),
-      ...sudoField(said.get("sudo")),
-      ...(said.get("user") ? { user: said.get("user") } : {}),
-      ...(Number.isInteger(uid) ? { uid } : {}),
-      ...(name ? { name } : {}),
-      joined: said.get("joined") === "yes",
-      keptAppImage: said.get("keptappimage") === "yes",
-      ...(home && KEY_TEXT_PATTERN.test(home) ? { home } : {}),
-      ...(device && device.length <= 64 ? { device } : {}),
-      ...(windowHome && KEY_TEXT_PATTERN.test(windowHome) ? { windowHome } : {}),
-      ...(windowDevice && windowDevice.length <= 64 ? { windowDevice } : {}),
-      ...(read ? { here: read } : {}),
-      ...(said.get("systemd") === "yes" ? { systemd: true } : {}),
-    };
   }
 
   /** An SSH refusal from `address`, with the step it stopped at (`AddressSignIn.refusedOver`). */
@@ -1398,6 +1262,16 @@ export class RemoteLogin {
     return device;
   }
 
+  /** One operation's steps in the feed (`setupSteps`). */
+  private steps(
+    address: string,
+    doing: RemoteLoginDoing,
+    device?: DeviceView,
+    stillNeeded?: () => void,
+  ): SetupSteps {
+    return setupSteps((event) => this.options.emit(event), address, doing, device, stillNeeded);
+  }
+
   /** Runs one operation per address or device at a time. */
   private async once<T>(key: string, label: string, run: () => Promise<T>): Promise<T> {
     if (this.underWay.has(key)) throw new Error(`${label} is being set up already.`);
@@ -1411,7 +1285,7 @@ export class RemoteLogin {
 
   private downloadProgress(
     name: string,
-    step: ReturnType<RemoteLogin["stepper"]>,
+    step: SetupSteps,
     stage: RemoteLoginStage,
     facts: StepFacts,
   ): (line: string) => boolean {
@@ -1432,151 +1306,6 @@ export class RemoteLogin {
       return moved;
     };
   }
-
-  /**
-   * One operation's steps in the feed. `stillNeeded` runs before a refusal
-   * or a stop is said, to let an update go that nothing there needs any
-   * more, until its installer or restart starts there (`installing`): what
-   * either answers is said whatever the computer runs now.
-   */
-  private stepper(
-    address: string,
-    doing: RemoteLoginDoing,
-    device?: DeviceView,
-    stillNeeded?: () => void,
-  ) {
-    let installing = false;
-    const unneeded = () => {
-      if (!installing) stillNeeded?.();
-    };
-    const emit = (
-      stage: RemoteLoginStage,
-      line: RemoteLoginLine,
-      tone: "info" | "warn",
-      extra: StepFacts = {},
-    ) =>
-      this.options.emit({
-        type: "device_setup",
-        address,
-        doing,
-        stage,
-        ...remoteLoginLineFacts(line),
-        tone,
-        ...(device ? { name: deviceLabel(device), deviceId: device.id } : {}),
-        ...extra,
-      });
-    type At = {
-      name?: string;
-      missing?: string[];
-      installs?: LinuxInstalls;
-      reach?: RemoteLoginReach;
-    };
-    const lines = (refusal: RemoteLoginRefusal, at: At) =>
-      remoteLoginSaid.refused(refusal, {
-        address,
-        doing,
-        name: at.name ?? (device ? deviceLabel(device) : undefined),
-        missing: at.missing,
-        installs: at.installs,
-        reach: at.reach,
-      });
-    const policyWarning = (name?: string) => {
-      unneeded();
-      const said = [
-        `${m.settingsPolicyHeading()}${FACT_GAP}${m.settingsPolicyRemote()}`,
-        m.settingsPolicyRemoteOff(),
-      ] as const;
-      for (const line of said) emit("refused", line, "warn", name ? { name } : {});
-      return said;
-    };
-    return {
-      say: (stage: RemoteLoginStage, line: RemoteLoginLine, extra: StepFacts = {}) =>
-        emit(stage, line, "info", extra),
-      /** Lines that finish the step but say what is still wrong there. */
-      caution: (
-        said: readonly RemoteLoginLine[],
-        extra: { name?: string; deviceId?: string } = {},
-      ) => {
-        for (const line of said) emit("done", line, "warn", extra);
-      },
-      installing: () => {
-        installing = true;
-      },
-      policyStable: (name: string, version: string): never => {
-        unneeded();
-        const said = remoteLoginSaid.policyStable(name, version);
-        for (const line of said) emit("refused", line, "warn", { name });
-        throw new RemoteLoginRefusedError("failed", said);
-      },
-      /** The person at that computer has not allowed this update (docs/managed-policy.md). */
-      localYes: (name: string, state: LocalYesUpdateState): never => {
-        unneeded();
-        const said = remoteLoginSaid.localYes(name, state);
-        for (const line of said) emit("refused", line, "warn", { name });
-        throw new RemoteLoginRefusedError("failed", said);
-      },
-      /** Its AppImage could not mount there: FUSE holds as many mounts as it allows (#775). */
-      mountLimit: (name: string): never => {
-        unneeded();
-        const said = remoteLoginSaid.mountLimit(name);
-        for (const line of said) emit("refused", line, "warn", { name });
-        throw new RemoteLoginRefusedError("failed", said);
-      },
-      packageAddressRefused: (): never => {
-        unneeded();
-        const said = remoteLoginSaid.packageAddressRefused(device ? deviceLabel(device) : address);
-        for (const line of said) emit("refused", line, "warn");
-        throw new RemoteLoginRefusedError("failed", said);
-      },
-      policyWarning,
-      policyRefused: (name?: string): never => {
-        throw new RemoteLoginRefusedError("failed", policyWarning(name));
-      },
-      uncertain: (name: string): never => {
-        const said = remoteLoginSaid.uncertain(name);
-        for (const line of said) emit("refused", line, "warn", { name });
-        throw new RemoteLoginRefusedError("failed", said, undefined, true);
-      },
-      stopped: (name: string, why: NonNullable<SshResult["stopped"]>): never => {
-        unneeded();
-        const said = remoteLoginSaid.stopped(name, doing, why);
-        for (const line of said) emit("refused", line, "warn", { name });
-        throw new RemoteLoginRefusedError("failed", said);
-      },
-      warn: (refusal: RemoteLoginRefusal) => {
-        unneeded();
-        for (const line of lines(refusal, {})) emit("refused", line, "warn");
-      },
-      refuse: (refusal: RemoteLoginRefusal, at: At = {}): never => {
-        unneeded();
-        const said = lines(refusal, at);
-        for (const line of said) emit("refused", line, "warn", at.name ? { name: at.name } : {});
-        throw new RemoteLoginRefusedError(refusal, said, undefined, false, at.reach);
-      },
-    };
-  }
-}
-
-function tokenField(
-  key: "distro" | "release",
-  value: string | undefined,
-  pattern: RegExp,
-): { distro?: string; release?: string } {
-  return value && pattern.test(value) ? { [key]: value } : {};
-}
-
-function installerField(value: string | undefined): { installer?: LinuxInstaller } {
-  return (LINUX_INSTALLERS as readonly string[]).includes(value ?? "")
-    ? { installer: value as LinuxInstaller }
-    : {};
-}
-
-function pkgField(value: string | undefined): string {
-  return value && /^[A-Za-z0-9.+:~_-]{1,64}$/.test(value) ? value : "";
-}
-
-function sudoField(value: string | undefined): { sudo?: SudoRight } {
-  return value === "free" || value === "password" || value === "no" ? { sudo: value } : {};
 }
 
 /** Why the work mode there would not join, as the home says it. */
@@ -1593,14 +1322,6 @@ function joinRefusal(reason: string): RemoteLoginRefusal {
   }
 }
 
-/** What a step's feed line carries beside its words, as `device_setup` types it. */
-type StepFacts = {
-  name?: string;
-  deviceId?: string;
-  copy?: RemoteLoginCopy;
-  run?: { id: string };
-};
-
 /** The step a refusal could not reach the computer at, as the refusal's words take it. */
 function reachOf(reach: RemoteLoginReach | undefined): { reach?: RemoteLoginReach } {
   return reach ? { reach } : {};
@@ -1608,3 +1329,5 @@ function reachOf(reach: RemoteLoginReach | undefined): { reach?: RemoteLoginReac
 
 export { RemoteLoginRefusedError } from "./addressSignIn";
 export { sendCopy } from "./farBuilds";
+export type { Look } from "./farLook";
+export type { DeviceSetupEvent } from "./setupSteps";

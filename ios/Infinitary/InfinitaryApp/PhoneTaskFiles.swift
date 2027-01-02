@@ -27,8 +27,13 @@ struct PhoneTaskFilesView: View {
             ForEach(PhoneTaskFiles.groups(list, cards: cards), id: \.card.id) { group in
                 VStack(alignment: .leading, spacing: PhoneTheme.space3) {
                     Button { openCard(group.card.id) } label: {
-                        Text(group.card.title).font(PhoneFont.summary).foregroundStyle(PhoneTheme.accent)
-                            .multilineTextAlignment(.leading).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        HStack(spacing: PhoneTheme.space2) {
+                            Text(group.card.title).font(PhoneFont.summary).foregroundStyle(PhoneTheme.accent)
+                                .multilineTextAlignment(.leading)
+                            if session.bringing.contains(group.card.id) {
+                                ProgressView().controlSize(.mini).accessibilityLabel(PhoneMessages.phoneComposerWorking())
+                            }
+                        }.frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                             .contentShape(Rectangle())
                     }.buttonStyle(.plain).accessibilityIdentifier("task-files-card-link")
                     if !group.files.isEmpty { PhoneCardFileRows(cardID: group.card.id, files: group.files, session: session) }

@@ -319,6 +319,7 @@ For your first approving device, use any computer that controls your first mate 
 If Secrets is still locked when your first mate starts on Linux, a card appears in every window.
 Until you unlock it, the crew can’t use saved secrets, sign-ins from Integrations, or Google and MCP keys.
 With GNOME Keyring, enter the keyring password on the card, even from another computer.
+On a phone or tablet, press **Unlock** in the notice under the message box and type the password there.
 With KWallet or KeePassXC, unlock the store on the Linux computer itself.
 The card disappears from every window as soon as Secrets opens.
 
@@ -342,6 +343,8 @@ A card asking you to add a secret shows the same step in place of **Save secret*
 
 If your first mate lives on a Linux computer with no screen, the secret store's own prompt has nowhere to show.
 Where that store is GNOME Keyring, open **Settings**, then **Secrets** on the computer you control your first mate from: **Set up keyring** asks for a new keyring password twice, and **Unlock** asks for the keyring password.
+On a phone or tablet, open **Settings**, then **Secrets approvals**: it asks for the same password, or shows the line to run on that computer when it has no secret store.
+Before the password leaves your phone or tablet, the device confirms it’s you.
 The password goes to the computer with no screen once and is kept nowhere.
 With another secret store, Secrets says that only that computer's own screen opens it.
 If that computer has a working TPM and no keyring yet, Infinitary uses the TPM, and there is no keyring to set up.

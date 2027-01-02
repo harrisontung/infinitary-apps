@@ -1,6 +1,22 @@
 {
   "projectsAddressDiffers": "Aplikacja znalazła w folderze tego projektu inny adres niż ten, który zapisała.",
   "projectsAddressKept": "Dopóki nie zastosujesz zmiany, projekt zachowuje zapisany adres.",
+  "projectsAddressKeyCopies": "Przed wersją {version} aplikacja Infinitary zapisywała taki adres razem z kluczem, a twoje modele mogły go odczytać. Infinitary nie zapisuje już klucza, ale starsze kopie mogą pozostać w dawnych rozmowach i kopiach zapasowych.",
+  "projectsAddressKeyFolder": "Git w folderze loguje się tym samym kluczem, więc zaktualizuj adres także tam.",
+  "projectsAddressKeyFolderMany": "Jeśli folder nadal zawiera swój klucz, Git się nim loguje, więc zaktualizuj adres także tam.",
+  "projectsAddressKeyInFolder": "Adres w folderze projektu {project} zawiera hasło lub token dostępu.",
+  "projectsAddressKeyMany": "Adresy tych projektów zawierały hasło lub token dostępu.",
+  "projectsAddressKeyReplace": "Zastąp klucz w serwisie {place}, a te kopie staną się nieszkodliwe.",
+  "projectsAddressKeyReplaceEach": "Zastąp każdy klucz w serwisie, w którym znajduje się jego projekt, a te kopie staną się nieszkodliwe.",
+  "projectsAddressKeyTitle": "Zastąp klucz w adresie projektu {project}",
+  "projectsAddressKeyTitleMany": {
+    "plural": "count",
+    "one": "Zastąp klucz w adresie {count} projektu",
+    "few": "Zastąp klucze w adresach {count} projektów",
+    "many": "Zastąp klucze w adresach {count} projektów",
+    "other": "Zastąp klucze w adresach {count} projektu"
+  },
+  "projectsAddressKeyWasSaved": "Adres zapisany dla projektu {project} zawierał hasło lub token dostępu.",
   "projectsContributionBuildLocally": {
     "plural": "count",
     "one": "{count} zadanie w projekcie {project} jest teraz budowane lokalnie, bez pull requesta.",

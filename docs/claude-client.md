@@ -924,8 +924,9 @@ Of the person's own settings the token command,
 the address, its fixed key and a gateway's custom headers (below) reach a session (`accessSettings` on the session deps),
 read again each time a client starts,
 and `settingSources` stays empty.
-All of them go in the client's environment (`carriedAccess`), never in its arguments:
-the address, key and headers under Claude Code's own names,
+All of them go in the client's environment (`carriedAccess`), never in its arguments, where the client library puts flag settings:
+other accounts on a shared Mac or Linux computer can list a program's arguments, and a key, a header, a token command or an address can hold a secret.
+The address, key and headers go under Claude Code's own names,
 and the command as `INFINITARY_CLAUDE_TOKEN_COMMAND`,
 with one flag setting,
 `apiKeyHelper: eval "$INFINITARY_CLAUDE_TOKEN_COMMAND"`,
@@ -933,6 +934,8 @@ that runs it from there.
 The client runs a token command through `sh -c` in its own environment,
 so the person's command keeps its quotes, variables and pipes (`claudeAccess.integration.test.ts`),
 and the app's crew shell runs a crewmate's own commands without the variable ("A crewmate's shell").
+A program that command starts still shows its own arguments to those other accounts while it runs,
+so a key given to it there stays readable, and one it reads from a file only the person can open does not.
 On Windows that flag setting is the command itself,
 since `cmd.exe` expands variables once,
 so those a command names would stay as written if it came out of another.
@@ -952,7 +955,7 @@ or cannot be read,
 their address, key and headers are flag settings as well (`accessForClient`),
 and requests keep going where the person's settings send them, with their headers.
 That client takes its flag settings from a file named by its path (`handedSettings`, `src/core/claude/claudeSettingsFile.ts`):
-mode 0600 in a folder of its own in the temporary folder,
+mode 0600 in a folder of its own in the temporary folder, so another account that lists the path cannot open it,
 written just before the client starts and removed once it has ended;
 one that an app left when it stopped first is removed at the next such start.
 The client reads the file once, at its start:
@@ -1065,7 +1068,8 @@ Seven keys are read, from the person's tier alone: `HTTPS_PROXY`, `HTTP_PROXY` a
 They are read again each time a client starts, and a file that cannot be read sets none.
 Each computer reads its own person's file, so a proxy set on the home does not reach a computer that runs work.
 
-- **They ride the client's environment.**
+- **They ride the client's environment, never the flag settings.**
+  Flag settings go on the client's command line, which other accounts on a shared Mac or Linux computer can list, and a proxy address can hold a password.
 - **They are laid over the environment as Claude Code lays its settings file**:
   an empty value turns off one the app was started with,
   and on Windows,

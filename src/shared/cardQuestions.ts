@@ -396,3 +396,69 @@ export function untouchedAnswers(
     ];
   });
 }
+
+/** The input types that take no words of the person's own. */
+const WORDLESS_INPUTS = new Set([
+  "radio",
+  "checkbox",
+  "hidden",
+  "range",
+  "color",
+  "file",
+  "button",
+  "submit",
+  "reset",
+  "image",
+]);
+
+/**
+ * Where a body takes the person's own words: each named text field, each
+ * question with a Something else row (`data-inf-write-in`), and the opening
+ * tag of each text field with no name. A disabled field takes none.
+ * `settings` says the body carries settings of its own, in a named hidden
+ * field or by `inf.stage`: how a preview does, whose own controls stay
+ * unnamed (INF-8777).
+ */
+export type WordFields = {
+  fields: Set<string>;
+  rows: Set<string>;
+  unnamed: string[];
+  settings: boolean;
+};
+
+const STAGES_SETTINGS = /\binf\.stage\s*\(/;
+
+export function wordFields(body: string): WordFields {
+  const document = parseDocument(body, { decodeEntities: true, withStartIndices: true });
+  const found: WordFields = {
+    fields: new Set(),
+    rows: new Set(),
+    unnamed: [],
+    settings: STAGES_SETTINGS.test(body),
+  };
+  const walk = (nodes: DomNode[], select?: string): void => {
+    for (const node of nodes as ControlNode[]) {
+      if (!ELEMENT_TYPES.has(node.type)) continue;
+      const tag = node.name?.toLowerCase() ?? "";
+      if (NON_COPY.has(tag)) continue;
+      const attrs = node.attribs ?? {};
+      if (attrs.disabled !== undefined) continue;
+      const name = attrs.name ?? "";
+      const type = (attrs.type ?? "text").trim().toLowerCase();
+      if (hasHook(attrs, "write-in")) {
+        const question = tag === "option" ? select : name;
+        if (question) found.rows.add(question);
+      } else if (tag === "textarea" || (tag === "input" && !WORDLESS_INPUTS.has(type))) {
+        if (name) found.fields.add(name);
+        else if (attrs.readonly === undefined) {
+          const at = node.startIndex ?? 0;
+          found.unnamed.push(body.slice(at, body.indexOf(">", at) + 1));
+        }
+      }
+      if (tag === "input" && type === "hidden" && name) found.settings = true;
+      walk(node.children ?? [], tag === "select" ? name : select);
+    }
+  };
+  walk(document.children as unknown as DomNode[]);
+  return found;
+}

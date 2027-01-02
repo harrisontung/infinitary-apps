@@ -82,6 +82,18 @@ export type TurnFacts =
       error: string;
     }
   | {
+      /**
+       * The app ended a turn or a start whose record the disk would not take
+       * (`UnsavedWrites`, #2718), so no report or failure of its own tells it.
+       */
+      kind: "record-refused";
+      task: WakeTask;
+      /** What the write met, already capped for a wake; absent when a later pass found the record. */
+      error?: string;
+      /** Its start had begun nothing, so it is back in line. */
+      returned?: true;
+    }
+  | {
       kind: "task-failed";
       task: WakeTask;
       error: string;
@@ -438,6 +450,13 @@ export const TURN_WORDS: KindWords<TurnFacts> = {
     `[fm-op] ${facts.crewmate}'s turn on task ${facts.task.id} "${facts.task.title}" failed: ${facts.error}.${serverReasonWords(facts.serverReason)}${keptReportWords(facts.keptReport)}${sameAccountWords(facts.sameAccount)}${turnFailedWays(facts)}`,
   "commit-failed": (facts) =>
     `[fm-op] the host could not commit the personal workspace at the end of ${facts.crewmate}'s turn on task ${facts.task.id} "${facts.task.title}", so the task stays open and cannot close as finished. What it changed is saved in the workspace but not committed. Its crewmate's next report tries the commit again: steer it to look into the error and report again, or tell the captain. The error: ${facts.error}`,
+  "record-refused": (facts) =>
+    // i18n-exempt: a wake served to the first mate, never shown to a person
+    `[fm-op] task ${facts.task.id} "${facts.task.title}" ${
+      facts.returned
+        ? "went back in line: the app could not save the record of its start, and no crewmate had begun. It starts again by itself."
+        : `was interrupted: the app could not save its record, so its last turn ended with no report. Its working copy is as that turn left it, and messages that turn had not finished with go to it again by themselves. With none left it waits for you: tell it with ${seatTool("steer_crewmate")} to carry on from what it already did, or cancel it.`
+    }${facts.error ? ` The error: ${facts.error}.` : ""} When that computer's disk is full, more writes fail until there is space: tell the captain.`,
   "task-failed": (facts) =>
     `${
       facts.merged

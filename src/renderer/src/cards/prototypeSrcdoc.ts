@@ -249,10 +249,11 @@ export const CARD_MAXIMIZED_STYLE = `
   ${READING} :is(.inf-pictures > img:first-of-type, .inf-option > img, td img, th img) {
     max-height: ${MAXIMIZED_PICTURE_HEIGHT_PX}px;
   }
-  :is(${FLOW}, ${FLOW} > figure:not(.inf-pictures, .inf-option)) > img {
+  /* A figure that is a panel, row, grid, picture group or option is a box, so its contents stay inside it. */
+  :is(${FLOW}, ${FLOW} > figure:not(.inf-pictures, .inf-option, .inf-panel, .inf-row, .inf-grid)) > img {
     max-width: var(--inf-breakout); max-height: ${MAXIMIZED_PICTURE_HEIGHT_PX}px; ${BREAKOUT}
   }
-  :is(${FLOW}, ${FLOW} > figure:not(.inf-pictures, .inf-option)) > svg[width="100%"] {
+  :is(${FLOW}, ${FLOW} > figure:not(.inf-pictures, .inf-option, .inf-panel, .inf-row, .inf-grid)) > svg[width="100%"] {
     width: calc(100vw - 2 * var(--space-3)); ${BREAKOUT}
   }
   ${READING} [data-inf-bar] {

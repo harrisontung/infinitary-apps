@@ -1,4 +1,5 @@
 import { HERE } from "@shared/deviceNames";
+import { FILE_BYTES } from "@shared/ownChrome/wire";
 import { TASK_BROWSER_PAGES_MAX } from "@shared/taskBrowser";
 import { cutText } from "@shared/textCut";
 import { renderAppToolMentions } from "../axi/appToolWords";
@@ -9,10 +10,14 @@ import { browserCommand } from "./commandWords";
 import type { GuardAnswer, GuardRefusal, GuardRefusalKind } from "./connectionGuard";
 import type { BlockKind, PageBlockKind } from "./destinations";
 
+/** The largest file a page in the person's own Chrome gives, as its refusal says it. */
+const OWN_CHROME_FILE_MB = FILE_BYTES / 1024 / 1024;
 /** Page errors and dialogs one answer lists before it counts the rest. */
 const NOTICES_SHOWN = 8;
 const NOTICE_MAX = 300;
 const NOTICES_KEPT = 50;
+/** How much of a notice is kept, so what it must hide is hidden whole before it is cut to `NOTICE_MAX`. */
+const NOTICE_KEPT = 4_096;
 
 /** How a crewmate asks for a private site, which only the captain's click allows. */
 const ALLOW_WORDS =
@@ -24,7 +29,7 @@ const ALLOW_WORDS =
  */
 type Blocked = {
   count: number;
-  kind: BlockKind | Exclude<GuardRefusalKind, "private"> | "no-route";
+  kind: BlockKind | Exclude<GuardRefusalKind, "private"> | "no-route" | "asks-first";
 };
 
 /**
@@ -53,6 +58,14 @@ const BLOCKED_WORDS: readonly [Blocked["kind"], readonly [string, string]][] = [
     [
       `Blocked what the page asked for on ${HERE.this}'s network or another private one: `,
       `This browser reaches public websites, the pages on ${HERE.this} you open and the private sites the captain allowed, never another device; a public name that leads to a private address is refused at the connection. ${ALLOW_WORDS}`,
+    ],
+  ],
+  // i18n-exempt: served only to the crewmate's model
+  [
+    "asks-first",
+    [
+      "Kept out of the captain's own Chrome, since they want to be asked about it first: ",
+      "If the task needs one there, ask the captain on a card.",
     ],
   ],
   [
@@ -160,6 +173,15 @@ export function refusalWords(refusal: HostBrowserRefusal): string {
       return `${site}: it asked for a client certificate, which this browser never offers.`;
     case "passkey":
       return `${site}: it asked for a passkey, which this browser does not have, so it told the site at once that none is available. Look on the page for another way, such as a password or a code; a sign-in is still the captain's to make ({{tool:emit_card}} browser_handoff).`;
+    case "page-file":
+      // i18n-exempt: served only to the crewmate's model
+      return `A file the page offered was not saved: it gave none at its address, or makes it itself, which a page in the captain's own Chrome cannot save. Read what you need from the page.`;
+    case "form-window":
+      // i18n-exempt: served only to the crewmate's model
+      return `${site}: a form on the page sends what it holds to a new window, which a page in the captain's own Chrome cannot do, so nothing was sent. Look for another way on the page.`;
+    case "file-size":
+      // i18n-exempt: served only to the crewmate's model
+      return `${site}: the file is over ${OWN_CHROME_FILE_MB} MB, the most a page in the captain's own Chrome gives, so it was not saved.`;
   }
 }
 
@@ -321,7 +343,7 @@ export class PageNotices {
       this.dropped += 1;
       return;
     }
-    this[list].push(clip(text));
+    this[list].push(clip(text, NOTICE_KEPT));
   }
 
   /** A download's line, for whoever drives next: past the kept count it is counted, not kept. */
@@ -359,10 +381,16 @@ export class PageNotices {
     this.blocked.set(host, { count: (seen?.count ?? 0) + 1, kind });
   }
 
-  take(): string {
+  /** The one-time notice, emptied as it is read; `hide` as for `drain`, so take it once the page is judged. */
+  take(hide: (text: string) => string): string {
     const notice = this.notice;
     this.notice = undefined;
-    return notice ? `${notice}\n` : "";
+    return notice ? `${hide(notice)}\n` : "";
+  }
+
+  /** What `pageNotes` holds, emptied as it is read; `hide` as for `drain`. */
+  takePageNotes(hide: (text: string) => string): string[] {
+    return this.pageNotes.splice(0).map((note) => clip(hide(note)));
   }
 
   /** Nothing the page said while the captain held it reaches the crewmate. */
@@ -380,12 +408,13 @@ export class PageNotices {
   /**
    * Every kept notice as an answer's lines, emptied as it is read. A page
    * that may show the captain's account (`signedIn`) keeps its error words
-   * to itself.
+   * to itself. `hide` is what such a page's answers hide in an address.
    */
-  drain(signedIn: boolean): string[] {
+  drain(signedIn: boolean, hide = (text: string) => text): string[] {
     const lines: string[] = [];
     const byKind = new Map<Blocked["kind"], string[]>();
-    for (const [host, blocked] of this.blocked) {
+    for (const [name, blocked] of this.blocked) {
+      const host = hide(name);
       const entry = blocked.count > 1 ? `${host} (${blocked.count})` : host;
       byKind.set(blocked.kind, [...(byKind.get(blocked.kind) ?? []), entry]);
     }
@@ -397,10 +426,11 @@ export class PageNotices {
     // Only the host's own refusals hold tool placeholders; what a page said
     // is passed on as it said it, since rendering a placeholder it made up
     // would throw and keep it unread.
-    const listed = (label: string, list: string[], ours = false): void => {
+    const listed = (label: string, list: string[], ours = false, whole = false): void => {
       if (list.length === 0) return;
       const shown = list
         .slice(0, NOTICES_SHOWN)
+        .map((item) => (whole ? item : clip(hide(item))))
         .map((item) => `- ${ours ? renderAppToolMentions(item) : item}`);
       const more = list.length > NOTICES_SHOWN ? [`- and ${list.length - NOTICES_SHOWN} more`] : [];
       lines.push(label, ...shown, ...more);
@@ -411,6 +441,9 @@ export class PageNotices {
     listed(
       "The browser downloaded files into the task's evidence folder, where you can read them and hand them on by path in your report:",
       this.downloads,
+      false,
+      // A path is given as it is, or nothing could be read there.
+      true,
     );
     if (this.downloading.size > 0) {
       lines.push(

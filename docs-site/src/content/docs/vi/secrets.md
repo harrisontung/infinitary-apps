@@ -319,6 +319,7 @@ Sau đó **Hoạt động** ghi tên máy tính đã xác nhận.
 Nếu Bí mật vẫn bị khóa khi thuyền phó khởi động trên Linux, một thẻ sẽ xuất hiện trong mỗi cửa sổ.
 Cho đến khi bạn mở khóa, thủy thủ đoàn không thể dùng các bí mật đã lưu, các tài khoản đã đăng nhập trong Tích hợp hay khóa Google và MCP.
 Với GNOME Keyring, hãy nhập mật khẩu chuỗi khóa trên thẻ, kể cả từ máy tính khác.
+Trên điện thoại hoặc máy tính bảng, nhấn **Mở khóa** ở thông báo bên dưới ô tin nhắn và nhập mật khẩu tại đó.
 Với KWallet hoặc KeePassXC, hãy mở khóa kho ngay trên máy tính Linux.
 Thẻ biến mất khỏi mọi cửa sổ ngay khi Bí mật mở được.
 
@@ -342,6 +343,8 @@ Một thẻ yêu cầu bạn thêm bí mật sẽ hiển thị cùng bước nà
 
 Nếu thuyền phó của bạn ở trên một máy tính Linux không có màn hình, lời nhắc của chính kho bí mật không có chỗ nào để hiện.
 Nếu kho đó là GNOME Keyring, hãy mở **Cài đặt**, rồi **Bí mật** trên máy tính bạn dùng để điều khiển thuyền phó: **Thiết lập chuỗi khóa** hỏi mật khẩu chuỗi khóa mới hai lần, và **Mở khóa** hỏi mật khẩu chuỗi khóa.
+Trên điện thoại hoặc máy tính bảng, hãy mở **Cài đặt**, rồi **Quyền duyệt Bí mật**: trang này hỏi cùng mật khẩu đó, hoặc hiện dòng lệnh cần chạy trên máy tính kia khi máy không có kho bí mật.
+Trước khi mật khẩu rời điện thoại hoặc máy tính bảng, thiết bị xác nhận đó là bạn.
 Mật khẩu được gửi đến máy tính không có màn hình một lần và không được lưu ở đâu cả.
 Với một kho bí mật khác, Bí mật cho biết chỉ màn hình của chính máy tính đó mới mở được nó.
 Nếu máy tính đó có TPM hoạt động và chưa có chuỗi khóa, Infinitary dùng TPM và không có chuỗi khóa nào cần thiết lập.

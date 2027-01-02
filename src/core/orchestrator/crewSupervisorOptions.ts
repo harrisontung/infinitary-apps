@@ -530,6 +530,12 @@ export type CrewSupervisorOptions = {
    * in tests that open sessions with no real git, the shell carries none.
    */
   commitName?: (cwd: string, taskId: string) => Promise<CommitName>;
+  /**
+   * The shell a crewmate session opens with here, with its pushes into folders starting none of
+   * git's own cleanup (`shellForFolderRemotes`). Absent, as in tests
+   * with no real git, the shell stays as it is.
+   */
+  folderRemotes?: (shell: TaskShell | undefined, cwd: string) => Promise<TaskShell | undefined>;
   workspace: WorkspaceService;
   /** The default branch the project's host names now (`branchProjectMergesInto`); the folder's own reading without it. */
   hostDefaultBranch?: import("./projectBranch").HostDefaultBranch;
@@ -729,6 +735,13 @@ export type CrewSupervisorOptions = {
    */
   lineRun?: (taskId: string) => LoadRun | undefined;
   /**
+   * How many heavy runs wait in the line of a computer (its device id, or
+   * this-mac), as the home already holds it; undefined with no current reading.
+   */
+  lineWait?: (computerId: string) => number | undefined;
+  /** Asks that line again without waiting, for the next `lineWait`. */
+  askLine?: (computerId: string) => void;
+  /**
    * Tells the heavy-run line of a computer (its device id, or this-mac) that
    * a move off it was asked or cancelled (ComputerLoads.confirm): `confirmed`
    * says whether that line answered the changed order, and `applied`
@@ -764,6 +777,8 @@ export type CrewSupervisorOptions = {
   leftovers?: {
     begin(taskId: string, after?: Promise<unknown>): Promise<void>;
     settled(taskId: string): Promise<void>;
+    /** Ends the container a closed task's discarded copy stayed in (`LeftoverPrograms.discarded`). */
+    discarded?(taskId: string): Promise<void>;
     /** Ends the container of an open task that left this computer (`LeftoverPrograms.leave`). */
     leave?(taskId: string): Promise<LeftoversReport | undefined>;
     /** Runs what an open task registered in the cloud sandbox it left (`LeftoverPrograms.stopInLeft`). */
@@ -1031,7 +1046,7 @@ export type CrewSupervisorOptions = {
   /** The accounts a task may run at in a cloud sandbox, on the first mate's own computer; absent, none does. */
   cloud?: Pick<
     import("../environments/cloudSandboxes").CloudSandboxes,
-    "offered" | "asks" | "spent" | "allow"
+    "offered" | "asks" | "automatic" | "spent" | "sandboxOf" | "allow"
   >;
   /** This computer's task containers; absent, a task whose commands run in one is refused here. */
   environments?: Pick<
@@ -1203,6 +1218,8 @@ export type CrewSupervisorOptions = {
    * it off, through the drafts' one writer (`CardDrafts.kept`).
    */
   keptCardDraft?: (cardId: string) => import("@shared/putOff").KeptCardDraft | undefined;
+  /** Which fields of an open card hold words the captain has not sent, for the author whose revision drops one (`CardDrafts.unsentWords`). */
+  unsentCardWords?: (cardId: string) => import("./unsentWords").UnsentWords;
   /** The drafts' one writer, for a card that ends while it holds what the captain has not sent (`EndedCards`). */
   endedCardDrafts?: import("./cardDrafts").EndedDrafts;
   /**

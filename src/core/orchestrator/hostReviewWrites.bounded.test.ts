@@ -90,10 +90,16 @@ async function critique(): Promise<Started> {
     id: "meter-plan",
     title: "Plan: read the meter on its first paint",
     body: "<p>The plan reads the meter once on the first paint.</p>",
-    actions: [
-      { id: "build", label: "Build it", default: true },
-      { id: "later", label: "Save and defer" },
+    planParts: [
+      {
+        id: "first-paint",
+        title: "Read the meter on the first paint",
+        goal: "The meter shows its reading on the first paint.",
+        kind: "implement",
+        needs: [],
+      },
     ],
+    actions: [],
   } as never);
   await endTurn(planner, taskId, "The plan is up.");
   await tick();

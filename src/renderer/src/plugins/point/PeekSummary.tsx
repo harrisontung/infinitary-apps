@@ -1,3 +1,4 @@
+import { crewMoveWords } from "@shared/crewMoveWords";
 import { projectSummaryOf } from "@shared/projectFocus";
 import type { TaskDetail, TaskView } from "@shared/tasks";
 import {
@@ -10,6 +11,7 @@ import {
   useState,
 } from "react";
 import { projectFocus } from "../../app/projectFocus";
+import { useShellStore } from "../../app/store";
 import { useModelNames } from "../../app/useModelNames";
 import { CrewSummary } from "../../character/crew/CrewSummary";
 import {
@@ -156,6 +158,7 @@ export function PeekSummary() {
   const { shown: peek, leaving } = useSummaryPresence(pointed);
   const rested = useRestedTask(pointed?.taskId ?? peek?.taskId ?? null);
   const modelName = useModelNames();
+  const viewedHome = useShellStore((s) => (s.thisMac?.role === "view" ? s.thisMac.name : null));
   const task = peek && rested?.id === peek.taskId ? rested : undefined;
   // A key's project part opens its project's summary, counted from the same board.
   const projectId = projectOfPeek(peek);
@@ -435,7 +438,13 @@ export function PeekSummary() {
         ) : feedLine ? (
           <LineSummary line={feedLine} task={task} />
         ) : (
-          task && <CrewSummary taskId={task.id} facts={{ task, modelName }} />
+          task && (
+            <CrewSummary
+              taskId={task.id}
+              facts={{ task, modelName }}
+              move={crewMoveWords(task, viewedHome)}
+            />
+          )
         )}
       </div>
     </div>

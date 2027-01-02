@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "recurring-test-limit-use",
+      "reason": "Internal repo rule: the daily CI report identifies tests with repeatedly low timing headroom. Nothing in the app changes."
+    }
+  ]
+}

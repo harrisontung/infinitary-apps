@@ -97,7 +97,8 @@ Infinitary pregunta a Antigravity qué modelos ofrece tu plan justo después de 
 Los modelos Orchestrator de Antigravity se omiten porque la propia configuración de Antigravity elige su planificador, su ejecutor y sus niveles de razonamiento, e Infinitary no puede elegirlos ni mostrarlos.
 Los modelos de Claude que ofrece tu plan empiezan en **Sin usar** dentro de **Modelos**, así que tu tripulación gasta la asignación de Claude de tu plan solo cuando tú mismo colocas uno en un nivel.
 En el tablero **Modelos**, el menú de razonamiento de cada modelo de Antigravity muestra los niveles que Antigravity ofrece para ese modelo, incluidos **Muy alto** y **Máximo**, y un modelo que no ofrece ninguno muestra **El del modelo**.
-Su cuota se lee cada cinco minutos mientras tu tripulación trabaja con ella, y cuando abres **Inteligencia** o pulsas **Actualizar**.
+Su cuota se lee al iniciarse Infinitary y después cada cinco minutos, como la de Claude y Codex, y cuando abres **Inteligencia** o pulsas **Actualizar**.
+En un Mac, la lectura con esa frecuencia necesita Antigravity CLI 1.6.1 o posterior; con una versión anterior, solo se omite la lectura programada.
 Google da a cada grupo de modelos su propia asignación semanal y, en algunos planes, otra de cinco horas.
 La fila muestra un medidor por cada asignación, con los modelos Gemini separados de los modelos Claude y GPT.
 Cuando un grupo se agota, solo se pausan los tripulantes que usan los modelos de ese grupo hasta que se renueva, y el otro grupo sigue trabajando.
@@ -201,6 +202,7 @@ Las conexiones de Amazon Bedrock y de API personalizada no se revisan así.
 Para comprobar una cuenta al momento, abre su menú **⋯** y elige **Buscar modelos nuevos**.
 No usa asignación, y la fila dice después **Comprobado ahora mismo** o por qué no se pudo comprobar.
 Comprueba incluso mientras tu primer oficial o tu tripulación trabajan con esa cuenta; solo espera mientras se actualiza el inicio de sesión de la cuenta, y después vuelve a comprobar por sí solo.
+En una cuenta de Antigravity, también espera a que termine una lectura de la asignación que Infinitary haya iniciado según su propio horario y después comprueba.
 En una cuenta de Codex o Grok, la fila también da la fecha de la lista de modelos que Infinitary puede usar.
 En una cuenta de Codex, dice la versión de Codex con la que preguntó Infinitary, cualquier modelo que tu cuenta ofrece y que Infinitary aún no puede usar, y cualquiera que nunca funciona con una cuenta de ChatGPT, como GPT-5.5.
 En una cuenta de Claude, dice la versión de Claude Code que respondió.

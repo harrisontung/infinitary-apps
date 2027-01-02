@@ -14,6 +14,7 @@ import { countPresses } from "./app/presses";
 import { startPrivateOnScreen } from "./app/privateOnScreen";
 import { useShellStore } from "./app/store";
 import { followUnsentWords } from "./app/unsentWords";
+import { followWaitingPress } from "./app/waitingPress";
 import { followWebOpening } from "./app/webOpening";
 import { CallChipPage, isCallChipPage } from "./call/CallChipPage";
 import { followWindowParked } from "./character/parkedWindow";
@@ -34,6 +35,8 @@ if (!container) throw new Error("Renderer root element missing");
 // The captain's presses are counted before anything else listens, so a
 // card pointed at knows whether a press began since (app/presses.ts).
 countPresses();
+// Before every other listener for a key: the undo key takes a waiting press back (app/waitingPress.ts).
+if (!isCallChipPage()) followWaitingPress();
 // The text cursor blinks only for a while after the last key or press (app/caretBlink.ts).
 followCaretBlink();
 // The shared scroll bar draws only where the system's bars take room (@shared/scrollBars).

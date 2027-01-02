@@ -1,25 +1,36 @@
-import { createHash } from "node:crypto";
 import type { Card } from "@shared/cards";
 import { type SaidPart, said, saidPart } from "@shared/i18n/said";
 import {
   isPlanCritique,
+  PLAN_CRITIQUE_ACTION,
   type PlanCritiqueFinding,
   type PlanCritiqueVerdict,
   planCritiqueCounts,
   planCritiqueVerdictOf,
 } from "@shared/planCritique";
 import type { PlanPart } from "@shared/planParts";
+import type { RequiredAction } from "@shared/requiredActions";
 import type { EmittedAction } from "../session/tools";
 import type { TaskRecord } from "../storage/taskRecords";
 import type { PlanCritique, PlanCritiqueRun } from "../storage/taskRecordTypes";
 import { TaskService } from "../tasks/taskService";
+import { cardConsents } from "./automaticChoice";
 import type { CardService } from "./cardService";
 import type { CrewCore } from "./crewCore";
 import type { TaskRuntime } from "./crewRuntime";
+import { footerActions } from "./footerActions";
+import {
+  isPlanCard,
+  planCardActions,
+  planCritiqueAction,
+  planDeclaredBy,
+  planDeclaredOn,
+} from "./planCards";
 import { drawnWithCritique } from "./planCritiqueDraw";
 import type { PickTarget } from "./reviewModelMenu";
 import {
   closeSecondRead,
+  digestOf,
   endAway,
   pressSecondRead,
   redrawSecondRead,
@@ -27,7 +38,6 @@ import {
   servedLabel,
   tellAuthor,
 } from "./secondReads";
-import { deliverableOf } from "./workShape";
 
 type Tasks = Pick<TaskService, "get" | "delivery" | "graph">;
 
@@ -38,74 +48,32 @@ const CRITIQUE_VERDICT_WORDS: Record<PlanCritiqueVerdict["verdict"], SaidPart> =
   blocked: saidPart("recordClosedReviewPlanBlocked"),
 };
 
-/**
- * The version of a plan card: a digest of what its planner wrote on it -
- * title, words, parts, steps and choices - never the host's own blocks, so
- * a host refresh of the Critique block is the same version and a planner's
- * revision is a new one.
- */
-export function planCardVersion(card: {
+/** A plan card as its planner declared it, or as it is drawn. */
+type PlanCardInput = {
   title: string;
   body: string;
   planParts?: readonly PlanPart[];
-  requiredActions?: readonly unknown[];
-  actions?: readonly { id: string; label?: string; default?: boolean }[];
-}): string {
-  const choices = (card.actions ?? []).map(({ id, label, default: chosen }) => [
-    id,
-    label,
-    chosen === true,
-  ]);
-  return createHash("sha256")
-    .update(
-      JSON.stringify([
-        card.title,
-        card.body,
-        card.planParts ?? [],
-        card.requiredActions ?? [],
-        choices,
-      ]),
-    )
-    .digest("hex")
-    .slice(0, 16);
-}
+  requiredActions?: readonly RequiredAction[];
+  stepsNow?: readonly string[];
+  designOnly?: boolean;
+};
 
 /**
- * Whether a card is a ready plan its captain may have critiqued: an open
- * answer task's decision that is a plan (its task's shape, or parts it
- * declares), is no design-only preview, and has exactly one default and no
- * host effect, so its one choice is the approval. Parts settle it whatever
- * the planner declared in `asking`: pressing that default approves them and
- * answers the card's question at once. With no parts, `asking` means the
- * card only asks.
+ * The version of a plan card: a digest of what its planner wrote on it -
+ * title, words, parts and steps - never what the app draws, so a redraw of
+ * its buttons or its Critique block is the same version and a planner's
+ * revision is a new one.
  */
-export function isReadyPlanCard(
-  task: TaskRecord | undefined,
-  card: {
-    planParts?: readonly unknown[];
-    asking?: boolean;
-    designOnly?: boolean;
-    actions?: readonly { default?: boolean; effect?: unknown; care?: unknown; until?: unknown }[];
-  },
-): boolean {
-  if (task?.kind !== "work" || TaskService.isClosed(task)) return false;
-  if (deliverableOf(task) !== "answer" || task.shape?.kind === "review") return false;
-  const parts = Boolean(card.planParts?.length);
-  if (task.shape?.kind !== "plan" && !parts) return false;
-  if (card.designOnly || (card.asking && !parts)) return false;
-  const actions = card.actions ?? [];
-  return (
-    actions.filter((action) => action.default).length === 1 &&
-    !actions.some((action) => action.effect || action.care || action.until)
-  );
+export function planCardVersion(
+  card: Pick<PlanCardInput, "title" | "body" | "planParts" | "requiredActions">,
+): string {
+  return digestOf([card.title, card.body, card.planParts ?? [], card.requiredActions ?? []]);
 }
 
 /** The planner's critique record. */
 export function planCritiqueOf(record: TaskRecord | undefined): PlanCritique | undefined {
   return record?.delivery?.planCritique;
 }
-
-type PlanCardInput = Parameters<typeof planCardVersion>[0] & Parameters<typeof isReadyPlanCard>[1];
 
 /** The card a plan's critique is drawn on, and the version there now. */
 function critiqueDrawnOn(critique: PlanCritique | undefined): PlanCritique["drawnOn"] {
@@ -119,11 +87,24 @@ function carriesCritique(critique: PlanCritique | undefined, cardId: string | un
 }
 
 /**
- * A crewmate's card as it goes up, with the plan's Critique button and block
- * when it is a ready plan; its version is what the planner declared, read
- * before the host added anything. A critiqued card revised into anything
- * else, such as one that only asks a question, still says what the critique
- * found.
+ * The app's buttons for a crewmate's card that is a plan, whatever its
+ * crewmate wrote; undefined for any other card.
+ */
+export function planButtonsFor(
+  tasks: Pick<Tasks, "get">,
+  taskId: string,
+  declared: Pick<PlanCardInput, "planParts" | "requiredActions" | "stepsNow" | "designOnly">,
+): EmittedAction[] | undefined {
+  const record = tasks.get(taskId);
+  const plan = planDeclaredBy(declared);
+  return isPlanCard(record, plan) ? planCardActions(plan, planCritiqueOf(record)?.run) : undefined;
+}
+
+/**
+ * A crewmate's card as it goes up, with the plan's Critique block when it is
+ * a plan; its version is what the planner declared, read before the host
+ * added anything. A critiqued card revised into anything else, such as one
+ * that only asks a question, still says what the critique found.
  */
 export function withPlanCritique<C extends { body: string; actions: EmittedAction[] }>(
   tasks: Tasks,
@@ -132,28 +113,18 @@ export function withPlanCritique<C extends { body: string; actions: EmittedActio
   declared: PlanCardInput,
   card: C,
 ): C {
-  const critique = planCritiqueOf(tasks.get(taskId));
-  const ready = isReadyPlanCard(tasks.get(taskId), declared);
-  if (!ready && !carriesCritique(critique, cardId)) return card;
-  const offered = ready ? { ...card, actions: withBuildSettings(declared, card.actions) } : card;
-  return drawnWithCritique(offered, critique?.run, planCardVersion(declared), ready);
-}
-
-/**
- * The approval of a plan that declares parts, marked so its arrow opens the
- * settings its builds start with (docs/task-graph.md, "Settings picked at
- * approval"). A plan of steps alone files no build.
- */
-function withBuildSettings(declared: PlanCardInput, actions: EmittedAction[]): EmittedAction[] {
-  if (!declared.planParts?.length) return actions;
-  return actions.map((action) => (action.default ? { ...action, builds: true as const } : action));
+  const record = tasks.get(taskId);
+  const critique = planCritiqueOf(record);
+  if (!isPlanCard(record, planDeclaredBy(declared)) && !carriesCritique(critique, cardId))
+    return card;
+  return drawnWithCritique(card, critique?.run, planCardVersion(declared));
 }
 
 /**
  * Keep the plan card up now and its version, which the Critique press and
- * block read; a revision that is no ready plan any more takes `shown` back,
- * so nothing critiques a card that only asks a question, and keeps
- * `drawnOn`, so the block stays and follows a critique still running.
+ * block read; a revision that is no plan any more takes `shown` back, so
+ * nothing critiques a card that only asks a question, and keeps `drawnOn`, so
+ * the block stays and follows a critique still running.
  */
 export function keepPlanShown(
   tasks: Tasks,
@@ -161,8 +132,9 @@ export function keepPlanShown(
   cardId: string,
   declared: PlanCardInput,
 ): void {
-  const current = planCritiqueOf(tasks.get(taskId));
-  const ready = isReadyPlanCard(tasks.get(taskId), declared);
+  const record = tasks.get(taskId);
+  const current = planCritiqueOf(record);
+  const ready = isPlanCard(record, planDeclaredBy(declared));
   if (!ready && critiqueDrawnOn(current)?.cardId !== cardId) return;
   const here = { cardId, version: planCardVersion(declared) };
   tasks.delivery.recordChangeEvidence(taskId, {
@@ -172,6 +144,43 @@ export function keepPlanShown(
       drawnOn: ready || current?.run ? here : undefined,
     },
   });
+}
+
+/**
+ * Whether a card already up asks for something the app's own buttons would
+ * lose: an effect, or a yes marked on one of its author's buttons. No plan
+ * card takes either now, but one from an earlier version may carry it.
+ */
+function asksMore(record: TaskRecord | undefined, card: Card): boolean {
+  const { allowance, validationDecision } = cardConsents(record?.delivery, card.id);
+  return allowance || validationDecision || card.actions.some((action) => action.effect);
+}
+
+/**
+ * The buttons a plan card already up is drawn with: the app's own where its
+ * task kept what it declared. A plan card from before parts were asked for,
+ * or that asks more than its approval gives, keeps its planner's, with
+ * Critique left of the default; any other card a critique read keeps its own
+ * and offers none.
+ */
+function drawnActions(
+  record: TaskRecord | undefined,
+  card: Card,
+  run: PlanCritiqueRun | undefined,
+): Card["actions"] {
+  const plan = planDeclaredOn(record?.delivery?.requiredActionOffer, card);
+  if (isPlanCard(record, plan) && !asksMore(record, card))
+    return footerActions(planCardActions(plan, run));
+  const own = card.actions.filter((action) => !action.critique);
+  if (planCritiqueOf(record)?.shown?.cardId !== card.id) return own;
+  // A planner's own choice named like the Critique keeps its place, and the card offers none.
+  if (own.some((action) => action.id === PLAN_CRITIQUE_ACTION)) return own;
+  const critique = footerActions([planCritiqueAction(run)]);
+  return [
+    ...own.filter((action) => !action.default),
+    ...critique,
+    ...own.filter((action) => action.default),
+  ];
 }
 
 /** Write the planner's critique run. */
@@ -193,7 +202,8 @@ export const PLAN_CRITIQUE: SecondRead<PlanCritiqueRun> = {
     const critique = planCritiqueOf(tasks.get(ownerId));
     const on = critiqueDrawnOn(critique);
     if (!on || card.taskId !== ownerId) return undefined;
-    return drawnWithCritique(card, run, on.version, critique?.shown?.cardId === card.id);
+    const actions = drawnActions(tasks.get(ownerId), card, run);
+    return drawnWithCritique({ ...card, actions }, run, on.version);
   },
   words: {
     started: (words) =>
@@ -210,18 +220,50 @@ export function endCritiqueAway(tasks: Tasks, card: Pick<Card, "id" | "taskId">)
   endAway(tasks, PLAN_CRITIQUE, { ownerId: card.taskId, cardId: card.id });
 }
 
-/** Draw the plan card's Critique block and button again from the record (`redrawSecondRead`). */
+/**
+ * Draw a plan's card again from the record, its buttons and its Critique
+ * block (`redrawSecondRead`): the card its kept parts and steps name, else the
+ * one a critique is drawn on. A plan card the record names no version of, put
+ * up before the app drew its buttons, gets one from what it shows.
+ */
 export function refreshPlanCard(
   tasks: Tasks,
   cards: Pick<CardService, "get" | "put">,
   plannerId: string,
 ): void {
-  const cardId = critiqueDrawnOn(planCritiqueOf(tasks.get(plannerId)))?.cardId;
-  if (cardId) redrawSecondRead(tasks, cards, PLAN_CRITIQUE, { ownerId: plannerId, cardId });
+  const record = tasks.get(plannerId);
+  const critique = planCritiqueOf(record);
+  const on = critiqueDrawnOn(critique);
+  const offer = record?.delivery?.requiredActionOffer;
+  const declaring = offer && cards.get(offer.cardId);
+  const plan = declaring && isPlanCard(record, planDeclaredOn(offer, declaring));
+  const cardId = plan ? declaring.id : on?.cardId;
+  if (!cardId) return;
+  if (plan && critique?.shown?.cardId !== cardId) {
+    const shown = on?.cardId === cardId ? on : { cardId, version: planCardVersion(declaring) };
+    tasks.delivery.recordChangeEvidence(plannerId, {
+      planCritique: { ...critique, shown, drawnOn: shown },
+    });
+  }
+  redrawSecondRead(tasks, cards, PLAN_CRITIQUE, { ownerId: plannerId, cardId });
 }
 
 /**
- * The captain's Critique press on a ready plan card and the critique it
+ * Give each plan card already up the buttons the app draws now, once at
+ * launch: one put up by an earlier version keeps its picks, its place and the
+ * version its critique read, and a card already drawn so is left as it is.
+ */
+export function redrawPlanCards(
+  tasks: Tasks & Pick<TaskService, "listLive">,
+  cards: Pick<CardService, "get" | "put">,
+): void {
+  for (const record of tasks.listLive())
+    if (record.delivery?.requiredActionOffer || record.delivery?.planCritique?.shown)
+      refreshPlanCard(tasks, cards, record.id);
+}
+
+/**
+ * The captain's Critique press on a plan card and the critique it
  * starts (#426, docs/delivery-rigor.md "Critiquing a plan"): the press
  * closes, approves and files nothing; the critique is a review child of the
  * planner whose one typed verdict goes to the planner once, and the card's
@@ -234,14 +276,14 @@ export class PlanCritiques {
     return this.core.options.tasks;
   }
 
-  /** The planner whose ready plan card this is, while the card shown is the one its record names. */
+  /** The planner whose plan card this is, while the card shown is the one its record names. */
   private plannerOf(card: Card): TaskRecord | undefined {
     const planner = card.taskId ? this.tasks.get(card.taskId) : undefined;
     const shown = planCritiqueOf(planner)?.shown;
     return shown?.cardId === card.id ? planner : undefined;
   }
 
-  /** The press (`pressSecondRead`) on the ready plan card its planner's record names. */
+  /** The press (`pressSecondRead`) on the plan card its planner's record names. */
   press(
     card: Card,
     words: string | undefined,

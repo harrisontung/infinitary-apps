@@ -16,7 +16,12 @@ import type {
   WordGesture,
 } from "./browserProvided";
 import { GRADES_BUDGETS } from "./budgets";
-import { firstmateIdleReadings, layoutReadings, pressOnNewPicture } from "./journeyHelperPages";
+import {
+  firstmateIdleReadings,
+  keyOnMarkedOff,
+  layoutReadings,
+  pressOnNewPicture,
+} from "./journeyHelperPages";
 import { processorShare } from "./loadClock";
 import { pageGuardCopies } from "./pageGuardCopies";
 import { pageGuardHolds } from "./pageGuardHolds";
@@ -725,6 +730,7 @@ export const browserCommands = {
   layoutReadings,
   firstmateIdleReadings,
   pressOnNewPicture,
+  keyOnMarkedOff,
   pageGuardCopies,
   pageGuardHolds,
   pageGuardLeaves,

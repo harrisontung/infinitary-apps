@@ -839,7 +839,7 @@ export const FIX_MERGE_RULE =
  * The core's catalog path for the `direction` line, as the dispatcher runs
  * it for the first mate (src/core/dispatcher.ts): the line's permission for
  * the wake the agent stamps, where the captain's words for it were heard
- * as the dispatcher sets it (`heardFromActor`), the knowledge service's
+ * and whose click stands behind it as the dispatcher sets them (`heardFromActor`), the knowledge service's
  * change, and the trail's word back to the agent.
  */
 export function bindDirections(agent: FirstmateAgent, knowledge: KnowledgeService): void {

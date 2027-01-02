@@ -57,7 +57,8 @@ test("the phone's card page links the directions the computer knows, and shows o
           if (ask.type === "press") return heard;
           if (ask.channel !== "inf:knowledge:refs") return null;
           if (refuses) throw new Error("Not a request this computer answers.");
-          return HARBOR;
+          // As the iPhone answers a page's ask: the computer's JSON as text.
+          return { json: JSON.stringify(HARBOR) };
         },
       },
     },

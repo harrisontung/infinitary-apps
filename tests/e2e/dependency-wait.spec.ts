@@ -11,6 +11,7 @@ import { launchApp } from "./launch";
 import { promptInput } from "./prompt";
 import {
   expandDock,
+  expectDroppedRecordGone,
   expectRecordBody,
   hideRecord,
   pressRow,
@@ -150,7 +151,8 @@ test("a task waiting on work underway stays waiting past every idle rung and res
     await expect(recordBar(page)).toHaveAttribute("data-record-footer", "confirm");
     await recordBarButton(page, "next").click();
     await expect.poll(() => tasks.get(owner.id)?.status, { timeout: 30_000 }).toBe("dropped");
-    if ((await recordCard(page).count()) > 0) await closeRecord(page);
+    await expectDroppedRecordGone(page, owner.id);
+    await expect(recordCard(page)).toHaveCount(0);
     await expect
       .poll(
         () =>

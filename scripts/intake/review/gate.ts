@@ -1,12 +1,12 @@
 /**
  * The steps of GitHub's review around its readers, with no model (docs/outside-intake.md,
  * "Reviewed on GitHub"): `input` makes one reader's message from the change's text, what main's
- * checks said and the answers before it, and `decide` turns every answer into decisions and keeps
+ * checks said, what its code did when tried and the answers before it, and `decide` turns every answer into decisions and keeps
  * what was read.
  *
  *   node scripts/intake/review/gate.ts input --role reviewer|states|callers|rules|confirmer --index <n> --material <folder> --answers <folder> --out <file>
  *   node scripts/intake/review/gate.ts decide --list <file> --material <folder> --answers <folder> --out <folder>
- *     `answers` holds what the jobs before kept: checks-<n>.json, review-<n>.json, look-<role>-<n>.json, second-<n>.json and usage-<role>-<n>.json.
+ *     `answers` holds what the jobs before kept: checks-<n>.json, review-<n>.json, tried-<n>.json, look-<role>-<n>.json, second-<n>.json and usage-<role>-<n>.json.
  */
 
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -15,8 +15,9 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import type { Checked } from "./checks.ts";
 import { allFindings, type Decision, decide, readReviewAnswer } from "./decide.ts";
-import { checksText, type Facts, secondText } from "./material.ts";
+import { checksText, type Facts, secondText, triedText } from "./material.ts";
 import { keepRead, type Read } from "./queue.ts";
+import type { Tried } from "./try.ts";
 
 /** The readers that each look for one kind of fault, by their roles in scripts/intake/shadow/agent.mjs. */
 export const LOOKS = ["states", "callers", "rules"] as const;
@@ -41,14 +42,15 @@ export function inputFor(role: string, { index, material, answers }: { index: nu
   if (role === "reviewer") return text;
   const review = json(join(answers, `review-${index}.json`));
   if (!needsMore(review)) return null;
-  if (role !== "confirmer") return text;
+  const seen = `${text}\n\n${triedText(json(join(answers, `tried-${index}.json`)) as Tried[] | null)}`;
+  if (role !== "confirmer") return seen;
   const findings = allFindings(review, looksOf(answers, index));
-  return findings && secondText(text, { ...(review as { review: object }).review, findings: findings.map((finding, at) => ({ index: at, ...finding })) });
+  return findings && secondText(seen, { ...(review as { review: object }).review, findings: findings.map((finding, at) => ({ index: at, ...finding })) });
 }
 
-/** Whether the plan's limit stopped any reader, so the version was not tried. */
-const wasLimited = (answers: string, index: number) =>
-  ["reviewer", ...LOOKS, "confirmer"].some((role) => (json(join(answers, `usage-${role}-${index}.json`)) as { limited?: boolean } | null)?.limited === true);
+/** Whether any reader ended so: at the plan's limit, so the version was not tried, or by the model's own safeguards. */
+const anyEnded = (how: "limited" | "flagged", answers: string, index: number) =>
+  ["reviewer", ...LOOKS, "confirmer"].some((role) => (json(join(answers, `usage-${role}-${index}.json`)) as { limited?: boolean; flagged?: boolean } | null)?.[how] === true);
 
 /** Decides every pick of one run from its files, and says what the next list may leave out. */
 export function decideRun({ list, material, answers, repo }: { list: Listed; material: string; answers: string; repo?: string }): { decisions: Decision[]; read: Read } {
@@ -57,11 +59,11 @@ export function decideRun({ list, material, answers, repo }: { list: Listed; mat
     const review = json(join(answers, `review-${index}.json`));
     const second = json(join(answers, `second-${index}.json`));
     const checks = json(join(answers, `checks-${index}.json`)) as Checked | null;
-    return decide({ facts, checks, review, looks: looksOf(answers, index), second, ...(repo ? { repo } : {}) });
+    return decide({ facts, checks, review, looks: looksOf(answers, index), second, flagged: anyEnded("flagged", answers, index), ...(repo ? { repo } : {}) });
   });
   const decisions = [...decided, ...list.held];
   const finished = new Set(decisions.filter((each) => each.outcome !== "unfinished").map((each) => each.number));
-  const started = [...list.picks.filter(({ index, number }) => finished.has(number) || !wasLimited(answers, index)), ...list.held];
+  const started = [...list.picks.filter(({ index, number }) => finished.has(number) || !anyEnded("limited", answers, index)), ...list.held];
   return { decisions, read: keepRead(list.read, { started, finished, open: new Set(list.open) }) };
 }
 

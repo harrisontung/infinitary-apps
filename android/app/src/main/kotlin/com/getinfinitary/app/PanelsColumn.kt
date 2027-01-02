@@ -403,7 +403,7 @@ private fun StatusSection(model: PanelsModel, panel: PhonePanel, section: PhoneP
     val palette = LocalPalette.current
     @Composable fun words(text: String) = Text(text, style = PhoneFonts.callout, color = palette.secondary)
     @Composable fun button(label: String, press: PanelStatusPress) = PhoneButton(
-        label, enabled = press.key(panel.id) !in model.pressing, tag = press.key("panel-status-${panel.id}"),
+        label, working = press.key(panel.id) in model.pressing, tag = press.key("panel-status-${panel.id}"),
     ) { model.statusPress(press, panel) }
     when (section) {
         is PhonePanelStatus.Stopped -> {
@@ -441,7 +441,7 @@ private fun StatusSection(model: PanelsModel, panel: PhonePanel, section: PhoneP
         is PhonePanelStatus.Paused -> {
             words(PhoneMessages.`panelBackgroundPaused`())
             PhoneButton(
-                PhoneMessages.`panelBackgroundUpdate`(), enabled = !section.asked && PanelStatusPress.Update.key(panel.id) !in model.pressing,
+                PhoneMessages.`panelBackgroundUpdate`(), enabled = !section.asked, working = PanelStatusPress.Update.key(panel.id) in model.pressing,
                 tag = PanelStatusPress.Update.key("panel-status-${panel.id}"),
             ) { model.statusPress(PanelStatusPress.Update, panel) }
         }

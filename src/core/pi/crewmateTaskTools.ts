@@ -218,7 +218,7 @@ export const NOTE_PROGRESS_TOOL_DESCRIPTION = [
 
 const FOLLOWUP_FOUND = {
   title: Type.String({
-    description: "≤64 chars, each thing by its documented name, not the code's",
+    description: "≤64 chars, each thing by its documented name, not its code name",
   }),
   short_title: Type.Optional(
     Type.String({
@@ -228,7 +228,7 @@ const FOLLOWUP_FOUND = {
     }),
   ),
   goal: Type.String({
-    title: "What done looks like, by documented names, not the code's",
+    title: "What done looks like, by documented names, not code names",
     // The rule sits here, not in the tool's description: Antigravity's tool list
     // is full, and its field descriptions go to the instructions instead.
     description: `What done looks like: one sentence, then any lines a procedure you follow puts in the goal. ${FOLLOWUP_NAMES_RULE}`,

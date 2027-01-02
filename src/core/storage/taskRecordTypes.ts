@@ -321,6 +321,8 @@ export type MergeAuthorization = {
    * The captain's click said to merge without the approval the project's
    * Merges need a review asks for: on Merge without an approval, or on the
    * plain merge words a sign-in the host lets skip reviews reads (INF-8780).
+   * Where that click marked the crew's draft ready, its merge also passes an
+   * approval the host requires once the checks pass (`clickPassesReview`).
    * Never set by the app's own approvals or by words. An older app ignores it
    * and merges as it always has.
    */

@@ -22,6 +22,7 @@
   "settleApprovalDraftNoOne": "자동으로는 아무에게도 요청하지 않아요. 답장으로 검토할 사람을 알려 주세요",
   "settleApprovalDraftNoOneWaits": "클릭하면 아무에게도 요청하지 않고 검토로 보내며, 누군가 승인하면 병합해요. 답장으로 검토할 사람을 알려 주세요",
   "settleApprovalDraftSignInMaySkip": "클릭하면 준비 완료로 표시하고 바로 병합해요. 내 로그인으로는 검토 없이 병합할 수 있어요",
+  "settleApprovalDraftSignInMaySkipChecks": "클릭하면 준비 완료로 표시하고 검사가 통과하면 병합해요. 내 로그인으로는 검토 없이 병합할 수 있어요",
   "settleApprovalDraftSwitchOff": "클릭하면 준비 완료로 표시한 뒤 병합해요. 단, 프로젝트 호스트가 아직 승인을 요구하면 기다려요",
   "settleApprovalDraftUnknown": "클릭하면 검토를 요청하고 승인되면 병합해요",
   "settleApprovalLabel": "승인",

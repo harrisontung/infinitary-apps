@@ -81,6 +81,9 @@ export type LoadReading = { grades: boolean; share: number };
 /** One reading of the first mate idle wait: the label it read last, and whether it resolved. */
 export type IdleReading = { read: string | null; resolved: boolean };
 
+/** Whether a button that starts marked off was still `off` or already `on` as a key reached it, and the presses it took. */
+export type MarkedOffReading = { heard: string | null; presses: number };
+
 /**
  * One click on a site's copy button in `pageGuardCopies`: the command it
  * runs (or a copy event its script dispatches), what it selects first, what
@@ -369,6 +372,10 @@ declare module "vitest/browser" {
     layoutReadings(probes: LayoutProbe[]): Promise<LayoutReading[]>;
     firstmateIdleReadings(released?: boolean): Promise<IdleReading[]>;
     pressOnNewPicture(): Promise<string | null>;
+    keyOnMarkedOff(
+      key: string,
+      options?: { comesOn?: boolean; whileOff?: boolean },
+    ): Promise<MarkedOffReading>;
     pageGuardCopies(held: string, cases: GuardCopyCase[]): Promise<GuardCopyReading[]>;
     pageGuardHolds(held: string, cases: GuardHoldCase[]): Promise<GuardHoldReading[]>;
     pageGuardLeaves(guarded: boolean, cases: GuardLeaveCase[]): Promise<GuardLeaveReading[]>;

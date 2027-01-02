@@ -172,6 +172,9 @@ Instale o app de contêineres por conta própria e deixe-o aberto em cada comput
 O Antigravity roda os comandos no próprio computador, então não assume tarefas em um projeto assim.
 Em um Mac com Apple Silicon, a lista também oferece uma máquina virtual com Linux ou macOS no **Tart**, que você mesmo instala. A de macOS já vem com o Xcode.
 A primeira máquina virtual de cada computador baixa seu sistema, muitas vezes com dezenas de gigabytes, e o macOS permite no máximo duas máquinas virtuais com macOS ao mesmo tempo em um Mac.
+Em um PC com Windows, o **WSL** e o **Hyper-V** dão a cada tarefa um Linux próprio, com a cópia da tarefa dentro dele.
+Se o Windows ainda não ativou um deles, ou ainda não deixa sua conta usar o Hyper-V, a tarefa não começa e informa o comando a executar no PowerShell.
+O Claude também não assume tarefas ali, porque as ferramentas dele trabalham com os arquivos do computador.
 Uma tarefa já iniciada fica onde está quando você muda isso.
 
 ### Sandboxes na nuvem {#cloud-sandboxes}
@@ -183,6 +186,10 @@ Para mandar para lá todas as tarefas novas de um projeto, escolha **Sandbox na 
 Para mandar uma só tarefa, diga ao seu imediato antes que ela comece, por exemplo: "rode a correção da documentação em um sandbox na nuvem".
 Quando você aprova um plano, o menu ao lado do botão também oferece isso, em **Computador**.
 
+Para enviar um tipo de trabalho para lá, dê ao seu imediato uma diretriz permanente, como “o trabalho de documentação roda em um sandbox na nuvem”.
+Quando **Roda em** de um projeto está em **Automático**, uma tarefa assim começa em um sandbox se o modelo que lê suas diretrizes concluir que um sandbox consegue fazê-la, e em um computador nos outros casos.
+Um computador ocupado, sozinho, nunca envia uma tarefa para lá.
+
 Quando você escolhe **Sandbox na nuvem** para um projeto, o Infinitary diz para quais provedores o código dele iria, e eles cobram da sua conta lá enquanto um sandbox roda.
 Ele não envia nada para lá antes de você apertar **Permitir**, e um provedor conectado depois pede o próprio sim.
 Quando uma só tarefa é a primeira a ir, quem pergunta é um cartão.
@@ -190,11 +197,16 @@ Ele diz qual é o limite mensal e para quantas tarefas ele dá, mais ou menos.
 **Permitir** também vale para as próximas tarefas do projeto, e **Rodar em um computador** inicia a tarefa em um computador.
 Uma tarefa nova vai para o primeiro desses provedores, na sua ordem, cuja chave funciona e cujo limite mensal tem folga.
 Uma tarefa que nenhum provedor pode receber espera, por exemplo enquanto o limite mensal foi atingido ou o provedor está pausado, e nunca roda em um computador no lugar disso.
+Isso vale para uma tarefa que você ou o projeto dela enviou para lá.
+Uma tarefa que uma diretriz permanente envia para lá começa em um computador no lugar disso, também enquanto o projeto dela ainda precisa do seu **Permitir**.
+O cartão que pede isso cita a diretriz, e **Rodar em um computador** também faz com que ele pare de perguntar sobre esse projeto até outra diretriz enviar trabalho para lá.
 Os detalhes dela dizem por que ela espera e, depois, qual provedor a roda e quanto ela custou até agora.
+Na animação da tripulação, agrupada por computador, os tripulantes de cada provedor orbitam juntos sob o nome dele, e o resumo de um tripulante diz quando o sandbox dele está parado.
 Uma tarefa já iniciada fica com o provedor dela até você tirá-la de lá.
 Para isso, aperte **Mover para um computador** no registro dela ou diga ao seu imediato.
 Os arquivos e commits dela vão para o computador onde seu imediato mora, o sandbox é excluído depois que eles chegam, e a mesma conversa continua lá.
 Quando um tripulante diz que falta no sandbox algo de que o trabalho precisa, como o Xcode, um cartão pergunta se a tarefa deve ser movida.
+Uma tarefa que uma diretriz permanente enviou para lá é movida sozinha.
 
 A chave de API fica em [Segredos](/pt-br/secrets/), no computador onde seu imediato mora, então é esse computador que roda essas tarefas.
 Por enquanto, ele precisa ser um Mac ou um computador com Linux.
@@ -250,6 +262,7 @@ Os detalhes da tarefa nomeiam esse branch, e todo cartão de mesclagem nomeia o 
 
 - **solicitações de pull**: cada mudança é oferecida como uma solicitação de pull no GitHub, no GitLab ou no Bitbucket.
 - **solicitações de pull em lote**: suas mudanças aprovadas são combinadas em uma única solicitação de pull em lote, com um commit para cada mudança, e mescladas assim que as verificações dela passam.
+  No GitHub, uma solicitação de pull aberta que sua tripulação revisou entra no lote quando você a aprova, com os próprios commits inalterados, se as regras do projeto permitirem commits de mesclagem.
 - **mesclagem local**: a mudança é mesclada no projeto no computador onde seu imediato mora, sem solicitação de pull.
 
 Um projeto que fica só no computador onde seu imediato mora oferece apenas **mesclagem local**.
@@ -292,6 +305,7 @@ Essa opção vem ativada em novos projetos.
 Ao receber uma proposta de mesclagem, o modelo compara o cartão e a lista de arquivos alterados com suas diretrizes permanentes, sem ler o diff.
 Ele também lê o desenho de risco do cartão, então uma diretriz pode citar as avaliações dele, como “mescle sem perguntar uma mudança avaliada como baixa em tudo” ou “me pergunte antes sobre qualquer mudança avaliada como alta em Desfazer”; uma avaliação que o tripulante deixou de fora nunca conta como baixa.
 Primeiro ele lê o que cada diretriz diz por si mesma sobre mesclar, então uma diretriz sobre como o trabalho é feito, como a ordem das suas capturas de tela, não aprova nenhuma mesclagem.
+Uma diretriz que permite mesclar mudanças apenas em um branch que ela nomeia, como staging, não aprova nenhuma mesclagem em outro branch, nem nesse branch, a menos que ele seja main, master, trunk ou develop.
 Se uma diretriz que permite mesclar mudanças sem você abranger esta mudança, o aplicativo mescla a versão proposta e informa qual diretriz seguiu.
 Se as suas diretrizes disserem para perguntar, ou proibirem o aplicativo de mesclar esta mudança, a mesclagem espera seu clique.
 Uma diretriz que proíbe algumas mesclagens, como “nunca mescle você mesmo as mudanças de cobrança”, também as segura em um projeto que mescla sozinho, e ali uma mudança também espera por você quando o modelo de decisão não consegue saber se essa diretriz a abrange.

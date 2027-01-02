@@ -84,6 +84,7 @@ fun CrewSummary(
 ) {
     val palette = LocalPalette.current
     val board by session.taskBoard.collectAsState()
+    val mac by session.mac.collectAsState()
     // The record's read for the task shown, null when it could not be read.
     var read by remember { mutableStateOf<Pair<String, PhoneTask?>?>(null) }
     var now by remember { mutableDoubleStateOf(System.currentTimeMillis().toDouble()) }
@@ -96,7 +97,7 @@ fun CrewSummary(
     val answered = read?.takeIf { it.first == task.id }
     val shown = answered?.second ?: task
     val facts = PhoneTaskFacts(shown, modelName = { shown.modelLabel ?: modelTail(it) }, unreadable = answered != null && answered.second == null)
-    val project = listOfNotNull(board?.projects.orEmpty().firstOrNull { it.id == task.projectId }?.name, task.place?.where)
+    val project = listOfNotNull(board?.projects.orEmpty().firstOrNull { it.id == task.projectId }?.name, task.whereWords, task.crewMove?.words(mac.name))
         .filter { it.isNotEmpty() }.joinToString(FACT_GAP)
     val plan = if (facts.status.mark == "done" || facts.status.mark == "dropped") null else facts.plan?.takeIf { it.items.isNotEmpty() }
     val labels = widestLabel(task)
@@ -270,7 +271,7 @@ private fun Parts(program: PhoneTask, tasks: List<PhoneTask>, labels: Int, show:
                     for (part in running) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             KeyButton(part.key) { show(part) }
-                            part.place?.where?.takeIf { it.isNotEmpty() }?.let { Text(" $it", style = PhoneFonts.caption, color = palette.muted) }
+                            part.whereWords?.takeIf { it.isNotEmpty() }?.let { Text(" $it", style = PhoneFonts.caption, color = palette.muted) }
                         }
                     }
                 }

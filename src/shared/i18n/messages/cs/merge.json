@@ -83,6 +83,7 @@
   "mergeSetByFirstMate": "Nastavil váš první důstojník pro tento úkol.",
   "mergeSetInProject": "Určeno nastavením tohoto projektu.",
   "mergeStartHoldChanged": "Vaše zásada {id} se po spuštění tohoto úkolu změnila nebo byla vyřazena, takže se vás toto sloučení zeptá.",
+  "mergeStartHoldElsewhere": "Vaše zásada {id} dovoluje slučovat změny bez vás jen do jiné než hlavní větve. Každé sloučení podle ní nechává aplikace na vás.",
   "mergeStartHoldRisk": "Hodnocení rizik této změny nesplňuje pravidlo pro rizika ve vaší zásadě {id}, takže se vás toto sloučení zeptá.",
   "mergeStartHoldUnpermitted": "Vaše zásada {id} neříká, že se změny smí slučovat bez vás, takže se vás toto sloučení zeptá.",
   "mergeStartHoldUnread": "Model pro rozhodování nemá jasno v tom, co vaše zásada {id} říká o slučování, takže se vás toto sloučení zeptá.",
@@ -90,9 +91,10 @@
   "mergeStartSetItem": "Nastavil váš první důstojník na začátku podle bodu {item} vaší zásady {id}.",
   "mergeWaitsForReview": "Toto sloučení čeká na vaše odpovědi k posouzení:",
   "mergeWordsAsks": "Zásada nechává slučování na vás.",
-  "mergeWordsBansAll": "Zásada zakazuje aplikaci každé sloučení.",
+  "mergeWordsBansAll": "Zásada zakazuje aplikaci každé sloučení do hlavní větve.",
   "mergeWordsBansSome": "Zásada zakazuje aplikaci některá sloučení.",
   "mergeWordsNothing": "Zásada neříká, kdo slučuje.",
   "mergeWordsPermits": "Zásada dovoluje sloučit některé změny, aniž by se vás ptala.",
-  "mergeWordsPermitsBansSome": "Zásada dovoluje sloučit některé změny, aniž by se vás ptala, a jiné zakazuje."
+  "mergeWordsPermitsBansSome": "Zásada dovoluje sloučit některé změny, aniž by se vás ptala, a jiné zakazuje.",
+  "mergeWordsPermitsElsewhere": "Zásada dovoluje sloučit změny, aniž by se vás ptala, jen do jiné než hlavní větve."
 }

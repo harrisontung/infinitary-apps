@@ -122,6 +122,8 @@ export type AppPaths = {
    * it, written only by `GitEndpoint`.
    */
   gitEndpointDir: string;
+  /** What a push into a folder is received with, beside the system's own git settings; written only by `workspace/receiverSettings.ts`. */
+  receiverSettingsPath: string;
   /**
    * The phone's door (docs/devices.md, "A phone that joins by its address"):
    * 0700, its loopback address and key in two 0600 files, emptied each time
@@ -233,6 +235,9 @@ export type AppPaths = {
   knowledgeDir: string;
 };
 
+/** Its name in the app's data folder, and in the work folder of a computer that runs work. */
+export const RECEIVER_SETTINGS_FILE = "push-receiver.gitconfig";
+
 export function appPathsFor(userData: string): AppPaths {
   return {
     userData,
@@ -258,6 +263,7 @@ export function appPathsFor(userData: string): AppPaths {
     voiceSamplesDir: join(userData, "voice-samples"),
     taskChannelDir: join(userData, "task-channel"),
     gitEndpointDir: join(userData, "git-endpoint"),
+    receiverSettingsPath: join(userData, RECEIVER_SETTINGS_FILE),
     phoneDoorDir: join(userData, PHONE_DOOR_FOLDER),
     localDoorDir: join(userData, LOCAL_DOOR_FOLDER),
     piAgentDir: join(userData, "pi-agent"),

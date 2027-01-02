@@ -72,7 +72,18 @@ test("Start now opens a batch from the changes that already fit while two clashi
       ["t-order", ["t-parser", "t-export", "t-legend"]],
     ]);
 
-    const waiting = git("rev-parse", "refs/infinitary/practice/head");
+    // The app saves what fits before it moves the waiting batch's ref.
+    const fitted = [CHANGES.parser, CHANGES.export, CHANGES.legend];
+    const WAITING = "refs/infinitary/practice/head";
+    await expect
+      .poll(
+        () =>
+          git("for-each-ref", WAITING) &&
+          git("log", "--reverse", "--format=%s", `main..${WAITING}`).split("\n"),
+        { timeout: 20_000 },
+      )
+      .toEqual(fitted);
+    const waiting = git("rev-parse", WAITING);
     const sentAhead = () =>
       git("for-each-ref", "--format=%(parent) %(refname)", "refs/infinitary/waiting/");
     await expect
@@ -86,11 +97,7 @@ test("Start now opens a batch from the changes that already fit while two clashi
     await expect.poll(() => github.pulls().length, { timeout: 30_000 }).toBe(1);
     const branch = github.pulls()[0]?.branch as string;
     expect(git("rev-parse", `refs/heads/${branch}`)).toBe(waiting);
-    expect(git("log", "--reverse", "--format=%s", `main..${branch}`).split("\n")).toEqual([
-      CHANGES.parser,
-      CHANGES.export,
-      CHANGES.legend,
-    ]);
+    expect(git("log", "--reverse", "--format=%s", `main..${branch}`).split("\n")).toEqual(fitted);
     // Neither is lost: the batch says it left both out, and each is still being rebuilt
     // (docs/forge.md, "Batches form on time").
     await expect
@@ -110,7 +117,8 @@ test("Start now opens a batch from the changes that already fit while two clashi
  * own result as its own try ends, not once every waiting change was tried.
  *
  * - Promised result: while git holds one change's try, the ones tried before it show their results
- *   and that one reads as being tried now; a clash names the change ahead, then reads as rebuilding.
+ *   and that one reads as being tried now; a clash reads as rebuilding, with the change ahead named,
+ *   while the next one is still tried.
  * - Data: the project above, with git waiting inside the merge of each clashing change until the
  *   test lets it go on, so each step stands still to be read.
  * - Completion signal: the counts line's and the details card's own words.
@@ -161,15 +169,16 @@ test("each waiting change shows its own result as its try ends, while the next i
     );
 
     letTry("colors");
+    const rebuilding = words.batchesPanelChangeRebuildingAhead({ key: keys.legend });
     await says(
       "clash",
       [
         fits,
-        words.batchesPanelPracticeClashesKey({ count: 1, key: keys.legend }),
+        words.batchesPanelPracticeRebuilding({ count: 1 }),
         words.batchesPanelPracticeTrying({ count: 1 }),
       ],
       {
-        [CLASHING.colors]: words.batchesPanelChangeClashesKey({ key: keys.legend }),
+        [CLASHING.colors]: rebuilding,
         [CLASHING.order]: words.batchesPanelChangeTrying(),
       },
     );
@@ -177,7 +186,6 @@ test("each waiting change shows its own result as its try ends, while the next i
       await heroShot(launched.app, page, { region: panel, name: "batches-own-fit-result" });
 
     letTry("order");
-    const rebuilding = words.batchesPanelChangeRebuildingAhead({ key: keys.legend });
     await says("rebuilding", [fits, words.batchesPanelPracticeRebuilding({ count: 2 })], {
       [CLASHING.colors]: rebuilding,
       [CLASHING.order]: rebuilding,

@@ -182,6 +182,7 @@ extension PhoneJourney {
         waitUntilEnabled(noteDone)
         tapOnPhone(noteDone)
         XCTAssertTrue(cardHeading(againTitle).waitForAbsence(timeout: 10), app.debugDescription)
+        try await undoRunsOut(closing: againTitle)
         _ = try await home("sent-past", body: againID)
         XCTAssertTrue(cardHeading(againTitle).waitForPresence(timeout: 20), app.debugDescription)
         XCTAssertTrue(toggle.waitForPresence(timeout: 10), app.debugDescription)

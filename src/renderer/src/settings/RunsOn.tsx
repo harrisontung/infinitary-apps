@@ -76,6 +76,7 @@ export function RunsOnControl({
   repo,
   computers,
   cloud,
+  connected = false,
   onKeyDown,
   onChoose,
 }: {
@@ -83,6 +84,8 @@ export function RunsOnControl({
   computers: readonly DeviceSignIns[];
   /** Whether the first mate's computer offers cloud sandboxes. */
   cloud: boolean;
+  /** Whether an account is connected: then Automatic has a second place on one computer too. */
+  connected?: boolean;
   onKeyDown?: KeyboardEventHandler | undefined;
   onChoose: (deviceId: string | null) => void;
 }) {
@@ -111,7 +114,7 @@ export function RunsOnControl({
       onKeyDown={onKeyDown}
       onChange={(event) => onChoose(event.target.value || null)}
     >
-      {(computers.length > 0 || repo.runsOn === AUTOMATIC_COMPUTER) && (
+      {(computers.length > 0 || connected || repo.runsOn === AUTOMATIC_COMPUTER) && (
         <option value={AUTOMATIC_COMPUTER}>{AUTOMATIC_WORD}</option>
       )}
       <option value="">{place.This}</option>

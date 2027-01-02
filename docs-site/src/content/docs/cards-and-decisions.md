@@ -96,6 +96,20 @@ To send your answers without choosing, press ⌘Enter (Ctrl+Enter on Linux and W
 - Each question with options ends with **Something else**.
   Pick it and write your own answer in the field that opens.
 
+## Taking back a choice
+
+A choice that closes its card waits 4 seconds before it is sent.
+The card leaves at once, and **Undo** stands where the card numbers were, with the name of your choice and a ring that empties as the time passes.
+
+- Press **Undo**, or ⌘Z (Ctrl+Z on Linux and Windows), and the same card is back with your picks, your words and your files, and nothing was sent.
+  In a field you have typed in since, ⌘Z undoes your typing instead.
+- While the pointer is on **Undo**, the time stands still.
+- Your next choice, on another card, sends the waiting one at once, and so does closing the window or quitting the app.
+
+Merges, permissions, **Got it** and **Decline** wait too.
+These go at once: **Put aside**, a choice that opens something, one that first asks you to confirm, and every choice on a Secrets card.
+If the card changes, or your first mate's computer goes out of reach, while a choice waits, the choice is not sent; the card comes back and says why.
+
 ## Old and new wording
 
 When a card asks you to confirm new wording for something already in force, such as a direction, an automation's prompt, a runbook or a project's instructions file, it shows the current wording beside the proposed wording.
@@ -110,6 +124,10 @@ A reply under a card shown while your first mate is down waits until it is back,
 
 - Type in it and press **Chat** to send a reply without choosing.
 - Type in it and press a choice to send your words with that choice.
+
+A picture or file you attach stays where you added it until you send it.
+The same card on your other computers, or in another window, says above its field how many wait and where.
+An answer from there goes without them.
 
 A reply goes to whoever wrote the card.
 On a card Infinitary puts up itself, a reply goes to the crewmate that asked for it, or otherwise to your first mate.
@@ -340,6 +358,7 @@ If Infinitary then merges the change itself, the card's buttons go away.
 When the project's host still needs a person's review, the button reads **Merge once approved**: your click is kept, the task waits on the reviewers it names, and the change merges once they approve. If GitHub lets your sign-in merge without the review, the button keeps **Merge the pull request**, the Approval line says your sign-in may merge without it, and your click merges at once.
 When a project's merges need a review, its pull request opens as a draft, and the button reads **Send for review**: your click marks it ready for the reviewers the card names, or says who may approve where the host asks no one, and the change merges once approved.
 It waits for that approval even where the project's host requires none; **Merge without an approval**, beside it, merges at once, for someone working alone.
+On GitHub, where marking the draft ready starts more checks, the merge also waits until those pass.
 See [Your first task](/your-first-task/) for what each button does while the checks run or after they fail.
 
 If the task’s pull request already exists as a draft, **Send for review only** marks it ready without approving a merge, even when checks skip drafts.
@@ -353,28 +372,30 @@ The arrow opens a menu of the choices, shortest first, each with what it covers 
 Your choice changes the button's words and the line above the buttons, and runs nothing until you press the button.
 It holds on that card only, and your other windows show it too.
 Press Delete on the arrow to go back to the choice the card came with.
-In the iPhone, iPad and Android apps, each choice is its own button.
+In the iPhone, iPad and Android apps, tap the arrow, or hold the button, to open the same menu.
+A choice the phone cannot give stays in the menu, dimmed, and says to choose it on a computer.
 
 ## Choose settings as you approve a plan
 
 When a plan lists the tasks its approval will start, its main button has a small arrow beside its words that opens a menu of settings for those tasks.
 It begins on **Usual settings**: press the button without opening the menu and the tasks start as they always have.
 
-- **Computer** chooses where they run, when you have more than one computer for the project.
+- **Computer** chooses where they run, when you have more than one computer for the project. Under each computer's name you see how many heavy runs wait there now, or **Wait unknown**.
 - **Start** holds them until a time you set, the next time your clock reads it. A task that also needs other work done first starts at the later of the two.
 - **Model** chooses the model they run on.
 - **Priority** puts them ahead of or behind your other tasks.
 - **Merging** is **Merges on its own**, once a task's checks pass, or **Asks first**, even where a rule of yours would let it merge.
 
 What you pick shows in one line above the buttons and starts nothing until you press the button.
+When the tasks would run on another computer than the plan did, a line above the buttons names both computers and how many heavy runs wait on each.
 It holds on that card only, and your other windows show it too.
 What you type for one task wins for that task.
 Choose **Usual settings**, or press Delete on the arrow, to clear every pick.
-In the iPhone, iPad and Android apps, the button has no arrow and approves with the usual settings.
+In the iPhone, iPad and Android apps, tap the arrow, or hold the button, for the same menu.
 
 ## Critique a plan
 
-A plan card that is ready to approve has a **Critique** button left of its main button.
+Every plan card has the same four buttons in the same order: **Save and defer**, **Abandon**, **Critique**, then its main button, **Approve and build**, or **Start the next step** when nothing the plan lists changes the project.
 Press it to have an independent reviewer read the plan before you approve it: it reads the card, your words and the planner's report, never the planner's conversation, and looks at whether the plan's direction and shape are right.
 Nothing is approved or closed.
 The card leaves your stack at once and the next card comes up; its thread and the feed say the critique started, and the planner's row says which model is reading the plan.
@@ -382,7 +403,7 @@ The card comes back once the critique is in and the planner has answered it, or 
 The planner revises the same card: it changes the plan where it agrees, asks you where only your choice settles it, and folds what it did about each finding into the card.
 The card then opens with what the critique found: how many problems are serious and how many worth raising, each in one sentence, and whether the plan was revised since.
 What the reviewer would do instead is folded under them, and all of it stays on every later version of the card until you press Critique again.
-After the plan changes, the button reads **Critique again**.
+While a critique runs, the button is dimmed and says so; once one has finished, it reads **Critique again**.
 Decide automatically and swiping never press it.
 
 **Critique**, **Advise** and **Review carefully** each have a small arrow beside their words that chooses the model doing the review.
@@ -434,6 +455,9 @@ When you put a step off until something happens, such as a release, your first m
 A step that needs an administrator, such as rebuilding a Mac's system, shows its exact command whole, with **Copy**.
 In Infinitary's window on a computer the step names, **Run in Terminal** opens the command in your own terminal there.
 Your terminal shows the command again and runs it only when you press Return; closing the window runs nothing.
+**Run here** opens a terminal in the card itself instead, in any Infinitary window on a computer that controls your first mate.
+It shows the same command and runs it on the computer the step names only when you press Return.
+Answer what the command asks, such as a password, right there; closing the window ends nothing.
 How it ended comes back to the card's thread with the end of its output, and a step that is done when its command succeeds completes on its own.
 When the step names your first mate’s Mac or Linux computer, you can also choose **Run over SSH** in a window on another computer.
 Check the computer, account and command, enter the administrator password if needed, then choose **Run command**.

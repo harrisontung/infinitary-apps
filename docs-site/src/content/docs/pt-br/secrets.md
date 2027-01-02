@@ -319,6 +319,7 @@ Para o primeiro dispositivo, use qualquer computador que controle seu imediato e
 Se Segredos continuar bloqueado quando seu imediato iniciar no Linux, um cartão aparecerá em cada janela.
 Até você desbloquear, a tripulação não pode usar os segredos salvos, os acessos de Integrações nem as chaves do Google e do MCP.
 Com o GNOME Keyring, digite a senha do chaveiro no cartão, mesmo em outro computador.
+Em um celular ou tablet, pressione **Desbloquear** no aviso abaixo da caixa de mensagem e digite a senha ali.
 Com o KWallet ou o KeePassXC, desbloqueie o armazenamento no próprio computador Linux.
 O cartão desaparece de todas as janelas assim que Segredos abre.
 
@@ -342,6 +343,8 @@ Um cartão que pede para você adicionar um segredo mostra o mesmo passo no luga
 
 Se seu imediato mora em um computador Linux sem tela, o aviso do próprio armazenamento de segredos não tem onde aparecer.
 Se esse armazenamento for o GNOME Keyring, abra **Ajustes** e depois **Segredos** no computador de onde você controla seu imediato: **Configurar chaveiro** pede duas vezes uma nova senha de chaveiro, e **Desbloquear** pede a senha do chaveiro.
+Em um celular ou tablet, abra **Ajustes** e depois **Aprovações de Segredos**: ali se pede a mesma senha, ou aparece a linha para executar nesse computador quando ele não tem armazenamento de segredos.
+Antes de a senha sair do seu celular ou tablet, o aparelho confirma que é você.
 A senha vai uma única vez para o computador sem tela e não fica guardada em lugar nenhum.
 Com outro armazenamento de segredos, Segredos diz que só a própria tela daquele computador o abre.
 Se esse computador tem um TPM que funciona e ainda não tem chaveiro, o Infinitary usa o TPM, e não há chaveiro para configurar.

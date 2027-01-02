@@ -151,9 +151,23 @@ The hold is not saved, since saving it would mean saving a fingerprint of the ac
 Each account keeps its own hold and wait, the home and every computer that runs work alike, and a 403 stays an ordinary failure asked again after five minutes.
 `src/core/quota/claudeHold.test.ts` replays a recorded morning of rejected and limited asks, and a recorded evening of a held account its timer renews, and `claudeHold.property.test.ts` checks these rules, the timer's included, over seeded sequences.
 
-## Allowances read while work runs and on a press
+## How the Antigravity allowance is read
 
-Antigravity's allowance has no sensor: the program's own usage report is read every five minutes for the active account alone while a turn runs on it, for every enabled signed-in Antigravity account sequentially when the person opens Settings → Intelligence (`inf:quota:opened`, which reads only such allowances) or presses Recheck allowance (`demand`) or finishes a sign-in, and once for other enabled signed-in accounts when the active account runs out (`no_headroom`) so the switch card can name one with room, never while an account is signed out (`AntigravityAllowance`, `docs/antigravity-client.md` "The allowance"), and once for a turn's account when the program ends that turn as a failed one, which holds the turn's model and its group's other models only when the report shows a limit of that model's own group spent ("A hold on one model" below, `docs/antigravity-client.md`, "A reached limit").
+Antigravity's allowance has no sensor:
+the program's own usage report is read for the active account alone on the sensor's own schedule (at start,
+every five minutes,
+on a window's focus after a minute and on a wake,
+at most once in five minutes,
+on a Mac only from `agy` 1.6.1) and every five minutes while a turn runs on it,
+for every enabled signed-in Antigravity account sequentially when the person opens Settings → Intelligence (`inf:quota:opened`,
+which reads only such allowances) or presses Recheck allowance (`demand`) or finishes a sign-in,
+and once for other enabled signed-in accounts when the active account runs out (`no_headroom`) so the switch card can name one with room,
+never while an account is signed out (`AntigravityAllowance`,
+`docs/antigravity-client.md` "The allowance"),
+and once for a turn's account when the program ends that turn as a failed one,
+which holds the turn's model and its group's other models only when the report shows a limit of that model's own group spent ("A hold on one model" below,
+`docs/antigravity-client.md`,
+"A reached limit").
 Each model group's weekly and five-hour limits are kept as pushed readings of their own,
 such as `model:gemini:7d`,
 `model:gemini:5h` and `model:claude+gpt:7d`,
@@ -198,6 +212,10 @@ An allowance reader is a command the person gives the account that asks their hu
   The row offers it only while the account is on Claude Code access (`offersReader`).
 - **Running.**
   The command runs through the system's command interpreter from the person's home folder with `hostEnv()`, no input and no console window, as a custom connection's token command does (`runBoundedCommand` in `src/core/jobs/boundedCommand.ts`).
+  On macOS and Linux the shell takes the command from its environment,
+  through one fixed line,
+  and what the command starts does not inherit that variable;
+  on Windows the command is the shell's own line.
   At 60 seconds (`ALLOWANCE_READER_TIME_LIMIT_MS`) everything it started is stopped: its process group on macOS and Linux, its whole tree through taskkill on Windows.
   Standard output is read up to 16 KiB (`ALLOWANCE_READER_OUTPUT_LIMIT`), past which it is stopped too, and standard error is discarded.
   Nothing it prints is logged or kept but the windows read from it.
@@ -390,7 +408,17 @@ When one turn carries several signals the sign-in wins, then a refusal, then a s
 A backend declares which kind of failure it reports (`ControlProfile.failureSignals`: `typed` for Claude, `text` for Pi); a typed backend's failure without a class is never read as a sign-in.
 The record keeps the class: `TaskService.turns.recordTurnFailure` stores `failureSignals: "typed"` and the `cutOff` beside the words (a typed backend's fatal close, `TaskClosing.closeRecord`, stores `failureSignals: "typed"` too, with no class: a session that exits is a session failure), and the feed line and the stall card read it back through `typedFailureOf`, so `plainProblem` picks the line by class (`signed_out` the sign-in line, `no_headroom` the allowance line, `refused` the plain fallback until it has its own) and never runs its sign-in, allowance or slow-down word rules over a typed failure.
 A typed `signed_out` takes the crewmate's sign-in path (`CrewTurns.turnComplete`); `no_headroom` and `refused` take the provider-failure path, and the account's fact - or, for a hold on one model, that model's - then holds the lane (`docs/inbox.md`, "A lane on a withheld account").
-A Pi failure is prose, with two typed exceptions.
+A Pi failure is prose, with three typed exceptions.
+ChatGPT's answer to a Codex request is read by its HTTP status and code,
+which the app's patch of Pi's Codex client keeps on the failed turn (`codex_error_answer`),
+and never by its words, which name neither ("Your authentication token has been invalidated.").
+A `401` is `signed_out` (`codexRefusesSignIn` in `src/shared/authFailure.ts`);
+an error inside a started reply that gives no status is one only when its code says so, such as `token_expired`.
+Every other answer, a `403` included, is an ordinary failed turn:
+where its words would read as a lost sign-in, the turn carries the app's words, with the service's kept in `serverReason` (`codexFacts` in `src/core/pi/codexAnswer.ts`).
+A task's line and the first mate's failure card close with that reason.
+A failure that is no answer of the service's, such as a lost connection, stays prose.
+`codexAnswer.bounded.test.ts` checks each status from 400 to 599, beside every code that says a refused sign-in and a list of others, against each reader of a failed turn.
 OpenRouter's `402` and `403` are named from its documented fields ("A limit set at OpenRouter" below),
 and xAI's `402` (credits spent) is read from where Pi's error puts the status,
 `xai API error (402): ...` or `402: ...`,

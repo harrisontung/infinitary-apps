@@ -3,7 +3,7 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { HERE } from "@shared/deviceNames";
 import { RUNS_ON_THIS_MAC } from "@shared/repos";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { deferred } from "../../../tests/helpers/deferred";
 import {
   adoptHere,
@@ -20,6 +20,8 @@ import {
 import { commitOf } from "../workspace/bundles";
 import { git } from "../workspace/git";
 import { taskOfBranch } from "../workspace/taskBranches";
+import { WorkspaceService } from "../workspace/workspaceService";
+import { PlacedCopies } from "./placedCopies";
 
 // Formal verification, bounded check. Intent (INF-17471, from the held batch INF-17451
 // diagnosed): a move back asked while the task's own branch arrives from the computer it
@@ -310,4 +312,98 @@ describe("a move back asked while the task's branch arrives", () => {
     const cwd = home.tasks.get(TASK)?.worktreeDir ?? "";
     expect(await git(cwd, ["rev-parse", "HEAD"])).toBe(tip);
   }, 30_000);
+});
+
+// Intent: a task that moved off this Mac can move off that computer once it is out of reach,
+// with what its first turn there committed, however that turn's end met the removal of its old
+// copy here. Both work in this Mac's repository and share no queue, so each case holds them in
+// one order.
+describe("a move off a computer out of reach, after the task's branch arrived from its first turn there while its old copy here went", () => {
+  it.each([
+    { went: "between the arrival's readings of the branch and of whose it is", between: true },
+    { went: "once it had arrived" },
+    { went: "once it was refused, the old copy still holding the branch", commits: true },
+  ])(
+    "continues from what that turn left: the old copy went $went",
+    async ({ between, commits }) => {
+      const project = await gitProject();
+      const at = await world(() => project.forge(Buffer.from("")), {
+        runsHere: true,
+        signedInTo: [computerAccount("acct_placed_there", PROVIDER)],
+        served: [{ accountId: "acct_placed_there", models: [{ provider: PROVIDER, id: MODEL }] }],
+      });
+      const home = at.home();
+      const { repo } = await adoptHere(home.repos, project.home);
+      model([{ text: "Started on the footer." }]);
+      await at.start(TASK, "Make the footer blue.", repo.id, "here");
+      await expect.poll(() => home.tasks.get(TASK)?.activity).toBe("idle");
+      const { repoDir = "", branch = "" } = home.tasks.get(TASK) ?? {};
+      const moved = () =>
+        expect
+          .poll(() => home.tasks.get(TASK)?.shape?.computer_move, { timeout: 20_000 })
+          .toBeUndefined();
+
+      const arrived = deferred<void>();
+      const bring = PlacedCopies.prototype.bringBranchHome;
+      const brings = vi
+        .spyOn(PlacedCopies.prototype, "bringBranchHome")
+        .mockImplementation(function (this: PlacedCopies, ...asked) {
+          return arriving
+            .run(true, () => bring.apply(this, asked))
+            .finally(() => arrived.resolve());
+        });
+      const remove = WorkspaceService.prototype.removeMovedCopy;
+      const removals = vi
+        .spyOn(WorkspaceService.prototype, "removeMovedCopy")
+        .mockImplementation(async function (this: WorkspaceService, ...asked) {
+          await arrived.promise;
+          return remove.apply(this, asked);
+        });
+      onTestFinished(() => {
+        brings.mockRestore();
+        removals.mockRestore();
+      });
+      const owner = `config --get ${markArgs(branch, TASK)[1]}`;
+      let held = false;
+      steps.before = (dir, args) => {
+        if (!between || held || !arriving.getStore()) return;
+        if (dir !== repoDir || args.join(" ") !== owner) return;
+        held = true;
+        arrived.resolve();
+        return moved();
+      };
+
+      const turn = gate();
+      model([{ text: "Carrying on there.", held: turn.held }]);
+      expect(
+        await home.supervisor.moves.requestComputerMove(TASK, at.deviceId, "captain"),
+      ).toMatchObject({ ok: true });
+      await expect
+        .poll(() => home.tasks.get(TASK), { timeout: 20_000 })
+        .toMatchObject({ deviceId: at.deviceId, activity: "running" });
+      const there = at.folders(TASK).work;
+      if (commits) {
+        writeFileSync(join(there, "footer.html"), "<footer>blue</footer>\n");
+        await commit(there, "feat: a blue footer");
+      }
+      const tip = await git(there, ["rev-parse", "HEAD"]);
+      turn.open();
+      await expect.poll(() => home.tasks.get(TASK)?.activity).toBe("idle");
+      await moved();
+      expect(held).toBe(between === true);
+      await expect.poll(() => home.tasks.get(TASK)?.shape?.home_copy?.sha).toBe(tip);
+
+      await home.drop();
+      await expect.poll(() => home.devices.inReach(at.deviceId)).toBe(false);
+      model([{ text: "Carrying on here." }]);
+      const { moves } = home.supervisor;
+      const asked = await moves.requestComputerMove(TASK, RUNS_ON_THIS_MAC, "captain", [], true);
+      expect(asked.ok, asked.text).toBe(true);
+      await moved();
+      await expect.poll(() => home.tasks.get(TASK)?.activity).toBe("idle");
+      const here = home.tasks.get(TASK)?.worktreeDir ?? "";
+      expect(await git(here, ["rev-parse", "HEAD"])).toBe(tip);
+    },
+    30_000,
+  );
 });

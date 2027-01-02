@@ -8,7 +8,15 @@ import type { FrameAnswers } from "@shared/plugins/bridge";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { asMessage } from "./refusedPress";
 import { useShellStore } from "./store";
-import { card, DECIDE, picture, resetShell, settle, throughDoor } from "./storeTestKit";
+import {
+  card,
+  DECIDE,
+  picture,
+  pressesGoAtOnce,
+  resetShell,
+  settle,
+  throughDoor,
+} from "./storeTestKit";
 
 /**
  * Outside issue #2901: a press made in a window that is behind is refused, and
@@ -140,6 +148,7 @@ const CARRIED = JSON.parse(
 
 beforeEach(() => {
   resetShell();
+  pressesGoAtOnce();
   onTheWay = [];
 });
 afterEach(() => {

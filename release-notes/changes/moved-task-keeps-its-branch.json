@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "moved-task-keeps-its-branch",
+      "kind": "fix",
+      "title": "Move a task off a computer that went out of reach",
+      "body": "A task moved from the first mate's computer to another one could not always move off it when that computer went out of reach soon after, or went on without what its first turn there had committed. The first mate's computer now keeps the task's branch through the move.",
+      "area": "devices",
+      "noPicture": "The change is a move that is no longer refused; nothing on screen looks different.",
+      "noDocsSite": "The pages on moving a task already say it can move off a computer that is out of reach, and never described this failure.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

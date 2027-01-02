@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "container-journeys-wait-for-undo",
+      "reason": "Tests only: the container journeys now give a check 10 seconds, as the main journeys do, so a choice that waits 4 seconds for Undo is saved before its journey gives up, and the installed-browser check lists a test that only names Chrome's folder; nothing a person sees changes."
+    }
+  ]
+}

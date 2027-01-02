@@ -285,11 +285,13 @@ The sweep runs at least once a minute, so that read seeks the unfiled chains thr
 
 ### Settings picked at approval
 
-The default button of a ready plan card that declares parts carries a menu of settings for every build it files,
+The approval of every plan card carries a menu of settings for every build it files,
 so a person overrides one without typing it (design skill Button,
 "A split button";
 `BuildSplit` in `src/renderer/src/cards/BuildSplit.tsx`,
-filling the `MenuSplit` a review button uses).
+filling the `MenuSplit` a review button uses;
+on the phones `docs/ios.md`,
+"The approval's settings menu").
 The host marks that action `builds` (`src/shared/buildMenu.ts`); an agent's card that sets it is refused, and no other button of the card carries the menu.
 Usual settings comes first, checked while nothing is picked, then up to five rows, each with its value now and, first in its submenu, what an approval with nothing picked does:
 
@@ -298,6 +300,7 @@ Usual settings comes first, checked while nothing is picked, then up to five row
   and Cloud sandbox last once an account at a provider is connected (`BuildMenus.read`,
   `src/core/orchestrator/buildMenus.ts`);
   the row is left out when there is only one.
+  Each names how many heavy runs wait in its line now, below its name, or Wait unknown.
 - **Start**: as soon as it can, or a clock time, read as the next moment the clock shows it where the person is.
 - **Model**: each model placed at a level, once, at its strongest level; one that cannot take the work now on the picked computer is dim with why.
 - **Priority**: Normal, Urgent, High or Low.
@@ -320,6 +323,20 @@ the one reader of every menu whose rows the first mate's computer lists):
 - The models are kept for each picked computer apart, so Model says it is reading rather than offer another computer's; picking a computer reads its models at once, before the menu opens again.
 
 [`menuReads.bounded.test.ts`](../src/renderer/src/app/menuReads.bounded.test.ts) runs every order of up to seven openings, picks, answers and failures against these rules.
+
+**The waits are read apart from the rows**, so the menu never waits for a count (`BuildMenus.waits`, `useBuildWaits` in `src/renderer/src/cards/useBuildWaits.ts`):
+
+- The home answers from the readings it already holds and asks each line again behind the answer, unless a round read it within two seconds;
+  the shown card reads every four seconds while its window is seen,
+  and once more a second after a first answer that leaves one unknown.
+  With nothing to show, such as one computer, it asks again only when its window is seen again or the menu opens, as a computer may have joined, and a home without the read is never asked.
+- After a failed read, or ten seconds with no answer, the places stay and their waits read as unknown, so the line never goes and comes back.
+- A computer with no current reading, a silent one or one out of reach reads as unknown, never as none; a cloud sandbox has no line, so nothing waits there.
+- When the builds would run on another computer than the plan did, by the pick or, with none, by their projects' Runs on, a line above the buttons names both computers with both waits.
+  Where Runs on is Automatic and nothing is picked, no line shows, since the computer is chosen only as each build starts.
+- Nothing moves or starts by itself.
+
+[`buildWaits.bounded.test.ts`](../src/core/placed/buildWaits.bounded.test.ts) checks the unknown rule over every line of up to four runs and every way a reading can stand.
 
 The press sends the picks as `buildSettings` on the action's value.
 `CardActions.act` keeps them on the card's answer only for the person's own press of the marked action, in a window or by voice; a card's script, an agent and an automatic decision carry none.
@@ -525,7 +542,9 @@ The idle ladder reads the batch's version-bound decision rather than running Git
 Without the original boundary or the same standing approvals, the usual recovery applies.
 If the parent merges separately, the batch checks its receipt; a child still on the earlier parent receives one instruction to rebuild only its own commits on the fetched default branch, even across restarts.
 When the part under it closes without merging, the idle ladder tells the part's crewmate once (`base-closed-unmerged`), naming the version it was built on and the newest version that part's approval covered, to report to the first mate, which decides whether the part is rebuilt without that work, waits for the work that replaces it, or is dropped; the steer the closed wait would send otherwise is not sent, since this one says more.
-A contributor's pull request the part reviews (`checkTarget`) whose branch,
+A pull request the part reviews (`checkTarget`),
+a contributor's or one on a branch of the project that goes in line,
+whose branch,
 at the version its review read,
 holds no version of the part under it hears none of these three steers,
 as its merge card follows no part (`reviewHoldsNoPart`,
@@ -534,7 +553,7 @@ Each steer rides the durable inbox under a name of its own, so it is queued once
 Where the host reads the part's version - its review commission, its merge card and its kept approval's repair, declared or accepted by an assessment - `followBase` moves `built_on.head` to the newest approved version under it once that version is in the part's version, through the one writer (`TaskPlacement.setBuiltOn`).
 Its review, line count and story then read its own difference against the moved version, and a re-review after a passed review lines up its own commits against that version.
 A merge card, whether shown with `show_merge_card` or `emit_card`, at a version that does not hold the newest approved version under it is refused in the batch line's own words (`LEFT_OUT_WORDS.behindBase`), since the batch would leave it out; a version this computer cannot read is left to the batch line.
-A contributor's pull request the part reviews (`checkTarget`) is refused only while its branch holds some version of the part under it (`reviewHoldsNoPart`):
+Such a reviewed pull request is refused only while its branch holds some version of the part under it (`reviewHoldsNoPart`):
 a branch that holds none was never built on it,
 and its click puts it in line with no part to go behind (docs/forge.md,
 "An outside pull request in a batch").
@@ -611,6 +630,12 @@ A merge step that later names such a task takes the link over as the host's, so 
 A detached follow-up must stay findable, so its origin is shown wherever the parent used to place it: `found on SCR-1` in the context-block index (`indexGraphNote`), `discovered_from` and `follow_ups` on a by-key `tasks` read, and rows under the settle card's strip, labelled "Filed while working on this", one per open follow-up with its key, title and one word (must close first, starts once this merges, “after this merges, waits for your Start”, working, queued, backlog) chosen from the links, status and start policy, never the title (`followupNotice`) - the one moment those follow-ups bear on the decision to land.
 A follow-up waiting for this merge reads its start policy first: on request it reads “after this merges, waits for your Start”, since the merge frees it for the captain's Start and never starts it; when ready it reads starts once this merges.
 The rows follow the links while the card is up: a card that went up with none gains them when a task is linked, and loses them as those tasks close (`settleCardFacts`).
+A card the app merges with no click does the same, before its merge and after it, for as long as it is open.
+Its merge line does not tell such a card apart,
+since a contribution,
+the merge of a pull request the task only reviewed and any note still up as its task merged carry one too,
+so `StoryNoteReads.mergesAlone` reads whether the app took the merge of the task's own change from that card;
+`src/core/orchestrator/settleFollowups.bounded.test.ts` checks every order of two filings, a close, the merge and a restart.
 Each row's hover sentence adds a crew filing's standing with the first mate,
 as its Backlog wait reads it (`crewFilingStateOf`):
 the first mate's verdict,
@@ -669,7 +694,7 @@ The first mate judges whether the result completes the task; the receipt proves 
 Consent, browser handoffs, continuing cards, invalid actions and dismissals record no result receipt.
 Closing on its own, the first mate's close is held on a task still working or with guidance queued, one whose crewmate has not reported, one whose own pull request reads open, one whose commits are not merged when the close names nowhere else the work went, an answer the captain asked for and has not read, one whose own answer card is still up, one whose card still asks the captain something (an unsafe data reader's card asking only to open web pages holds nothing, and the close retires those pages), and open children or dependencies.
 An answer carried on by the task the captain's reply under its own answer card started is read and answered, so neither its unread answer nor its answer card still up holds it (`docs/task-record.md`, "One close as done").
-Each is a soft hold the captain's own words pass (`captain_words`).
+Each is a soft hold the captain's own words pass (`captain_words`, with `quote`).
 A first mate note on the task stays on the stack through the close, the same as a crewmate's note, until the captain closes it.
 Discard and Drop task close through the one drop (`docs/task-record.md`, "One drop"); `interrupt_crewmate` cancel and `update_task drop` keep their own closes.
 

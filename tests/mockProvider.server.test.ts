@@ -1229,7 +1229,10 @@ describe("the first mate's spawn", () => {
     [STANDARD_TIER_PROMPT_MARKER, { shape: { rigor_ask: "standard" } }],
     [STANDARD_TIER_HOST_BUTTONS_MARKER, { shape: { rigor_ask: "standard" } }],
     [REVIEW_CAREFULLY_MARKER, { shape: { rigor_ask: "standard" } }],
-    [AUTONOMY_ASK_MARKER, { shape: { autonomy_ask: true, rigor_ask: "quick" } }],
+    [
+      AUTONOMY_ASK_MARKER,
+      { shape: { autonomy_ask: true, rigor_ask: "quick" }, quote: AUTONOMY_ASK_MARKER },
+    ],
     [
       CLAUDE_CREW_PROMPT_MARKER,
       { shape: { override_model_id: CLAUDE_CREW_MODEL, rigor_ask: "quick" } },

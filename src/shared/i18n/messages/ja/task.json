@@ -48,6 +48,10 @@
   },
   "taskChecksIncomplete": "取得が不完全",
   "taskChecksMergedOutside": "アプリの外でマージ済み",
+  "taskChecksNamedStartOnReady": {
+    "plural": "count",
+    "other": "{names}は準備完了にすると開始"
+  },
   "taskChecksNeedsDecision": "判断が必要",
   "taskChecksNeedsDecisionCount": {
     "plural": "count",
@@ -86,6 +90,11 @@
   "taskChecksSkippedCount": {
     "plural": "count",
     "other": "スキップ {count}件"
+  },
+  "taskChecksStartOnReady": "準備完了にすると開始",
+  "taskChecksStartOnReadyCount": {
+    "plural": "count",
+    "other": "準備完了にすると開始 {count}件"
   },
   "taskChecksTimedOut": "タイムアウト",
   "taskChecksTimedOutCount": {
@@ -167,6 +176,7 @@
   "taskNoteStepPutOff": "「今はしない」でこのステップを後回しにしました。{back}。",
   "taskNoteStepPutOffNothing": "「今はしない」でこのステップを後回しにしました。カードを戻す設定はありません。このタスクの「カードを表示」で再表示できます。",
   "taskOverrideDirectionGone": "あなたの方針 d:{direction} は有効でなくなったため、このタスクで{holds}の保留を越えられなくなりました。",
+  "taskOverrideDirectionPaused": "あなたの方針 d:{direction} は一時停止中か、あなたのクリックで確認されていないため、このタスクで{holds}の保留を越えられなくなりました。",
   "taskOverrideDirectionRevised": "あなたの方針 d:{direction} が改訂されたため、このタスクで{holds}の保留を越えられなくなりました。",
   "taskOverrideDirectionTask": "あなたの方針 d:{direction} により、このタスクは残りの期間、{holds}の保留を越えて進めます。改訂または廃止されるまで有効です：「{words}」",
   "taskOverrideDirectionVersion": "あなたの方針 d:{direction} により、このバージョンは{holds}の保留を越えて進めます。改訂または廃止されるまで有効です：「{words}」",

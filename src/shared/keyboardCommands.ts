@@ -14,6 +14,7 @@ import {
   type WindowCommandRunner,
 } from "./keyboardCommandShape.ts";
 import { MESSAGE_FIELD_COMMANDS } from "./keyboardMessageCommands.ts";
+import { TAKE_BACK_COMMANDS } from "./keyboardTakeBackCommands.ts";
 
 export {
   type CommandRisk,
@@ -716,21 +717,7 @@ export const KEYBOARD_COMMANDS = {
       return searchWords(m.commandFirstmateInterruptWords());
     },
   },
-  // Taking back the newest message within a minute of sending it
-  // (docs/composer.md "The last turn"): chosen by name, with no default key.
-  "message.take-back": {
-    get label() {
-      return m.commandMessageTakeBack();
-    },
-    scope: "window",
-    runs: "shell",
-    repeat: false,
-    risk: "close",
-    keys: [],
-    get searchWords() {
-      return searchWords(m.commandMessageTakeBackWords());
-    },
-  },
+  ...TAKE_BACK_COMMANDS,
   "settings.runbooks": {
     get label() {
       return m.commandSettingsRunbooks();

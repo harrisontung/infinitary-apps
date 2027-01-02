@@ -15,6 +15,7 @@ import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { APP_TOOL_COMMANDS, appCommandDescription, isBridgedAppTool } from "../axi/appToolRegistry";
 import { DISTINCTIVE_BRIDGED_APP_TOOLS } from "../axi/appToolWords";
 import { READER_RECORD_REFUSAL, sandboxedCrewSpec } from "../axi/crewCommandTool";
+import { SHELL_TEXT_LINE } from "../axi/servedAppCommands";
 import { builderCommandsNote } from "../prompts/builderText";
 import { compactionNow } from "../session/compaction";
 import type { SessionBinding } from "../session/session";
@@ -142,7 +143,7 @@ describe.each<Backend>(["pi", "claude", "antigravity"])("a %s crewmate", (backen
         expect(spec.instructions.base).toContain(`  - \`${def.command} ${verb}`);
     }
     expect(spec.instructions.base).toContain(
-      '  - `infinitary-task-axi report --text "<The report: outcome first, then what you verified>" --summary "<summary>" [--check-back-minutes <minutes> --check-back-waiting-for "<What you wait for.>"] [--needs-firstmate "<needs_firstmate>"]`',
+      "  - `infinitary-task-axi report --text '<The report: outcome first, then what you verified>' --summary '<summary>' [--check-back-minutes <minutes> --check-back-waiting-for '<What you wait for.>'] [--needs-firstmate '<needs_firstmate>']`",
     );
     expect(spec.instructions.base).not.toContain("before first use");
     expect(mentions(spec.instructions.base)).toEqual([]);
@@ -167,7 +168,8 @@ describe.each<Backend>(["pi", "claude", "antigravity"])("a %s crewmate", (backen
       d.verbs.some((v) => bridged.includes(v.tool)),
     ))
       expect(note).toContain(`\`${def.command}`);
-    expect(note).toContain("- `infinitary-task-axi report --text");
+    expect(note).toContain("- `infinitary-task-axi report --text '<The report");
+    expect(note).toContain(SHELL_TEXT_LINE);
     expect(note).not.toContain("infinitary-task-axi tasks --key");
     expect(mentions(spec.instructions.base)).toEqual([]);
     expect(mentions(brief)).toEqual([]);

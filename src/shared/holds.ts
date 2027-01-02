@@ -136,7 +136,7 @@ export const HOLDS = {
     level: "soft",
     restsOn: "consent",
     name: "the open question card",
-    way: "the first mate has read the captain's answer on that card, the captain types their own words, or the first mate withdraws the card, and the first mate starts the task again",
+    way: "the first mate has read the captain's answer on that card, the first mate passes as quote the exact words the captain typed this turn that start it, or the first mate withdraws the card, and the first mate starts the task again",
   },
   "load-line": {
     appliesWhen: ["run"],
@@ -176,7 +176,7 @@ export const HOLDS = {
     level: "soft",
     restsOn: "consent",
     name: "the kept write",
-    way: `the captain clicks the button that sends it, or ${WRITE_SLOT} names as its allowance a yes that still stands and covers it: a direction the task's crew is served, heard from the captain, by its d: id, a card on the task's Already allowed list, or standing for the captain's standing override`,
+    way: `the captain clicks the button that sends it, or ${WRITE_SLOT} names as its allowance a yes that still stands and covers it: a direction the task's crew is served, confirmed by the captain, by its d: id, a card on the task's Already allowed list, or standing for the captain's standing override`,
   },
   // i18n-exempt: the merge refusal is served to agents in English
   "draft-review-only": {
@@ -313,6 +313,12 @@ export type HoldOverride = {
    * captain's own words replace it but never the other way round.
    */
   direction?: { id: string; revision: number };
+  /**
+   * The card whose own words these are: the one whose button they pressed,
+   * empty where nothing says which it was. Absent where they typed them, and
+   * on an override saved before it was kept.
+   */
+  card?: string;
   at: number;
 };
 
@@ -556,7 +562,7 @@ export function softHoldWords(
   if ("way" in hold)
     return `Soft hold ${kind}: it passes when ${hold.way.replace(WRITE_SLOT, write)}.`;
   return audience === "firstmate"
-    ? `Soft hold ${kind}: the captain's own words pass it; when their words in this turn, or their reply or click on a card of the task or Crewmate tab line, pass it, declare it with update_task override (from cites one not in this turn).`
+    ? `Soft hold ${kind}: the captain's own words pass it; when their words in this turn, or their reply or click on a card of the task or Crewmate tab line, pass it, declare it with update_task override, quote their exact words (from cites one not in this turn).`
     : `Soft hold ${kind}: only the captain's words pass it, relayed by the first mate; if they gave them, in a reply, a click on your card's button or the Crewmate tab, report them, naming the card or the Crewmate tab they came in.`;
 }
 

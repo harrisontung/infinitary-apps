@@ -183,6 +183,11 @@ export type DecisionCaller = {
    * a range; the answers are read as before and the working is not kept.
    */
   working?: string;
+  /**
+   * No other model answers what a native one fails to: the question is worded
+   * for it, and its many small calls would each cost a chat turn.
+   */
+  nativeOnly?: true;
 };
 
 /**

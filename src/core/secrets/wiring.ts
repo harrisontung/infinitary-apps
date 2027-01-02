@@ -119,6 +119,8 @@ export function hostSecretsInstall(app: HostCapabilities["app"]): SecretsInstall
 export function startSecrets(options: {
   host: HostCapabilities["secrets"];
   install?: SecretsInstall;
+  /** `macAppDownload` of the running version. */
+  appDownload: string;
   userData: string;
   /** Where the app makes each task's working copy, by task id (`createTaskWorktree`). */
   worktreesDir: string;
@@ -230,6 +232,7 @@ export function startSecrets(options: {
             : {}),
           ...(host.unlock ? { unlock: host.unlock } : {}),
           ...(host.keyringPassword ? { keyringPassword: host.keyringPassword } : {}),
+          ...(host.storeInstall ? { storeInstall: host.storeInstall } : {}),
           ...(host.screen ? { screen: host.screen } : {}),
           ...(host.desktop ? { desktop: host.desktop } : {}),
           ...(host.recovery ? { recovery: host.recovery } : {}),
@@ -237,6 +240,7 @@ export function startSecrets(options: {
         }
       : {}),
     ...(options.install ? { install: options.install } : {}),
+    appDownload: options.appDownload,
     ...(options.alwaysOff ? { alwaysOff: options.alwaysOff } : {}),
     raise: (card) => hostCards.raiseHostCard(card),
     openCard: (id) => supervisor.cards.get(id),

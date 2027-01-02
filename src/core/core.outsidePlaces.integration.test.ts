@@ -36,6 +36,7 @@ import {
   startGoogleStandIn,
 } from "../../tests/helpers/googleStandIn";
 import { hitLine, placeOfHit, scanFor } from "../../tests/helpers/plantedWords";
+import { runInLimit } from "../../tests/helpers/runInLimit";
 import { scratchDir } from "../../tests/helpers/scratchDirs";
 import type { ScriptedCall } from "../../tests/helpers/scriptedCalls";
 import { serveX, type XStandIn } from "../../tests/helpers/xStandIn";
@@ -344,6 +345,10 @@ describe("the live places that keep Google and X content", () => {
       },
     });
     sweeps = vi.spyOn(core.services.savedOutsideData, "sweep");
+    // Each crewmate's turn goes on from its command's own answer, not from a job's.
+    const { jobs } = core.services;
+    const run = jobs.run.bind(jobs);
+    vi.spyOn(jobs, "run").mockImplementation((input) => runInLimit({ run }, input));
   }, 180_000);
 
   afterAll(async () => {

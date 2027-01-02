@@ -111,7 +111,7 @@ class PageReading {
     const byId = new Map(nodes.map((node) => [node.id, node]));
     const children = new Set(nodes.flatMap((node) => node.childIds));
     const seen = new Set<string>();
-    const visit = (node: BrowserNode, typed: boolean): void => {
+    const visit = (node: BrowserNode, typed: boolean, holder = node): void => {
       if (seen.has(node.id)) return;
       seen.add(node.id);
       const last = this.text.at(-1);
@@ -121,8 +121,9 @@ class PageReading {
       for (const id of node.childIds) {
         const child = byId.get(id);
         if (!child) continue;
-        this.parents.set(child.id, node);
-        visit(child, within);
+        // A node the tree itself does not have says nothing of how a key's pieces stand together.
+        this.parents.set(child.id, holder);
+        visit(child, within, child.added ? holder : child);
       }
     };
     for (const node of nodes) if (!children.has(node.id)) visit(node, false);
@@ -302,13 +303,15 @@ export class HiddenKeys {
     const page = new PageReading(nodes);
     const site = frameHost(addressOf(browser, entry));
     if (!site) return "no-site";
-    const rule = pageKeyRule(nodes);
+    const rule = pageKeyRule(nodes, [], browser.hiddenValues);
     const key = soleKeyIn(node.name, rule(node, node.name), page.touching(node));
     if (key === "none" && node.name !== raw[at]?.name) return "typed";
     if (typeof key === "string") return key;
     const piece = pieceShowing(page, node, rule, key.value);
     if (typeof piece === "string") return piece;
-    const hidden = new Map(keysHidden(nodes).nodes.map((one) => [one.id, one.name]));
+    const hidden = new Map(
+      keysHidden(nodes, [], browser.hiddenValues).nodes.map((one) => [one.id, one.name]),
+    );
     if (page.goesOn(piece.text, piece.key.line, hidden)) return "joined";
     const pieces: string[] = [];
     // In a list of codes the pieces just before one are other codes, bullets and Copy buttons.

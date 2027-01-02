@@ -47,6 +47,7 @@ import {
   eventType,
   holdingRecoverableAttempt,
   isFailedTurnEnd,
+  noSpaceFailure,
   preserveMeasuredUsage,
   rewriteTimedOutTurn,
 } from "./failedTurns";
@@ -354,6 +355,11 @@ export class PiRollingSession implements ModelSession {
       // the final failure through the owner's existing visible-error path instead.
       if (this.resending && isFailedTurnEnd(event)) {
         preserveMeasuredUsage(deliver, event);
+      } else if (
+        isFailedTurnEnd(event) &&
+        noSpaceFailure((event as { message?: unknown }).message)
+      ) {
+        // prompt() throws it: a failed turn would keep the refused words as heard, in no file.
       } else if (!(this.options.local && isFailedTurnEnd(event))) {
         // A local session keeps its own path: prompt() reads a length stop as unfinished.
         deliver(
@@ -417,6 +423,8 @@ export class PiRollingSession implements ModelSession {
         this.backToWhole(again);
         if (again) await this.send(text, parts);
       }
+      const refused = noSpaceFailure(this.lastReply());
+      if (refused) throw refused;
       if (this.options.local) this.checkLocalReply();
     } finally {
       this.resending = false;

@@ -319,6 +319,7 @@ Nutze für das erste Gerät jeden Computer, der deinen ersten Offizier steuert u
 Sind die Geheimnisse beim Start deines ersten Offiziers unter Linux noch gesperrt, erscheint in jedem Fenster eine Karte.
 Bis du sie entsperrst, kann die Crew gespeicherte Geheimnisse, Anmeldungen aus Integrationen sowie Google- und MCP-Schlüssel nicht nutzen.
 Bei GNOME Keyring gibst du das Schlüsselbund-Passwort auf der Karte ein, auch von einem anderen Computer aus.
+Auf einem Telefon oder Tablet drückst du **Entsperren** im Hinweis unter dem Nachrichtenfeld und gibst das Passwort dort ein.
 Bei KWallet oder KeePassXC entsperrst du den Speicher auf dem Linux-Computer selbst.
 Sobald sich die Geheimnisse öffnen, verschwindet die Karte aus allen Fenstern.
 
@@ -342,6 +343,8 @@ Eine Karte, die dich bittet, ein Geheimnis hinzuzufügen, zeigt denselben Schrit
 
 Lebt dein erster Offizier auf einem Linux-Computer ohne Bildschirm, kann sich die Abfrage des Geheimnisspeichers nirgends zeigen.
 Ist dieser Speicher GNOME Keyring, öffne **Einstellungen**, dann **Geheimnisse** auf dem Computer, von dem aus du deinen ersten Offizier steuerst: **Schlüsselbund einrichten** fragt zweimal nach einem neuen Schlüsselbund-Passwort, und **Entsperren** fragt nach dem Schlüsselbund-Passwort.
+Auf einem Telefon oder Tablet öffnest du **Einstellungen**, dann **Geheimnisfreigaben**: Dort wird nach demselben Passwort gefragt, oder du siehst die Zeile, die du auf dem Computer ausführst, wenn er keinen Geheimnisspeicher hat.
+Bevor das Passwort dein Telefon oder Tablet verlässt, prüft das Gerät, dass du es bist.
 Das Passwort geht einmal an den Computer ohne Bildschirm und wird nirgends aufbewahrt.
 Bei einem anderen Geheimnisspeicher sagt Geheimnisse, dass ihn nur der eigene Bildschirm dieses Computers öffnet.
 Hat dieser Computer ein funktionierendes TPM und noch keinen Schlüsselbund, nutzt Infinitary das TPM, und du musst keinen Schlüsselbund einrichten.

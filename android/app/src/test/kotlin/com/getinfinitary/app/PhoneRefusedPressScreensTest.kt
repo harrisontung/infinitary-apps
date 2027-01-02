@@ -6,6 +6,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertIsNotFocused
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -17,6 +18,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import com.getinfinitary.kit.PhoneCardRequest
 import com.getinfinitary.kit.PhoneContract
+import com.getinfinitary.kit.PhoneMessages
 import com.getinfinitary.kit.PhoneSession
 import com.getinfinitary.kit.PhoneSwipeDecideMotion
 import com.getinfinitary.kit.PhoneSwipeToDecide
@@ -68,6 +70,7 @@ class PhoneRefusedPressScreensTest : PhoneScreenFixture() {
         val session = fill(computer)
         val before = computer.invokes.size
         compose.onNodeWithTag("card-action-publish").performScrollTo().performClick()
+        undoRunsOut()
         until { asked(computer, PhoneCardRequest.`act`, before).isNotEmpty() }
         val act = asked(computer, PhoneCardRequest.`act`, before).single()
         assertEquals("The photo went with the choice", 1, act["args"].list[3]["images"].list.size)
@@ -79,10 +82,38 @@ class PhoneRefusedPressScreensTest : PhoneScreenFixture() {
         return session
     }
 
+    /** Presses Publish and hears `cards` while the press waits for Undo, then lets the wait run out: nothing goes. */
+    private fun dropped(cards: List<JsonElement>, says: String) {
+        val computer = StandInComputer()
+        val session = fill(computer)
+        val before = computer.invokes.size
+        compose.mainClock.autoAdvance = false
+        compose.onNodeWithTag("card-action-publish").performScrollTo().performClick()
+        compose.mainClock.advanceTimeBy(600)
+        compose.onNodeWithTag("swipe-undo").assertExists()
+        computer.frame("t" to "push", "seq" to 1, "channel" to "inf:cards", "payload" to JsonArray(cards))
+        until { session.cards.value.map { it.id to it.lifecycleId } == cards.map { it["id"].text to it["lifecycleId"].text } }
+        compose.mainClock.advanceTimeBy(600)
+        compose.onNodeWithTag("swipe-not-sent").assertTextEquals(says)
+        compose.mainClock.autoAdvance = true
+        undoRunsOut()
+        assertTrue("The dropped choice never went", asked(computer, PhoneCardRequest.`act`, before).isEmpty())
+    }
+
     private fun asked(computer: StandInComputer, request: PhoneCardRequest, from: Int) =
         computer.invokes.drop(from).filter { it["channel"].text == request.raw }
 
     private fun wordsIn(tag: String): String = compose.onNodeWithTag(tag).fetchSemanticsNode().config.getOrNull(SemanticsProperties.EditableText)?.text.orEmpty()
+
+    private val anew = JsonObject(chart.jsonObject + mapOf(
+        "title" to JsonPrimitive("Which harbour gets the chart?"), "lifecycleId" to JsonPrimitive("life-chart-2"), "offerId" to JsonPrimitive("offer-chart-2"),
+    ))
+
+    private fun theNewQuestionsFieldIsEmpty() {
+        compose.onNode(reply).performScrollTo()
+        assertEquals("", compose.onNode(reply).fetchSemanticsNode().config.getOrNull(SemanticsProperties.EditableText)?.text.orEmpty())
+        assertTrue("The old question's photo stays out of the new one's field", !showing("reply-photo-chip"))
+    }
 
     private fun theMessageBoxHoldsIt() {
         until { wordsIn("message-input") == said }
@@ -97,14 +128,9 @@ class PhoneRefusedPressScreensTest : PhoneScreenFixture() {
     }
 
     @Test fun aChoiceOnACardThatAsksSomethingNewNeverFillsItsField() {
-        val anew = JsonObject(chart.jsonObject + mapOf(
-            "title" to JsonPrimitive("Which harbour gets the chart?"), "lifecycleId" to JsonPrimitive("life-chart-2"), "offerId" to JsonPrimitive("offer-chart-2"),
-        ))
         refused(listOf(anew) + others)
         theMessageBoxHoldsIt()
-        compose.onNode(reply).performScrollTo()
-        assertEquals("", compose.onNode(reply).fetchSemanticsNode().config.getOrNull(SemanticsProperties.EditableText)?.text.orEmpty())
-        assertTrue("The old question's photo stays out of the new one's field", !showing("reply-photo-chip"))
+        theNewQuestionsFieldIsEmpty()
         picture("home-refused-asked-anew")
     }
 
@@ -114,6 +140,18 @@ class PhoneRefusedPressScreensTest : PhoneScreenFixture() {
         assertEquals(said, compose.onNode(reply).fetchSemanticsNode().config.getOrNull(SemanticsProperties.EditableText)?.text)
         assertEquals("", wordsIn("message-input"))
         assertTrue(!showing("photo-chip"))
+    }
+
+    /** A tapped choice waits 4 seconds for Undo too (#2904, #2781), and what it carries must not leave with its question. */
+    @Test fun aTappedChoiceWhoseCardLeavesWhileItWaitsGoesToTheMessageBoxUnsent() {
+        dropped(others, says = PhoneMessages.`phoneCardsSwipeNotSentClosed`())
+        theMessageBoxHoldsIt()
+    }
+
+    @Test fun aTappedChoiceWhoseCardAsksAnewWhileItWaitsNeverFillsItsField() {
+        dropped(listOf(anew) + others, says = PhoneMessages.`phoneCardsSwipeNotSentClosed`())
+        theMessageBoxHoldsIt()
+        theNewQuestionsFieldIsEmpty()
     }
 
     /** A thrown choice waits 4 seconds for Undo, and its question can leave before it is sent (docs/android.md, "Swipe to decide"). */

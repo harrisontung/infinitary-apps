@@ -13,7 +13,7 @@ import {
 import { offeringKey, parseOfferingKey } from "@shared/modelSlots";
 import { resetWhen } from "@shared/modelWhy";
 import type { ComputerMove } from "@shared/placement";
-import { providerEnters } from "@shared/providers";
+import { backendEnters, backendForProvider } from "@shared/providers";
 import { servedProviderOf } from "@shared/quota";
 import { leftBehindSaid, moveOutOfReachSaid } from "@shared/recordBar";
 import { RUNS_ON_THIS_MAC } from "@shared/repos";
@@ -91,6 +91,9 @@ type EligibilityHost = {
 
 /** `destinationRefusal`'s answer: a move refusal and its rehearsal kind. */
 export type DestinationRefusal = MoveRefusal & { kind: LandingRefusalKind };
+
+/** `landingRefusal`'s answer: `unanswered` when the destination did not answer what it runs. */
+export type ReadRefusal = LandingRefusal & { unanswered?: true };
 
 export class ComputerMoveEligibility {
   constructor(
@@ -378,8 +381,10 @@ export class ComputerMoveEligibility {
   private notEnteredHere(record: TaskRecord): DestinationRefusal | undefined {
     const runsIn = this.landsIn(record);
     const model = this.modelOfTask(record);
-    if (!runsIn || !model || providerEnters(servedProviderOf(model.provider))) return undefined;
-    return { kind: "placement", ...saidLine(notEntered(runsIn)) };
+    if (!runsIn || !model) return undefined;
+    const backend = backendForProvider(servedProviderOf(model.provider));
+    if (backendEnters(backend, runsIn)) return undefined;
+    return { kind: "placement", ...saidLine(notEntered(runsIn, backend)) };
   }
 
   /**
@@ -399,9 +404,9 @@ export class ComputerMoveEligibility {
     from: string,
     away?: { head: string },
     fresh = true,
-  ): Promise<LandingRefusal | undefined> {
+  ): Promise<ReadRefusal | undefined> {
     const known = await this.destinationRefusal(record, to, fresh);
-    if (known) return { kind: known.kind, text: known.text, said: known.said };
+    if (known) return known;
     // Its working copy, branch, account and conversation are here already.
     if (from === CLOUD) return undefined;
     const branch = record.branch || defaultTaskBranch(record.id);
@@ -576,6 +581,18 @@ export class ComputerMoveEligibility {
         return REVIEW_FINISHES;
       });
     return [...new Set(waits)].map((name) => said(name));
+  }
+
+  /**
+   * All a move still waits for is its destination, out of reach. One being
+   * updated comes back by itself, so its wait is no silence.
+   */
+  waitsForDestination(taskId: string): boolean {
+    const move = this.options.tasks.get(taskId)?.shape?.computer_move;
+    if (move?.phase !== "waiting" || heldHere(move.to) || this.host.beingUpdated(move.to))
+      return false;
+    if (this.options.machines?.ready(move.to, taskId) === true) return false;
+    return this.pauseWaits(taskId).length === 1;
   }
 
   /** `pauseWaits` in English, for the words the first mate reads. */

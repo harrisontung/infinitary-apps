@@ -39,7 +39,15 @@ import {
   WORK_POSTURE_MARKER,
   WORK_POSTURE_QUIET_MARKER,
 } from "./scenarios/backgroundPosture";
-import { cardLeave, cardReply, pager, showCard, shownCard, stageAtRest } from "./stack";
+import {
+  cardLeave,
+  cardReply,
+  expectNoCard,
+  pager,
+  showCard,
+  shownCard,
+  stageAtRest,
+} from "./stack";
 import { pressKey, pressWindowKey, runFromSearch } from "./windowKeys";
 
 /**
@@ -522,7 +530,7 @@ test("under focus the Conversation card and the strip keep to the focused projec
         .locator("[data-card-layer]")
         .getByRole("button", { name: "Not yet", exact: true })
         .click();
-      await expect(shownCard(page, labCard.title)).toHaveCount(0);
+      await expectNoCard(page, labCard.title);
       await waitForFirstmateIdle(page);
       await expect.poll(() => stripCards(page)).toEqual([labCard.id]);
     });

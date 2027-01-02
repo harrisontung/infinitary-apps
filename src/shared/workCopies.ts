@@ -31,6 +31,18 @@ export type BundledRef = z.infer<typeof bundledRefSchema>;
 export const readableRefSchema = z.enum(["branch", "kept", "move"]);
 export type ReadableRef = z.infer<typeof readableRefSchema>;
 
+/**
+ * The Git hooks that run in a working copy (`copy-hooks.md`): the events with
+ * a hook file Git would run there, leaving out hooks set by name in Git's
+ * settings (`hook.<name>.event`), and the folder the project's own settings name
+ * for them as written, when the copy has no such folder.
+ */
+export const copyHooksSchema = z.object({
+  names: z.array(z.string().max(64)).max(64),
+  missing: z.string().max(4096).optional(),
+});
+export type CopyHooks = z.infer<typeof copyHooksSchema>;
+
 /** How many former names of a checked-out branch one reading carries. */
 export const RENAMED_FROM_LIMIT = 32;
 

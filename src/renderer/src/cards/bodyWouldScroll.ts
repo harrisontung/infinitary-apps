@@ -1,4 +1,5 @@
 import { type RefObject, useLayoutEffect, useRef, useState } from "react";
+import { barRooms } from "../design/cards/phoneCard";
 
 /**
  * What each folding row of a card gives its body while it is folded, by the
@@ -92,6 +93,12 @@ function middleNeeds(middle: HTMLElement, body: HTMLElement): number {
     Number.parseFloat(style.marginTop) +
     Number.parseFloat(style.paddingTop) +
     Number.parseFloat(style.paddingBottom);
+  // A phone's body holds the whole card and stretches its last rows to its foot, where they
+  // stay while it scrolls, so their offsets say nothing: only what it scrolls does.
+  if (body.hasAttribute("data-card-whole")) {
+    const rooms = barRooms(body);
+    return above + body.scrollHeight - rooms.top - rooms.foot;
+  }
   const first = body.firstElementChild as HTMLElement | null;
   const last = body.lastElementChild as HTMLElement | null;
   if (!first || !last) return above + air;

@@ -25,6 +25,10 @@ import type { ClaudeSessionDeps } from "./claudeQueryCore";
  *   or their login shell (docs/claude-client.md, "What a person turned off").
  *   Without them a client would send what the person had turned off.
  *
+ * They never go as flag settings: the client library puts those on the
+ * client's command line, which other accounts on a shared Mac or Linux
+ * computer can list, and a proxy address can hold a password.
+ *
  * An organization's managed settings still win, since the client lays them
  * over its environment.
  */

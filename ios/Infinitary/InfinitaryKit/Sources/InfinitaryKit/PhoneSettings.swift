@@ -20,7 +20,8 @@ import Observation
     public private(set) var rule: PhoneRulePage?
     /// Whether every page has been asked for once, so Settings can show its rows together.
     public private(set) var read = false
-    /// What is changing now, by its row's id: that row's control waits for the computer's answer.
+    /// What only the computer can judge and is changing now, by its row's id: that row's control shows it working. A
+    /// press the page can draw is not here (`draws`).
     public private(set) var changing: Set<String> = []
     /// Why the last change did not go through, in the computer's words.
     public var problem: String?
@@ -29,6 +30,10 @@ import Observation
     @ObservationIgnored private let words: PhoneSettingsWords?
     /// The computer's answers as they came, by what was asked: the script reads them, never this phone.
     @ObservationIgnored private var answers: [Reading: PhoneJSON] = [:]
+    /// The presses drawn over those answers until a later one holds them.
+    @ObservationIgnored private var draws = PhoneSettingDraws<Reading>()
+    /// The last drawn press on each reading: the next waits for it, so the computer takes them in the order pressed.
+    @ObservationIgnored private var sending: [Reading: Task<Result<Void, any Error>, Never>] = [:]
     @ObservationIgnored private var usagePeriod: String
     @ObservationIgnored private var usageUnit: String
     @ObservationIgnored private var ruleID: String?
@@ -115,9 +120,10 @@ import Observation
 
     private func readAutomation() async {
         // The projects a rule names come with the list, so a rule's page names its project as it opens.
+        let begun = draws.tick()
         async let list = ask(.automations), names = ask(.automationProjects)
         let read = (await list, await names)
-        guard keep([(.automations, read.0)]) else {
+        guard keep([(.automations, read.0)], begun: begun) else {
             if !away { automation = nil; rule = nil }
             return
         }
@@ -127,7 +133,7 @@ import Observation
     }
 
     private func buildAutomation() {
-        guard let list = answers[.automations] else { return }
+        guard let list = shown(.automations) else { return }
         automation = page("automation", ["list": list, "home": .string(session.mac.name)], keeping: automation)
         buildRule()
     }
@@ -162,7 +168,7 @@ import Observation
     }
 
     private func savedRule(_ id: String) -> PhoneJSON? {
-        answers[.automations]?["rules"].list.first { $0["id"].text == id }
+        shown(.automations)?["rules"].list.first { $0["id"].text == id }
     }
 
     private func buildRule() {
@@ -177,11 +183,10 @@ import Observation
         ], keeping: rule?.id == ruleID ? rule : nil)
     }
 
-    /// Pause or Resume, as the computer's own button does.
+    /// Pause or Resume, as the computer's own button does, drawn at the tap.
     public func setRule(_ id: String, _ action: String) async {
-        await change(id) {
+        await press(.automations, PhoneSettingPresses.rule(id, action)) {
             _ = try await self.session.request(.automationState, args: [id, action], as: PhoneJSON.self)
-            await self.readAutomation()
         }
     }
 
@@ -194,9 +199,8 @@ import Observation
     }
 
     public func pauseAll() async {
-        await change("pause-all") {
+        await press(.automations, PhoneSettingPresses.pauseAll) {
             _ = try await self.session.request(.automationPauseAll, as: PhoneJSON.self)
-            await self.readAutomation()
         }
     }
 
@@ -244,11 +248,12 @@ import Observation
 
     private func readProjects() async {
         // The projects the repositories belong to come with them, so a project of several reads as one group.
+        let begun = draws.tick()
         async let repos = ask(.projects), folder = ask(.projectsFolder), names = ask(.automationProjects)
         async let accounts = ask(.accounts)
         let devices = await readDevices()
         let (own, place, groups) = (await repos, await folder, await names)
-        guard keep([(.repos, own)]) else {
+        guard keep([(.repos, own)], begun: begun) else {
             if !away { projects = nil }
             return
         }
@@ -260,7 +265,7 @@ import Observation
     }
 
     private func buildProjects() {
-        guard let repos = answers[.repos] else { return }
+        guard let repos = shown(.repos) else { return }
         projects = page("projects", [
             "repos": repos, "projects": answers[.names] ?? .array([]), "folder": answers[.folder]?["path"] ?? .null,
             "devices": answers[.devices] ?? .null, "accounts": answers[.projectAccounts] ?? .array([]),
@@ -268,11 +273,10 @@ import Observation
         ], keeping: projects)
     }
 
-    /// One standing choice of a project, saved through the computer's own project settings.
-    public func configure(_ id: String, _ patch: [String: Any]) async {
-        await change(id) {
-            _ = try await self.session.request(.projectConfigure, args: [id, patch], as: PhoneJSON.self)
-            await self.readProjects()
+    /// One standing choice of a project, drawn at the tap and saved through the computer's own project settings.
+    public func configure(_ id: String, _ patch: PhoneJSON) async {
+        await press(.repos, PhoneSettingPresses.project(id, patch)) {
+            _ = try await self.session.request(.projectConfigure, args: [id, try patch.foundation], as: PhoneJSON.self)
         }
     }
 
@@ -335,7 +339,7 @@ import Observation
 
     /// Keeps a page's own answers when every one came. One refused leaves the page unread; one out of reach leaves
     /// the last reading as it was.
-    private func keep(_ read: [(Reading, Answer)]) -> Bool {
+    private func keep(_ read: [(Reading, Answer)], begun: Int? = nil) -> Bool {
         away = false
         var values: [(Reading, PhoneJSON)] = []
         for (reading, answer) in read {
@@ -348,7 +352,11 @@ import Observation
             }
         }
         if away { return false }
-        for (reading, value) in values { answers[reading] = value }
+        for (reading, value) in values {
+            let taken = draws.read(reading, begun: begun ?? draws.tick(), value)
+            if taken.keep { answers[reading] = value }
+            if taken.unmade { problem = PhoneError.unconfirmed.localizedDescription }
+        }
         return true
     }
 
@@ -365,6 +373,46 @@ import Observation
         guard let words else { return nil }
         return (try? words.page(name, input, as: Page.self)) ?? last
     }
+
+    /// The computer's answer with the presses it does not hold yet drawn over it.
+    private func shown(_ reading: Reading) -> PhoneJSON? { answers[reading].map { draws.over($0, reading) } }
+
+    /// One press the page draws at the tap. A refusal takes it back with the computer's words; a lost answer leaves it
+    /// until a reading after it says whether the computer made it. One still waiting for the press before it when the
+    /// connection drops is refused: nothing is sent later.
+    private func press(_ reading: Reading, _ draw: @escaping PhoneSettingDraws<Reading>.Draw,
+                       _ send: @escaping @MainActor () async throws -> Void) async {
+        problem = session.canChange ? nil : session.changeRefusal
+        guard session.canChange else { return }
+        let id = draws.press(reading, draw), before = sending[reading], welcome = session.welcomes
+        build(reading)
+        let turn = Task { () -> Result<Void, any Error> in
+            _ = await before?.value
+            do {
+                guard self.session.canChange, self.session.welcomes == welcome else {
+                    throw PhoneError.refused(self.session.changeRefusal ?? PhoneMessages.phoneSessionOutOfReach(computer: self.session.mac.name))
+                }
+                try await send()
+                return .success(())
+            } catch { return .failure(error) }
+        }
+        sending[reading] = turn
+        switch await turn.value {
+        case .success: draws.answered(id)
+        case .failure(let error):
+            switch error {
+            case PhoneError.unconfirmed, is CancellationError: draws.lost(id)
+            default:
+                draws.refused(id)
+                problem = if case PhoneError.unavailable = error { session.changeRefusal ?? error.localizedDescription } else { error.localizedDescription }
+                build(reading)
+                return
+            }
+        }
+        await reading == .repos ? readProjects() : readAutomation()
+    }
+
+    private func build(_ reading: Reading) { reading == .repos ? buildProjects() : buildAutomation() }
 
     @discardableResult
     private func change(_ id: String, _ work: @escaping @MainActor () async throws -> Void) async -> Bool {

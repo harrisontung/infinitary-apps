@@ -60,6 +60,7 @@ export const Row = memo(function Row({
   startLabel,
   startReason = null,
   startBusy = false,
+  refusal,
   onStart,
   onFocusStart,
   onPin,
@@ -95,6 +96,8 @@ export const Row = memo(function Row({
   startReason?: string | null;
   /** A press on the Start waits for the app's answer. */
   startBusy?: boolean;
+  /** What the app answered the last press on its Start or pin with, until the row changes. */
+  refusal?: string | undefined;
   onStart?: (task: PanelTaskRow) => void;
   onFocusStart?: (start: HTMLElement, row: HTMLElement, task: PanelTaskRow) => void;
   /** The row's pin, on a panel that pins tasks and a row with a task behind it (`rowControlsOf`). */
@@ -178,8 +181,15 @@ export const Row = memo(function Row({
           </span>
         )}
       </span>
-      {waitLine !== undefined && <span data-now-queue-wait="">{waitLine}</span>}
-      {match && (
+      {refusal !== undefined ? (
+        // The refused press brought the row back from where it was drawn, away from the pointer.
+        <span data-now-queue-wait="" data-now-refusal="" role="alert">
+          {refusal}
+        </span>
+      ) : (
+        waitLine !== undefined && <span data-now-queue-wait="">{waitLine}</span>
+      )}
+      {match && refusal === undefined && (
         <span data-now-match="">
           {`${match.place}${FACT_GAP}`}
           <bdi>{match.snippet}</bdi>

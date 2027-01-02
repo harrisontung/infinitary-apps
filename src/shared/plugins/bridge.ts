@@ -197,6 +197,9 @@ export const FRAME_ASKS_EARLY_ATTRIBUTE = "data-inf-asks-early";
 export const FRAME_COPY_WORD_ATTRIBUTE = "data-inf-copy-word";
 export const FRAME_COPIED_WORD_ATTRIBUTE = "data-inf-copied-word";
 
+/** Where a frame's document carries the heading over words its card has no field for (./frameKeptScript.ts), in its own language. */
+export const FRAME_KEPT_WORDS_ATTRIBUTE = "data-inf-kept-heading";
+
 /**
  * Where a frame's document carries, as one JSON object in its own language,
  * the words the bridge draws on a Before and After pair (./frameCompareScript.ts):

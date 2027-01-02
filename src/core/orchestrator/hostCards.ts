@@ -936,13 +936,19 @@ export function firstmateQuietCard(body: string, turnId?: string): HostCard {
   );
 }
 
+/** A failure's words in a card's body, closed by the service's own reason as a task's line is (`feedServerReason`). */
+function withServerReason(line: string, reason: string | undefined): string {
+  return reason ? saidMark(said("feedServerReason", { line, reason })) : escapeHtml(line);
+}
+
 /**
  * The Firstmate failure card (the agent-down set, ruling D6): the turn
  * failed, so the host offers the one way out - Retry, a host effect. A
  * reply under it waits as a message on the first mate's inbox and is
  * answered in the thread once a turn runs.
  */
-export function firstmateFailureCard(body: string): HostCard {
+export function firstmateFailureCard(words: string, serverReason?: string): HostCard {
+  const body = serverReason ? `<p>${withServerReason(words, serverReason)}</p>` : words;
   return hostCard({
     id: FIRSTMATE_FAILURE_CARD_ID,
     title: FIRSTMATE_FAILURE_TITLE,
@@ -974,11 +980,13 @@ export function firstmateRefusedCard(input: {
   provider: string;
   /** The provider's own words, as the failure card shows them. */
   error: string;
+  /** The service's own reason beside `error` (`turn_failed`'s `serverReason`). */
+  serverReason?: string;
   /** The app itself refused what the model sent, so the card names the rule in place of the provider's words. */
   replyRefused?: ReplyRefused;
   other?: { provider: string; id: string; name: string };
 }): HostCard {
-  const { model, provider, error, replyRefused, other } = input;
+  const { model, provider, error, serverReason, replyRefused, other } = input;
   const problem = replyRefused && replyRuleSaid(replyRefused);
   const stopped = problem
     ? said("cardFirstmateReplyRefusedStopped", { model, problem })
@@ -998,7 +1006,7 @@ export function firstmateRefusedCard(input: {
     body: [
       `<p>${saidMark(stopped)}</p>`,
       `<p>${saidMark(way)}</p>`,
-      ...(problem ? [] : [`<p class="inf-muted">${escapeHtml(error)}</p>`]),
+      ...(problem ? [] : [`<p class="inf-muted">${withServerReason(error, serverReason)}</p>`]),
       cardWordsMark([move ?? settings, retry]),
     ].join(""),
     actions: [

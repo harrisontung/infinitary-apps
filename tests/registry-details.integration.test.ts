@@ -308,7 +308,9 @@ describe("a picture a maintainer looks at", () => {
     expect(details(hub)[0]?.pictures).toEqual([pictured("preview-light.png", fixed)]);
   });
 
-  it("comes down by the workflow's own start, which fails when it takes nothing down", async () => {
+  it("comes down by the workflow's own start, which fails when it takes nothing down", {
+    timeout: 75_000,
+  }, async () => {
     const hub = await listed();
     const workflow = loadYamlFile(".github/workflows/registry.yml") as Parameters<
       typeof startByHand

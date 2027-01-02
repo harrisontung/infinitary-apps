@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { delimiter, join } from "node:path";
@@ -227,6 +228,28 @@ describe.skipIf(windows)("a hook under sh", () => {
 
   it("lets the call go on when a later command answers", async () => {
     await expectWent(`${absent}; exit 0`);
+  });
+
+  it("stops the call for a line the shell cannot read, before or after it ran some of it", async () => {
+    for (const command of ["echo 'a", "echo (", "echo a\necho 'b"])
+      expect((await before(command)).stop, command).toMatchObject({ answer: "deny" });
+  });
+
+  // hookLine.bounded.test.ts has every line form; whether a shell ends on its last program's signal is the shell's own.
+  it("tells a program that ends on a signal from one that exits with the same number", async () => {
+    await expectWent("sh -c 'echo usage >&2; exit 129'", "usage");
+    const ends = "sh -c 'kill -9 $$'";
+    const { signal } = spawnSync("/bin/sh", ["-c", ends]);
+    const pre = await before(ends);
+    if (signal) expect(pre.stop?.words).toContain(`it ended on ${signal}`);
+    else expect(pre.stop).toBeUndefined();
+  });
+
+  it("starts the shell with the same line whatever the hook says", async () => {
+    const own = "ps -ww -o args= -p $$ >&2; exit 1";
+    const { notes } = await before(own);
+    expect(notes.join("\n")).toMatch(/sh -c infinitary_last=/);
+    expect((await before(`: other words\n${own}`)).notes).toEqual(notes);
   });
 
   // #480: on Linux a hook is a task's program, which the kernel's out-of-memory killer stops before the app.

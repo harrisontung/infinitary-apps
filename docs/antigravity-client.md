@@ -189,7 +189,13 @@ no copy or move carries it (`docs/devices.md`,
 Removing the account sends the program nothing and leaves its sign-in as it is.
 Pausing and resuming the account makes it active again (`pinOneActiveOnPause`), since there is no other to choose.
 Switching the program to another Google account waits until no Antigravity work runs: a running program refreshes its sign-in about hourly and can write the earlier account back (agy #1692), and the docs site says to stop that work first.
-On a Mac the system keyring is the login keychain, which several programs sharing one sign-in can race on (agy #1959, #2380); that risk is known and not handled here.
+On a Mac the system keyring is the login keychain, which several programs sharing one sign-in can race on (agy #1959, #2380), and any run can renew the sign-in's one-hour token.
+The app keeps one pair of its own runs apart,
+the pair it starts with nobody there:
+the schedule's allowance read and the offer check never run at the same time,
+whichever starts first (`AntigravityHome.apartFromOfferChecks`,
+#1789).
+The other runs can still meet, and that race is not handled here.
 
 A saved setup from a version with several accounts or folder sign-ins moves once, at start, before any allowance read or offer check (`settleAntigravityAccounts`, `src/core/antigravity/oneAccount.ts`, begun in `AntigravityHome.connect`).
 It keeps one account: the active one, else one already on the program's sign-in, else the oldest enabled one, else the oldest (`antigravityKeeper`).
@@ -250,7 +256,19 @@ A session it opened that offers a model the app runs hands those models to `Anti
 Any other answer (the protocol's sign-in error, the time limit, an exit, a malformed answer, or only Orchestrator models offered) keeps the offers and the tier in hand and logs once until its reason changes.
 The check never runs `agy acp --login`, `agy -p /usage` or `agy models`, opens no browser, reads no saved sign-in and records no cut-off: sessions and the person's press stay the only judges of the sign-in.
 It leaves a paused account and one with a `signed_out` cut-off alone, does nothing on a computer without the program or while the program's own sign-in runs, and checks one account at a time; a trigger while a pass runs joins that pass.
-The row's Check for new models (`AntigravityHome.checkAccount`, `docs/model-lists.md`, "Checking one account now") runs the same check for that one account now, whatever its age, after any pass already running, and answers how it ended for the row: checked, signed out (the protocol's sign-in error, or a `signed_out` cut-off), too slow, the program missing, busy while the sign-in runs, or failed.
+The row's Check for new models (`AntigravityHome.checkAccount`,
+`docs/model-lists.md`,
+"Checking one account now") runs the same check for that one account now,
+whatever its age,
+after any pass already running and any scheduled allowance read in progress,
+and answers how it ended for the row:
+checked,
+signed out (the protocol's sign-in error,
+or a `signed_out` cut-off),
+too slow,
+the program missing,
+busy while the sign-in runs,
+or failed.
 
 The program asks Google which models a sign-in may use, so the offer changes on Google's side whatever the program's version.
 The shipped list names the model choice of the program's recorded `session/new` answer, `tests/fixtures/antigravity/session-new.json`, and `antigravityHome.integration.test.ts` holds the list to that answer and runs a new account's first turn on it.
@@ -271,12 +289,38 @@ The board's effective level for a level's Auto (`effectiveReasoning`, `modelSlot
 ## The allowance
 
 The program's print-mode usage report, `agy -p /usage --output-format json --print-timeout 20s`, answers without starting a turn, spending any of the plan or leaving a conversation behind (`antigravityUsage.ts`).
-It runs every five minutes for the active account alone while any turn runs on the program, and once when a turn starts more than five minutes after the last reading (`AntigravityAllowance.onTurn`, fed by the session's `onTurn`).
+While any turn runs on the program it runs every five minutes for the active account alone,
+and once when a turn starts more than five minutes after the last reading (`AntigravityAllowance.onTurn`,
+fed by the session's `onTurn`).
 Other enabled signed-in Antigravity accounts are read only on the person's press—opening Settings → Intelligence (`inf:quota:opened`), pressing Refresh / Recheck allowance, or finishing a sign-in—and once when the active account runs out (`no_headroom`) so the switch card can name one with room, sequentially one `agy` process at a time.
-It never runs while no turn runs and nobody pressed, or for an account with a `signed_out` cut-off.
+With no turn running and nobody pressing,
+the active account is read on the schedule the sensor reads Claude and Codex on:
+at start,
+every five minutes,
+when a window gains focus after a minute and when the computer wakes (`QuotaService.scheduledListeners`,
+`AntigravityAllowance.onSchedule`),
+and at most once in five minutes,
+so Gemini's allowance is known again after it stops being picked.
+On a Mac that read first asks `agy --version` and goes on only when the answer names 1.6.1 or later (`AGY_OLDEST_UNATTENDED_MAC`):
+before it,
+one `agy usage` run renewing the sign-in could save the token twice at once and lose it (agy #2380),
+and a read every five minutes meets every hourly renewal with nobody there.
+Only a bare version counts, so a prerelease of 1.6.1 does not.
+With an older program, or one whose version cannot be read, the schedule reads nothing and every other read runs as before; a turn that joins a scheduled read keeps it.
+An account paused, switched away from or marked signed out while the version is asked is not read.
+Linux and Windows ask no version.
+A scheduled reading is laid over the last snapshot and its catalog without asking the other providers again,
+which the schedule has just done (`QuotaService.lay`,
+and the same on a computer that runs work).
+It waits while an offer check runs, and an offer check waits while it runs.
+A computer that runs work reads the same way on its own start and five-minute timer.
+It never runs for an account with a `signed_out` cut-off.
 It never reads the program's saved sign-in.
 A read starts nothing of the person's: the program starts every tool server its home's `~/.gemini/config/mcp_config.json` names, leaves them running after it exits, and in print mode opens Google's sign-in in the browser when its sign-in is missing or no longer works (#716, reproduced on `agy` 1.5.25).
-So each read runs in a home of the app's own, first runs the program's `agy usage --json`, which exits non-zero at once with no browser when the program has no usable sign-in, and runs the report only after that check exits 0.
+So each read runs in a home of the app's own,
+runs the program's `agy usage --json` ahead of the report (after the version question on a scheduled Mac read),
+which exits non-zero at once with no browser when the program has no usable sign-in,
+and runs the report only after that check exits 0.
 Both runs have the program's automatic update off (`AGY_CLI_DISABLE_AUTO_UPDATE=true`) and its account line hidden (`AGY_CLI_HIDE_ACCOUNT_INFO=true`), and set `HOME` (and `USERPROFILE` on Windows, since `agy` is a Go program), because neither `agy -p` nor `agy usage` takes `--gemini-dir`.
 A folder account's home is `<account>/home`, with `AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1`.
 A legacy terminal account's home is `usage-home` inside the account's folder, made afresh for each read and removed after it; its sign-in stays the Terminal's, in the login keychain, which macOS finds under the home folder, so on macOS that home's `Library/Keychains` links to the person's own (`prepareAntigravityReadHome`), and the link goes before the home is removed.

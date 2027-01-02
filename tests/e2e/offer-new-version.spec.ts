@@ -23,7 +23,7 @@ import {
 } from "./scenarios/changeSharedItems";
 import { cardTitles, shareItem } from "./scenarios/shareItem";
 import { startShareForge } from "./shareForge";
-import { crewCardReady, noteDone, showCard, shownCard, shownEntry } from "./stack";
+import { crewCardReady, expectNoCard, noteDone, showCard, shownCard, shownEntry } from "./stack";
 import { focusOn, pressKey, pressWindowKey, runFromSearch } from "./windowKeys";
 
 /**
@@ -206,7 +206,7 @@ test("the note of a finished change offers a new version of each shared item it 
     await expect(share(page, PANEL)).toBeEnabled();
     // The note's own key, which presses the card's first choice, beside an offer still open.
     await pressWindowKey(app, "1", ["meta"]);
-    await expect(shownCard(page, DATE_CHANGE.note)).toHaveCount(0);
+    await expectNoCard(page, DATE_CHANGE.note);
     expect(await openShares()).toEqual([]);
   });
 
@@ -310,7 +310,7 @@ test("the note of a finished change offers a new version of each shared item it 
   await test.step("Got it closes the note as it always did, and leaves the shares running", async () => {
     await showCard(page, SECONDS_CHANGE.note);
     await pressWindowKey(app, "1", ["meta"]);
-    await expect(shownCard(page, SECONDS_CHANGE.note)).toHaveCount(0);
+    await expectNoCard(page, SECONDS_CHANGE.note);
     expect((await openShares()).sort()).toEqual(["reading-desk: share", "tokyo-clock: share"]);
     expect(hub.pulls).toHaveLength(0);
   });

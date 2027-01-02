@@ -44,6 +44,7 @@ import { speedRuntime } from "./crewSpeed";
 export { PI_CONTROL_PROFILE } from "./controlProfile";
 
 import { createEventBashTool, type EventBashInput } from "./bashTool";
+import { cacheWarmingSetting } from "./cacheWarming";
 import { resendingWithoutThinking } from "./customCompactedThinking";
 import { fencedPiReadTools } from "./fencedTools";
 import { insidePiTools } from "./insideTools";
@@ -210,7 +211,7 @@ async function openOneShot(
   const sessionManager = SessionManager.inMemory(spec.cwd);
   const custom = Boolean(spec.model && isCustomApiProvider(spec.model.provider));
   const settingsManager = SettingsManager.inMemory({
-    ...(custom ? { cacheWarming: "off" as const } : {}),
+    ...cacheWarmingSetting(spec.model?.provider),
     // One bounded call: nothing rolls, so nothing compacts. The retries are
     // the spec's: an answer that has to be fought for is one the caller is
     // better off abstaining from.
@@ -283,7 +284,7 @@ async function openRolling(
   const sessionManager = await recordedSession(record, spec.cwd);
 
   const settingsManager = SettingsManager.inMemory({
-    ...(custom ? { cacheWarming: "off" as const } : {}),
+    ...cacheWarmingSetting(spec.model?.provider),
     compaction: {
       enabled: true,
       ...(local ? { reserveTokens: LOCAL_CONTEXT_RESERVE, keepRecentTokens: 4096 } : {}),
@@ -381,7 +382,7 @@ async function openCoding(
 
   const custom = Boolean(spec.model && isCustomApiProvider(spec.model.provider));
   const settingsManager = SettingsManager.inMemory({
-    ...(custom ? { cacheWarming: "off" as const } : {}),
+    ...cacheWarmingSetting(spec.model?.provider),
     compaction: { enabled: true },
     retry: {
       enabled: !custom,

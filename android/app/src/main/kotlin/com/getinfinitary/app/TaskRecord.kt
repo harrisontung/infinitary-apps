@@ -114,6 +114,7 @@ import com.getinfinitary.kit.PhoneTask
 import com.getinfinitary.kit.PhoneTaskFacts
 import com.getinfinitary.kit.PhoneTaskList
 import com.getinfinitary.kit.TaskEnding
+import com.getinfinitary.kit.press
 import com.getinfinitary.kit.sending
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonArray
@@ -143,7 +144,8 @@ fun TaskRecord(session: PhoneSession, id: String, focus: ProjectFocus, onClose: 
     LaunchedEffect(id) { opened = id }
     DisposableEffect(opened) {
         shows(opened)
-        onDispose { shows(null) }
+        session.recordOpened(opened)
+        onDispose { shows(null); session.recordClosed(opened) }
     }
     val listed = board?.tasks?.firstOrNull { it.id == opened }
     var detail by remember(opened) { mutableStateOf<PhoneTask?>(null) }
@@ -228,14 +230,18 @@ fun TaskRecord(session: PhoneSession, id: String, focus: ProjectFocus, onClose: 
         }
     }
 
-    // A move the phone draws no intent for: Start again, Drop task and Show the card wait on the computer's answer.
-    fun run(op: String, args: List<JsonElement>, then: suspend () -> Unit = {}) {
+    // A move from the bar. The record shows it at the tap; Start again and Show the card are the computer's to judge, so
+    // their button shows it working until the answer.
+    fun run(op: String, review: JsonElement? = null, control: String = op, then: suspend () -> Unit = {}) {
+        val shownTask = task ?: return
         if (busy != null || !session.canChange) return
+        val args = listOfNotNull(JsonPrimitive(shownTask.id), JsonPrimitive(op), review)
+        session.press(op, shownTask)?.let { press -> dropping = false; change(press, args, control); return }
         busy = op; problem = null
         scope.launch {
             try {
                 val answer = PhoneAnswer.read(session.change(PhoneRequest.`run`, args))
-                if (answer.ok) { dropping = false; then() } else problem = answer.text ?: PhoneMessages.`phoneTaskChangeRefused`(`computer` = session.mac.value.name)
+                if (answer.ok) then() else problem = answer.text ?: PhoneMessages.`phoneTaskChangeRefused`(`computer` = session.mac.value.name)
             } catch (error: CancellationException) { throw error } catch (error: Exception) { problem = error.message }
             finally { busy = null }
             refresh(false)
@@ -257,10 +263,14 @@ fun TaskRecord(session: PhoneSession, id: String, focus: ProjectFocus, onClose: 
         val live = liveCards.firstOrNull { it.id == id }
         // A card away for its critique or advice is open but off the stack: the computer brings it forward first.
         if (live?.comesForward(session.taskBoard.value) == true) {
-            if (session.canChange) scope.launch { if (attempt { session.bringForward(id) }.isSuccess) session.show(id) }
+            scope.launch { if (attempt { session.bringForward(id) }.isSuccess) session.show(id) }
             return
         }
-        if (live?.minimized == true) scope.launch { attempt { session.bringBack(id) } }
+        if (live?.minimized == true) {
+            scope.launch { attempt { session.bringBack(id) } }
+            // Out of reach the session refuses that in words, which show in this record.
+            if (!session.canChange) return
+        }
         session.show(id)
     }
 
@@ -369,35 +379,28 @@ fun TaskRecord(session: PhoneSession, id: String, focus: ProjectFocus, onClose: 
                         cancelDrop = { dropping = false },
                         askStart = { askedStart = it },
                         confirmDrop = { end ->
-                            val args = mutableListOf<JsonElement>(JsonPrimitive(task.id), JsonPrimitive(end.raw))
-                            task.dropEffects?.takeIf { end == PhoneRecord.End.dropTask }?.let { effects ->
-                                args += JsonObject(mapOf(
-                                    "parts" to JsonArray(effects.parts.map { JsonPrimitive(it.key) }),
-                                    "waiting" to JsonArray(effects.waiting.map { JsonPrimitive(it.key) }),
-                                    "underway" to JsonArray(effects.underway.map { JsonPrimitive(it.key) }),
+                            val effects = task.dropEffects?.takeIf { end == PhoneRecord.End.dropTask }
+                            run(end.raw, control = "drop-confirm", review = effects?.let {
+                                JsonObject(mapOf(
+                                    "parts" to JsonArray(it.parts.map { part -> JsonPrimitive(part.key) }),
+                                    "waiting" to JsonArray(it.waiting.map { one -> JsonPrimitive(one.key) }),
+                                    "underway" to JsonArray(it.underway.map { one -> JsonPrimitive(one.key) }),
                                 ))
-                            }
-                            run(end.raw, args)
+                            })
                         },
-                        dismiss = {
-                            change(PhoneIntent.Kind.Finish(task.id, TaskEnding.DismissQuestion), listOf(JsonPrimitive(task.id), JsonPrimitive(TaskEnding.DismissQuestion.raw)), "dismiss-question")
-                        },
+                        dismiss = { run(TaskEnding.DismissQuestion.raw) },
                         next = { next ->
                             when (next) {
                                 PhoneRecord.Next.starting -> {}
-                                PhoneRecord.Next.showCard -> run("show-card", listOf(JsonPrimitive(task.id), JsonPrimitive("show-card"))) {
+                                PhoneRecord.Next.showCard -> run("show-card") {
                                     val card = attempt { PhoneTask.read(session.readDetail(task.id)).waitingCardId }.getOrNull() ?: task.waitingCardId ?: task.awayCardId
                                     if (card != null) { session.show(card); onClose() } else problem = PhoneMessages.`phoneRecordShowCardRefused`(`computer` = session.mac.value.name)
                                 }
-                                PhoneRecord.Next.answerDone -> change(
-                                    PhoneIntent.Kind.Finish(task.id, TaskEnding.AnswerDone),
-                                    listOf(JsonPrimitive(task.id), JsonPrimitive(TaskEnding.AnswerDone.raw)), "record-answer-done",
-                                )
-                                PhoneRecord.Next.startAgain -> run("start-again", listOf(JsonPrimitive(task.id), JsonPrimitive("start-again")))
+                                PhoneRecord.Next.answerDone -> run(TaskEnding.AnswerDone.raw, control = "record-answer-done")
+                                PhoneRecord.Next.startAgain -> run("start-again")
                                 else -> {
                                     askedStart = null
-                                    val move = next.move ?: "start-task"
-                                    change(PhoneIntent.Kind.Start(task.id, move), listOf(JsonPrimitive(task.id), JsonPrimitive(move)), move)
+                                    run(next.move ?: "start-task")
                                 }
                             }
                         },
@@ -730,6 +733,7 @@ private fun Keys(keys: List<String>, tag: String, open: (String) -> Unit) {
 private fun CardsContent(session: PhoneSession, task: PhoneTask, now: Double, show: (String) -> Unit) {
     val palette = LocalPalette.current
     val cards by session.cards.collectAsState()
+    val bringing by session.bringing.collectAsState()
     Column(verticalArrangement = Arrangement.spacedBy(PhoneTheme.space2)) {
         for (row in task.cards.orEmpty()) {
             val live = cards.firstOrNull { it.id == row.id }
@@ -747,6 +751,10 @@ private fun CardsContent(session: PhoneSession, task: PhoneTask, now: Double, sh
                 Spacer(Modifier.width(PhoneTheme.space3))
                 Text(row.title, style = PhoneFonts.callout.ownDirectionFromLeading(), color = palette.text, modifier = Modifier.weight(1f))
                 Spacer(Modifier.width(PhoneTheme.space2))
+                if (row.id in bringing) {
+                    WorkingMark()
+                    Spacer(Modifier.width(PhoneTheme.space2))
+                }
                 Text(
                     when {
                         row.state != "open" -> PhoneMessages.`phoneRecordCardEnded`(
@@ -1112,9 +1120,8 @@ internal fun RecordBar(
                 PhoneRecord.Next.startAgain -> "start-again"
                 else -> step.move ?: "start-task"
             }
-            val label = if (busy == tag) PhoneMessages.`phoneCommonSendingEllipsis`() else step.label
             PhoneButton(
-                label, primary = true, tag = tag,
+                step.label, primary = true, tag = tag, working = busy == tag,
                 enabled = busy == null && canChange && step != PhoneRecord.Next.starting && !(bar.blocked && step in BLOCKED_STEPS),
             ) { if (step == PhoneRecord.Next.startAnyway) askStart(task.queueWait?.startNow) else next(step) }
         }

@@ -25,6 +25,7 @@
   "refuseNoCardIsShownOrPutAside": "Không có thẻ nào đang hiển thị hoặc được gác lại",
   "refuseNoCardThreadIsReadAboveIts": "Không có chuỗi trao đổi nào của thẻ đang được xem phía trên tin nhắn mới nhất",
   "refuseNoCardsAreOpen": "Không có thẻ nào đang mở",
+  "refuseNoChoiceToUndo": "Không có lựa chọn nào đang chờ gửi",
   "refuseNoMessageToRevert": "Không có tin nhắn nào để hoàn tác: tin nhắn đã quá một phút hoặc đã được hoàn tác rồi",
   "refuseNoOtherCardIsNew": "Không có thẻ mới nào khác",
   "refuseNoPageToPointAt": "Không có trang nào đang hiển thị để chỉ vào",

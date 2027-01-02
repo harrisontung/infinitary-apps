@@ -1,0 +1,11 @@
+reviewed ar/cards-and-decisions.md #choose-which-yes read=22168e8145131511 lines=851334cd,6735d01f,0f5ea6fc
+reviewed de/cards-and-decisions.md #choose-which-yes read=22168e8145131511 lines=851334cd,6735d01f,0f5ea6fc
+reviewed es/cards-and-decisions.md #choose-which-yes read=22168e8145131511 lines=851334cd,6735d01f,0f5ea6fc
+reviewed fr/cards-and-decisions.md #choose-which-yes read=22168e8145131511 lines=851334cd,6735d01f,0f5ea6fc
+reviewed ja/cards-and-decisions.md #choose-which-yes read=22168e8145131511 lines=851334cd,6735d01f,0f5ea6fc
+reviewed ko/cards-and-decisions.md #choose-which-yes read=22168e8145131511 lines=851334cd,6735d01f,0f5ea6fc
+reviewed pt-br/cards-and-decisions.md #choose-which-yes read=22168e8145131511 lines=851334cd,6735d01f,0f5ea6fc
+reviewed ru/cards-and-decisions.md #choose-which-yes read=22168e8145131511 lines=851334cd,6735d01f,0f5ea6fc
+reviewed vi/cards-and-decisions.md #choose-which-yes read=22168e8145131511 lines=851334cd,6735d01f,0f5ea6fc
+reviewed zh-hans/cards-and-decisions.md #choose-which-yes read=22168e8145131511 lines=851334cd,6735d01f,0f5ea6fc
+reviewed zh-hant/cards-and-decisions.md #choose-which-yes read=22168e8145131511 lines=851334cd,6735d01f,0f5ea6fc

@@ -57,7 +57,8 @@ final class PhoneSceneTouchView: UIView, UIGestureRecognizerDelegate {
         let frame = drawn
         let glyphs = frame.glyphs.map { glyph -> (Target, Int) in
             let computer = roster.computers.first { $0.id == glyph.group }
-            let words = computer.map { PhoneSceneRoster.words(glyph.task, computer: $0) } ?? glyph.task.state
+            let state = computer.map { PhoneSceneRoster.words(glyph.task, computer: $0) } ?? glyph.task.state
+            let words = [state, glyph.task.moveWords(home: roster.homeName)].compactMap { $0 }.joined(separator: ", ")
             return (Target(id: glyph.task.id, task: glyph.task, computer: glyph.group, point: shifted(glyph.point),
                            label: glyph.task.key + ", " + glyph.task.title, words: words), roster.order[glyph.task.id] ?? roster.tasks.count)
         }

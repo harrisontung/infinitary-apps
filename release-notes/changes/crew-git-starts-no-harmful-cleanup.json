@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "id": "crew-git-starts-no-harmful-cleanup",
+      "kind": "fix",
+      "area": "projects",
+      "title": "A crewmate's commit or push no longer sets off a Git cleanup that can delete your work",
+      "body": "After a commit, or after a push into a folder, Git can start tidying that project's files by itself. If a git gc or git repack was running there, commits not packed yet could be lost. Git a crewmate runs no longer starts that, nor does a push Infinitary makes to a project whose origin is a folder, or into a container's copy of the work. Infinitary packs the project and that folder itself instead, and removes a file only once a finished pack holds it.",
+      "noPicture": "Nothing on screen changes: this happens inside a project's Git folder.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

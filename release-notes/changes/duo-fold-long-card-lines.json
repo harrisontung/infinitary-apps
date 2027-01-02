@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "duo-fold-long-card-lines",
+      "reason": "Test-only: the long card the iPhone Duo fold test maximizes has lines that wrap again, so it is taller than the screen; no app behavior changes."
+    }
+  ]
+}

@@ -5,6 +5,7 @@ import { SaidError } from "@shared/i18n/saidError";
 import type { RepoView } from "@shared/repos";
 import { defaultBranchName, isAncestor, resolveCommit } from "./changeReading";
 import { configMatching, git, taskRemoteName, withWorktreeFiles } from "./git";
+import { CLONE_REFS } from "./workspaceRefs";
 
 /**
  * A task's branch (docs/architecture.md, "A task's branch"): how a new one
@@ -412,6 +413,32 @@ export async function taskBranches(repoDir: string): Promise<{ branch: string; t
   if (heads === undefined) return [];
   const settings = await configMatching(repoDir, TASK_MARKS).catch(() => new Map());
   return taskBranchesAmong(heads, settings);
+}
+
+/**
+ * What a repository holds of each task's work: its branch, and the commits
+ * its own clone brought home off it (`cloneRefPrefix`). Unlike
+ * `taskBranches`, throws when git cannot list them.
+ */
+export async function taskWorkIn(
+  repoDir: string,
+): Promise<Map<string, { branch: string; tips: string[] }>> {
+  const strays = await git(repoDir, ["for-each-ref", "--format=%(refname)", CLONE_REFS]);
+  const branches = taskBranchesAmong(
+    await headsIn(repoDir),
+    await configMatching(repoDir, TASK_MARKS),
+  );
+  const found = new Map<string, { branch: string; tips: string[] }>();
+  for (const { taskId, branch } of branches) {
+    const tips = [...(found.get(taskId)?.tips ?? []), `refs/heads/${branch}`];
+    found.set(taskId, { branch, tips });
+  }
+  for (const ref of strays.split("\n").filter(Boolean)) {
+    const taskId = ref.slice(CLONE_REFS.length).split("/")[0] ?? "";
+    const work = found.get(taskId) ?? { branch: "", tips: [] };
+    found.set(taskId, { ...work, tips: [...work.tips, ref] });
+  }
+  return found;
 }
 
 const headsIn = (repoDir: string, limitMs?: number): Promise<string> =>

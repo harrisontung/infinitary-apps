@@ -561,4 +561,38 @@ Ran the meter's unit tests three times\\.`);
     // The pull request template the copy left alone still draws the approved words.
     expect(section?.markdown).toContain("**Formal verification** · 1 rule that must always hold");
   });
+
+  // INF-22150's approved plan, part story-limits: the runbook states what its section is refused for.
+  it("take exactly what the runbook's text says of bound, breaks, unknown and conditions", () => {
+    const told = readFileSync(join(ROOT, "crew.md"), "utf8");
+    const stated = (words: RegExp) => (words.exec(told) ?? []).slice(1).map(Number);
+    const taken = (value: (count: number) => object) => {
+      const counts = Array.from({ length: 300 }, (_, count) => count).filter(
+        (count) =>
+          lookup("formal-verification")?.schema.safeParse({
+            rules: [
+              {
+                rule: "r",
+                method: "bounded",
+                bound: "b",
+                breaks: ["b"],
+                unknown: ["u"],
+                ...value(count),
+              },
+            ],
+          }).success,
+      );
+      return [counts[0], counts.at(-1)];
+    };
+    const list = (field: string) => taken((count) => ({ [field]: Array(count).fill("x") }));
+    const [bound] = stated(/bounded or spec with bound \(at most (\d+) characters\)/);
+    for (const method of ["bounded", "spec"])
+      expect(
+        taken((count) => ({ method, bound: "x".repeat(count) })),
+        method,
+      ).toEqual([1, bound]);
+    expect(stated(/; breaks, [^;]*, (\d+) to (\d+);/)).toEqual(list("breaks"));
+    expect(stated(/; unknown, (\d+) to (\d+) lines/)).toEqual(list("unknown"));
+    expect(stated(/conditions \((\d+) to (\d+)\)/)).toEqual(list("conditions"));
+  });
 });

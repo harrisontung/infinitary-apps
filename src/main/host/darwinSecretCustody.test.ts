@@ -157,6 +157,9 @@ describe("macOS Keychain custody", () => {
     [-25293, "locked"],
     [-128, "locked"],
     [-60008, "locked"],
+    // A damaged copy of the app, on an item open to every program.
+    [-67030, "locked"],
+    [-67061, "locked"],
     [-25291, "unavailable"],
     [-34018, "unavailable"],
   ] as const)("reports OSStatus %i as %s, for reads and writes alike", async (status, kind) => {

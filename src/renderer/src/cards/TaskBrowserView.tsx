@@ -53,6 +53,7 @@ import { CardSizeContext } from "../design/cards/CardSize";
 import { CARD_MAX_HEIGHT, cardFloor } from "../design/cards/ResponseCard";
 import { thisDesktop } from "../design/core/desktop";
 import { useOverflowTitle } from "../design/core/overflowTitle";
+import { WorkingMark } from "../design/core/WorkingMark";
 import { useConnectionNoticeCovers } from "../devices/RemoteControl";
 import {
   browserShownThereWords,
@@ -70,6 +71,7 @@ import {
   usePagePointAt,
   type WatchedPage,
 } from "./BrowserPointAt";
+import { askBrowser, browserShows, sayBrowserRefusal, useBrowserAsks } from "./browserAsks";
 import { CrewmateView } from "./CrewmateView";
 import { pageQueue } from "./markedPictures";
 import { RecordPaneChrome } from "./RecordPaneChrome";
@@ -751,9 +753,12 @@ export function TaskBrowserView({
   /** How many times the record's read failed since it last answered. */
   const [failures, setFailures] = useState(0);
   const [fit, setFit] = useState(true);
-  /** Why Open again could not open one now; cleared by the next try. */
-  const [refusal, setRefusal] = useState<string | null>(null);
-  const [opening, setOpening] = useState(false);
+  const { opening, working, refusal } = useBrowserAsks(taskId);
+  const setRefusal = useCallback(
+    (words: string | null) => sayBrowserRefusal(taskId, words),
+    [taskId],
+  );
+  useEffect(() => () => setRefusal(null), [setRefusal]);
   const [saveWarning, setSaveWarning] = useState<string | null>(null);
   /** The rule the captain picked for the shown site, by the site it was picked for. */
   const [ruleFor, setRuleFor] = useState<{ key: string; automatic: boolean } | null>(null);
@@ -834,15 +839,14 @@ export function TaskBrowserView({
   const takesKeys = captain && offWords === null && !point.on;
   const input = useCaptainInput(taskId, takesKeys);
   useHandedOverFocus(taskId, fact, takesKeys, input.ref);
-  // A refusal belongs to the state it answered.
   const factState = fact?.state;
-  useEffect(() => {
-    if (factState !== undefined) setRefusal(null);
-  }, [factState]);
-  // A refused move belongs to the page it was refused on.
   const factUrl = fact?.state === "open" ? fact.url : undefined;
+  // A refusal belongs to the state, and the page, it was refused on.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a fact that names the same state and page moves nothing.
   useEffect(() => {
-    if (factUrl !== undefined) setRefusal(null);
+    if (fact) browserShows(taskId, fact);
+  }, [taskId, factState, factUrl]);
+  useEffect(() => {
     setAddressRefusal((now) =>
       now?.typed !== undefined && factUrl !== undefined && onTypedHttps(now.typed, factUrl)
         ? now
@@ -1016,18 +1020,8 @@ export function TaskBrowserView({
     const stopped = fact?.state === "stopped" ? fact : null;
     const words = there ?? (stopped ? stopViewWords(stopped) : null);
     const again = there === null && stopped !== null && canOpenAgain(stopped);
-    const openAgain = async () => {
-      setOpening(true);
-      setRefusal(null);
-      try {
-        const result = await window.infinitary.browser.reopen(taskId);
-        if (!result.ok) setRefusal(result.text);
-      } catch {
-        setRefusal(m.cardBrowserOpenFailed({ place: place.This }));
-      } finally {
-        setOpening(false);
-      }
-    };
+    const openAgain = () =>
+      askBrowser(taskId, "opening", () => window.infinitary.browser.reopen(taskId));
     return (
       <section
         ref={room}
@@ -1053,7 +1047,11 @@ export function TaskBrowserView({
             textAlign: "center",
           }}
         >
-          <div style={{ color: "var(--fg-1)", fontSize: "var(--text-base)", fontWeight: 500 }}>
+          <div
+            key={refusal === null ? "state" : "refusal"}
+            role={refusal === null ? undefined : "alert"}
+            style={{ color: "var(--fg-1)", fontSize: "var(--text-base)", fontWeight: 500 }}
+          >
             {refusal ??
               words?.lead ??
               (detail || failures > 0 ? m.cardBrowserNone({ place: place.this }) : "")}
@@ -1093,10 +1091,7 @@ export function TaskBrowserView({
     fact.session !== undefined && fact.generation !== undefined
       ? { session: fact.session, generation: fact.generation }
       : null;
-  const stop = async () => {
-    const result = await window.infinitary.browser.stop(taskId).catch(() => null);
-    if (result && !result.ok) setRefusal(result.text);
-  };
+  const stop = () => askBrowser(taskId, "working", () => window.infinitary.browser.stop(taskId));
   const handOver = async (which: "take" | "return") => {
     if (!handle) return;
     setMoving(which);
@@ -1145,16 +1140,12 @@ export function TaskBrowserView({
     ) : captain ? (
       <IconButton
         label={label}
-        onClick={() => {
-          setRefusal(null);
-          // A move the browser refused - one that would send a form again - says why.
-          void window.infinitary.browser
-            .input(taskId, { kind: "go", go })
-            .then((result) => {
-              if (!result.ok) setRefusal(result.text);
-            })
-            .catch(() => undefined);
-        }}
+        // A move the browser refused - one that would send a form again - says why.
+        onClick={() =>
+          void askBrowser(taskId, "working", () =>
+            window.infinitary.browser.input(taskId, { kind: "go", go }),
+          )
+        }
         style={{ flexShrink: 0 }}
       >
         {glyph}
@@ -1441,6 +1432,7 @@ export function TaskBrowserView({
             {pointOffered && (
               <PagePointAtButton point={point} site={fact.site} off={offWords ?? undefined} />
             )}
+            {working && <WorkingMark />}
             <RowMenu
               label={m.cardBrowserMore()}
               word={m.cardBrowserMore()}

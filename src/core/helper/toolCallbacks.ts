@@ -93,6 +93,8 @@ const REVIEW_WINDOW_READS = contractChange("review-window-reads");
 /** A tasks query's `side_effect` filter reaches a home only once it reads it. */
 const TASKS_SIDE_EFFECT = contractChange("tasks-side-effect");
 const TASKS_BATCHES = contractChange("tasks-batches");
+/** A `tasks` read is answered in its words only by a home that shortens it (`read-tasks.md`). */
+const READ_TASKS = contractChange("read-tasks");
 /** A follow-up's markers and a tasks query's marker finds reach a home only once it keeps them. */
 const TASK_MARKERS = contractChange("task-markers");
 /** A reword of a waiting write (`github-write-replaces.md`). */
@@ -390,6 +392,10 @@ export function toolCallbacks(
           asks.log(`a refused card was not recorded: ${messageOf(error)}`),
         );
     },
+    onReadTasks: (read, signal) =>
+      listsChange(options.homeChanges?.() ?? null, READ_TASKS)
+        ? forwarded.onReadTasks?.(read, signal)
+        : undefined,
     onQueryTasks: (input, signal) => {
       // An older home drops the tag filter and would answer any tag's name as first_tag.
       if (input.tag !== undefined && !listsChange(options.homeChanges?.() ?? null, TASKS_TAG))

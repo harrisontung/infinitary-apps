@@ -1,4 +1,4 @@
-/* Set me up on another computer, from the welcome screen (design skill
+/* Setting a first mate up on another computer, from any window (design skill
    components/devices/SetUpThere): the seven steps in a list, each with its
    dot, its name and what it found. */
 
@@ -40,4 +40,17 @@
 
 .fm-home-address {
   font-family: var(--font-mono);
+}
+
+/* Which of the two it is: the other form, one press away with what was typed. */
+.fm-join-other {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  margin-top: var(--space-3);
+}
+
+.fm-join-other .fm-join-sub {
+  margin: 0;
 }

@@ -1,6 +1,7 @@
 import { currentCheckStatus } from "@shared/checkSnapshot";
 import { CONTRIBUTION_MERGE_REFUSAL } from "@shared/contributions";
 import { forgeOf, hasChangeRequests } from "@shared/forge";
+import { pullIsTheirs } from "@shared/forgeAccounts";
 import { overridePasses, softHoldWords } from "@shared/holds";
 import { englishOf, type Said, said, saidPart, saidPartSchema } from "@shared/i18n/said";
 import {
@@ -41,7 +42,7 @@ import { mergeResult } from "../storage/mergeReceipt";
 import type { QueueApprovalRemoval, TaskRecord } from "../storage/taskRecords";
 import type { SettleRefusal } from "../tasks/taskGraph";
 import { batchChange, stackedOn, tryEarly } from "./batchEntry";
-import { batchPlaceAttempt, heldInLine } from "./batchPlaceAttempt";
+import { batchPlaceAttempt, heldInLine, waitsItsTurn } from "./batchPlaceAttempt";
 import { branchCheckTarget } from "./branchCheckException";
 import type { ChangeChecks } from "./changeChecks";
 import {
@@ -89,7 +90,7 @@ import {
   savedRequestAtRepo,
 } from "./publicationRepo";
 import { carryPassedReview, taskChangeReader } from "./reviewCarry";
-import { sendForReview } from "./reviewDraftSend";
+import { clickPassesReview, sendForReview } from "./reviewDraftSend";
 import { taskContributesUpstream } from "./workShape";
 
 export {
@@ -316,9 +317,9 @@ export class ChangeMerge {
   ): Promise<MergeAttempt> {
     const batched = await this.mergeInBatch(taskId, guard, boundary);
     if (batched) return batched;
-    // A reviewed outside pull request its review put in the next batch reads its place there.
+    // A reviewed pull request its review put in the next batch reads its place there.
     const target = this.options.tasks.get(taskId)?.delivery?.checkTarget;
-    if (target?.batch && isForkReview(target)) {
+    if (target?.batch) {
       if (!guard)
         return {
           ok: false,
@@ -534,7 +535,8 @@ export class ChangeMerge {
       }
       // A merge the host runs on the captain's kept approval goes only where
       // the host itself says the change may merge now: the app never leans on
-      // a sign-in that could bypass the branch's rules (FI3-304 section 4).
+      // a sign-in that could bypass the branch's rules (FI3-304 section 4),
+      // but for the one click `clickPassesReview` names.
       // Guidance is read after the carry, so a newer word during that wait
       // still stops the merge.
       // A host whose merge names no version is read this way on every merge,
@@ -564,6 +566,7 @@ export class ChangeMerge {
           pull,
           { head, ...(guard?.withoutApproval ? { withoutApproval: true } : {}) },
           kept,
+          clickPassesReview(this.options.tasks.get(taskId)?.delivery?.reviewDraft, guard, head),
         );
         if (held) return held;
       }
@@ -605,10 +608,10 @@ export class ChangeMerge {
           assertBranchStoryAddress(destination, this.context.approvedOrigin(taskId));
         }
       }
-      if (fork?.batch && guard) {
+      if (target?.batch && target.branch === change.branch && guard) {
         const lined = await this.outsideInLine(
           taskId,
-          fork,
+          target,
           forge,
           publishedChange,
           guard,
@@ -885,6 +888,8 @@ export class ChangeMerge {
       const stacked = await stackedOn(located, change);
       const held = guard.held?.();
       if (held) return guidanceOutcome(held);
+      const turn = waitsItsTurn(batches.placeOf(repo.id, taskId), undefined);
+      if (turn) return turn;
       // The settle's own last look follows the approval's, as before a merge
       // request, so the decisions hold stops a merge the captain did not
       // click before its change goes in line.
@@ -943,7 +948,7 @@ export class ChangeMerge {
   }
 
   /**
-   * An outside pull request's place in the project's batch at the approved
+   * A reviewed pull request's place in the project's batch at the approved
    * version (docs/forge.md, "An outside pull request in a batch"): merged
    * with the batch; waiting, left out,
    * sent back or failed, as a change of the person's own reads it. Undefined
@@ -982,13 +987,16 @@ export class ChangeMerge {
   }
 
   /**
-   * The captain's click on an outside pull request that joins the next batch
+   * The captain's click on a reviewed pull request that joins the next batch
    * (docs/forge.md, "An outside pull request in a batch"), once every gate a
    * merge alone passes has passed: the project's rules are read again, the
    * last look before anything goes out runs, then one approving review goes
    * to the pull request at the approved version and the version goes in
-   * line, carrying the crew's story words. Nothing is merged now. Undefined
-   * when the project no longer allows a merge commit: it merges alone.
+   * line, carrying the crew's story words. One on a branch of the project
+   * gets that review only when someone else opened it, since a host refuses
+   * an author's approval of their own, and only on the captain's click,
+   * never on an approval the app gave itself. Nothing is merged now.
+   * Undefined when the project no longer allows a merge commit: it merges alone.
    */
   async outsideInLine(
     taskId: string,
@@ -1009,12 +1017,20 @@ export class ChangeMerge {
     // last look after the approval's, as mergeInBatch reads them before a change goes in line.
     const held = guard.held?.();
     if (held) return guidanceOutcome(held);
+    const turn = waitsItsTurn(batches.placeOf(repo.id, taskId), review.number);
+    if (turn) return turn;
     const withdrawn =
       guard.beforeDispatch(change.headSha, true) ?? boundary?.beforeDispatch(change.headSha, true);
     if (withdrawn) return withdrawnOutcome(withdrawn);
-    await approveOnce(this.options.tasks, taskId, review, forge, change.headSha, () =>
-      this.context.now(),
-    );
+    const fork = isForkReview(review);
+    if (
+      fork ||
+      (guard.issuer === "captain" &&
+        pullIsTheirs(review.author, review.host, this.options.forgeAccounts?.(review.host) ?? []))
+    )
+      await approveOnce(this.options.tasks, taskId, review, forge, change.headSha, () =>
+        this.context.now(),
+      );
     await batches.enqueue(repo.id, {
       taskId,
       branch: change.branch,
@@ -1025,6 +1041,7 @@ export class ChangeMerge {
       at: guard.approvedAt ?? this.context.now(),
       number: review.number,
       fork: review.headRepo ?? "",
+      ...(fork ? {} : { projectBranch: true as const }),
     });
     // As for a change of the person's own: the reading now carries its place in the batch, so
     // the check watch follows it and wakes the review's crewmate if the batch fails it.
@@ -1170,7 +1187,7 @@ export class ChangeMerge {
    * and open batch, which combines again without it (docs/forge.md,
    * "Batches of your own"). A change that merges as its own pull request
    * holds no place to remove, and a merge already sent cannot be undone.
-   * An outside pull request in line is the contributor's branch, not the
+   * A reviewed pull request in line is its author's branch, not the
    * task's, so it is found by the reviewed version it holds there
    * (docs/forge.md, "An outside pull request in a batch").
    */

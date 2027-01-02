@@ -3,7 +3,9 @@ import type { CutOffClass } from "@shared/authFailure";
 import type { AccountBudget } from "@shared/budget";
 import { budgetWords } from "@shared/budgetWords";
 import { isRepairAssessment } from "@shared/checkRepair";
+import { CLOUD_GROUP, type TaskSandbox } from "@shared/cloudSandboxes";
 import { formatUsd } from "@shared/costLimit";
+import type { CrewMoveFact } from "@shared/crewMove";
 import { isCustomApiProvider } from "@shared/customApi";
 import { COMPUTER, HERE, PLACE_SAID } from "@shared/deviceNames";
 import {
@@ -269,14 +271,18 @@ export class TaskPlacement {
    * ones that computer is signed in to, with its own reading of the
    * allowance (docs/helper.md, "Its own sign-ins"). Never this Mac's for a
    * task there. `route` carries a reviewer's provider to prefer away from
-   * and whether the captain's pictures ride its first turn.
+   * and whether the captain's pictures ride its first turn, and a queued
+   * start's that it may still wait (`decideHeld`).
    */
   async routeTask(
     taskId: string,
     prompt: string,
     shape: WorkShape,
     machine: string | null,
-    route: Pick<RouteOptions, "avoidProvider" | "avoidAlso" | "images"> = {},
+    {
+      mayWait = false,
+      ...route
+    }: Pick<RouteOptions, "avoidProvider" | "avoidAlso" | "images"> & { mayWait?: boolean } = {},
     publish?: (routed: RouteResult | undefined) => void,
   ): Promise<RouteResult | undefined> {
     const router = this.options.router;
@@ -291,8 +297,14 @@ export class TaskPlacement {
     }
     return router.inOrder(async () => {
       const options = await router.prepare({ ...route, ...(pool ? { pool } : {}) });
-      const routed = decideHeld(router, taskId, prompt, shape, options, (bucket) =>
-        this.host.heldModel(machine ?? LOCAL_MACHINE_ID, bucket),
+      const routed = decideHeld(
+        router,
+        taskId,
+        prompt,
+        shape,
+        options,
+        (bucket) => this.host.heldModel(machine ?? LOCAL_MACHINE_ID, bucket),
+        { mayWait },
       );
       // A review created after routing becomes visible before the next work read.
       publish?.(routed);
@@ -506,9 +518,11 @@ export class TaskPlacement {
     return this.automaticFor(record) ? AUTOMATIC_COMPUTER : this.placementOf(record);
   }
 
+  /** Whether its start compares the places first. One Automatic sent to a cloud sandbox has its place and compares nothing. */
   automaticFor(record: PlacementRecord): boolean {
     return Boolean(
       this.options.automaticPlacement &&
+        record.placement?.snapshot.computerId !== CLOUD &&
         !record.branch &&
         !record.sessionFile &&
         (record.placement ||
@@ -824,10 +838,13 @@ export class TaskPlacement {
     const place = this.runsOnPlace(record, settled);
     const waiting = !settled && this.runsOnFor(record) === AUTOMATIC_COMPUTER;
     const wait = record.shape?.placement_wait ?? UNCOMPARED_WAIT;
+    const chose = record.placement
+      ? saidLine(placementReasonSaid(record.placement.snapshot))
+      : undefined;
     const reason: { text: string; said?: Said | undefined } | undefined = cloud
-      ? this.cloudReason(record, settled)
-      : record.placement
-        ? saidLine(placementReasonSaid(record.placement.snapshot))
+      ? (this.cloudReason(record, settled) ?? chose)
+      : chose
+        ? chose
         : !waiting
           ? undefined
           : record.startPolicy === "when-ready"
@@ -901,6 +918,34 @@ export class TaskPlacement {
     return this.options.tasks.projectedFact(record, this.placeFact, () =>
       this.readTaskPlace(record),
     );
+  }
+
+  /**
+   * The cloud sandbox a crewmate works in, by its provider alone
+   * (`TaskView.sandbox`): only while its task is active and runs in the
+   * cloud, so one that leaves its sandbox names none in the same update.
+   */
+  taskSandbox(record: TaskRecord): TaskSandbox | undefined {
+    if (record.kind !== "work" || record.status !== "active" || !this.inCloud(record))
+      return undefined;
+    const sandbox = this.options.cloud?.sandboxOf(record.id);
+    return sandbox && { provider: sandbox.provider, ...(sandbox.stopped ? { stopped: true } : {}) };
+  }
+
+  /**
+   * An active task's move by its ends' ids (`TaskView.crewMove`), while it
+   * waits or its work crosses: once the record names where it went, or what
+   * it left is being removed, the placement alone says where it is.
+   */
+  crewMove(record: TaskRecord): CrewMoveFact | undefined {
+    const move = record.shape?.computer_move;
+    if (!move || record.status !== "active") return undefined;
+    if (move.phase !== "waiting" && move.phase !== "moving") return undefined;
+    const { to, phase: state } = move;
+    if (move.from !== CLOUD) return { from: move.from, to, state };
+    // A started task only ever leaves its sandbox, so `to` is always a computer.
+    const sandbox = this.taskSandbox(record);
+    return sandbox && { from: CLOUD_GROUP + sandbox.provider, to, state };
   }
 
   private readTaskPlace(record: TaskRecord): TaskPlace | undefined {

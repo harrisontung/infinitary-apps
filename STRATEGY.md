@@ -85,6 +85,8 @@ Work beyond code - a question answered, a web page driven while the captain watc
 ### Scope
 
 Infinitary is not a chat app, not a code editor, not a terminal or session manager, not a dashboard for watching agents, and not a model provider.
+It holds a terminal for one purpose: the captain's own commands on their own computers.
+It opens one step deeper than the work, the crew never works or reads in it, and work is never arranged there.
 This vision covers what the apps do for the person using them, on the desktop, in a browser and on mobile devices; pricing and the company are not decided here.
 The project holds itself to its own standard: a change to it arrives with its evidence and merges on the captain's yes or a grant they made.
 

@@ -5,7 +5,7 @@
       "kind": "feature",
       "area": "cards",
       "title": "Choose how far an Allow reaches from one button",
-      "body": "Approval cards for secrets, integrations, GitHub and GitLab changes and spending limits now have one Allow button with an arrow beside it, not a button for each kind of yes. Its menu lists each yes from the narrowest to the widest, with what it covers and when it ends. A pick changes the button and starts nothing until you press it. A secret's card starts on Allow for this task where it offers that. Cards also name the task that asks and say why it asks. Option-Command-2 opens the menu. The iPhone, iPad and Android apps keep separate buttons.",
+      "body": "Approval cards for secrets, integrations, GitHub and GitLab changes and spending limits now have one Allow button with an arrow beside it, not a button for each kind of yes. Its menu lists each yes from the narrowest to the widest, with what it covers and when it ends. A pick changes the button and starts nothing until you press it. A secret's card starts on Allow for this task where it offers that. Cards also name the task that asks and say why it asks. Option-Command-2 opens the menu.",
       "picture": {
         "dark": "allow-menu-dark.webp",
         "light": "allow-menu-light.webp",

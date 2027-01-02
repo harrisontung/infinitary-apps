@@ -1,3 +1,4 @@
+// biome-ignore-all lint/suspicious/noTemplateCurlyInString: systemd's own forms, written literally
 import { afterEach, describe, expect, it } from "vitest";
 import {
   type CrewHost,
@@ -31,6 +32,8 @@ function ubuntuVm(
   changes: {
     files?: Record<string, string | undefined>;
     refuse?: string[];
+    /** What a systemd that changes a scope's words makes of each. */
+    changeWords?: (word: string) => string;
     /** What `systemctl show` says systemd-oomd watches around the person's session. */
     oomd?: string;
   } = {},
@@ -62,7 +65,14 @@ function ubuntuVm(
       // systemd before 253 refuses OOMPolicy on a scope.
       if (args.includes("--property=OOMPolicy=continue") && refused("OOMPolicy"))
         return { ok: false, out: "" };
-      return { ok: !refused("probe"), out: "" };
+      // systemd before 254 refuses the option.
+      if (args.includes("--expand-environment=no") && refused("expand-environment"))
+        return { ok: false, out: "" };
+      if (refused("probe")) return { ok: false, out: "" };
+      // The probe's printf, which prints each word after its format on a line.
+      const words = args.slice(args.indexOf("printf") + 2);
+      const printed = changes.changeWords ? words.map(changes.changeWords) : words;
+      return { ok: true, out: printed.map((word) => `${word}\n`).join("") };
     },
   };
   return { host, files, calls };
@@ -134,6 +144,8 @@ describe("starting the groups", () => {
       runtimeDir: "/run/user/1000",
       ceilingBytes: 1_421_201_408,
     });
+    const probe = calls.flat().find((word) => word.startsWith("--unit="));
+    expect(probe).toMatch(/^--unit=infinitary-probe-[0-9a-f]{8}$/);
     expect(calls).toEqual([
       ["systemctl", "--user", "show", "--property=ControlGroup", "--value"],
       [
@@ -155,10 +167,16 @@ describe("starting the groups", () => {
         "--quiet",
         "--collect",
         "--slice=infinitary-crew.slice",
-        "--unit=infinitary-probe",
+        probe,
         "--property=OOMPolicy=continue",
+        "--expand-environment=no",
         "--",
-        "true",
+        "printf",
+        "%s\\n",
+        "$$",
+        "${HOME}",
+        "$HOME",
+        "a${HOME}b$$c",
       ],
       [
         "systemctl",
@@ -283,6 +301,13 @@ describe("starting the groups", () => {
       kind: "off",
       why: "scope-refused",
     });
+    // #4009: a scope that starts yet changes its program's words serves no task.
+    for (const changeWords of [
+      (word: string) => word.replaceAll("$$", "$"),
+      (word: string) => word.replaceAll("${HOME}", ""),
+      (word: string) => (word === "$HOME" ? "/home/person" : word),
+    ])
+      expect(await off(ubuntuVm({ changeWords }))).toEqual({ kind: "off", why: "words-changed" });
     expect(crewCeilingBytes()).toBeUndefined();
     expect(inTaskGroup("795ec4ec", "pnpm test", "/bin/sh", ["-c", "pnpm test"])).toBeUndefined();
   });
@@ -316,19 +341,27 @@ describe("starting the groups", () => {
   // The review's finding: systemd takes OOMPolicy on a scope only from 253, so
   // Ubuntu 22.04 (249) and Debian 12 (252) refuse the first probe.
   it("starts scopes without OOMPolicy where systemd refuses it on a scope", async () => {
-    const { host, calls } = ubuntuVm({ refuse: ["OOMPolicy"] });
-    expect(await startCrewGroups(host)).toMatchObject({ kind: "on", oomPolicy: false });
-    expect(calls.findLast((call) => call[0] === "/usr/bin/systemd-run")).toEqual([
+    const { host, calls } = ubuntuVm({ refuse: ["OOMPolicy", "expand-environment"] });
+    expect(await startCrewGroups(host)).toMatchObject({
+      kind: "on",
+      oomPolicy: false,
+      expandOption: false,
+    });
+    const probes = calls.filter((call) => call[0] === "/usr/bin/systemd-run");
+    const unitOf = (call: string[]) => call.find((word) => word.startsWith("--unit="));
+    expect(probes.at(-1)?.slice(0, 9)).toEqual([
       "/usr/bin/systemd-run",
       "--user",
       "--scope",
       "--quiet",
       "--collect",
       "--slice=infinitary-crew.slice",
-      "--unit=infinitary-probe",
+      unitOf(probes.at(-1) ?? []),
       "--",
-      "true",
+      "printf",
     ]);
+    // Two copies starting at once would collide on one name.
+    expect(new Set(probes.map(unitOf)).size).toBe(probes.length);
     const started = inTaskGroup("795ec4ec", "pnpm test", "/bin/sh", ["-c", "pnpm test"]);
     expect(started?.args).not.toContain("--property=OOMPolicy=continue");
     expect(started?.args.slice(-4)).toEqual(["--", "/bin/sh", "-c", "pnpm test"]);
@@ -533,6 +566,7 @@ describe("a task's programs in its group", () => {
         "--slice=infinitary-crew-795ec4ec-relief.slice",
         `--unit=${unit}`,
         "--property=OOMPolicy=continue",
+        "--expand-environment=no",
         "--",
         "/bin/sh",
         "-c",

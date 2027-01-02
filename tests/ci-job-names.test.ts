@@ -934,6 +934,13 @@ const SCENARIOS: { file: string; trigger: string; scenario: Scenario }[] = [
       },
     },
   })),
+  // The hand-over of a conflicting version to the crew (outside-conflict.yml, docs/outside-intake.md
+  // "Check starts"): outside-start.yml starts it on main.
+  {
+    file: "outside-conflict.yml",
+    trigger: "Handed over",
+    scenario: { github: { event_name: "workflow_dispatch", ref: "refs/heads/main" } },
+  },
   // The waiting-on-author timer (waiting-on-author.yml, docs/public-ci.md
   // "Intake"): its daily run, and a run started by hand.
   {
@@ -997,6 +1004,16 @@ const SCENARIOS: { file: string; trigger: string; scenario: Scenario }[] = [
         second: pass,
         decide: { ...pass, outputs: { posts: "true" } },
       },
+    },
+  },
+  // Main's checks of one outside version, asked for by its reviewer (outside-checks.yml,
+  // docs/outside-intake.md "Main's checks from GitHub").
+  {
+    file: "outside-checks.yml",
+    trigger: "Manual request",
+    scenario: {
+      github: { event_name: "workflow_dispatch", ref: "refs/heads/main" },
+      inputs: { number: "50", commit: "b".repeat(40) },
     },
   },
   // The measured test times' refresh (test-times.yml, docs/test-cohorts.md

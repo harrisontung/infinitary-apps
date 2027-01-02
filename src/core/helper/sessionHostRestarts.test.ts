@@ -680,6 +680,31 @@ describe("a conversation held on a computer that runs work", () => {
     expect(await clean()).toEqual(went);
   });
 
+  // INF-24289's review: "nothing ends the container … until the sweep at the app's next start".
+  it("ends the container a closed task's copy stayed in with its discard, which one that cannot end never fails", async () => {
+    const ended: string[] = [];
+    let close = async (task: string) => void ended.push(task);
+    const at = await placed({
+      copies: { discard: async () => {} },
+      environments: {
+        open: () => Promise.reject(new Error("no task here runs in one")),
+        refusal: async () => undefined,
+        insideOf: async () => undefined,
+        close: (task) => close(task),
+      },
+    });
+    mkdirSync(join(at.dataDir, "worktrees", TASK), { recursive: true });
+    await at.open();
+    await at.order("inf:session:close", [{ orderId: "close:1", task: TASK }]);
+    expect(ended).toEqual([]);
+    const discard = (orderId: string) =>
+      at.order("inf:working-copy:retire", [{ orderId, task: TASK, kept: null, discard: true }]);
+    expect(await discard("retire:1")).toEqual({ ok: true });
+    expect(ended).toEqual([TASK]);
+    close = () => Promise.reject(new Error("no engine"));
+    expect(await discard("retire:2")).toEqual({ ok: true });
+  });
+
   // INF-21923: a home from before reads any answer as a copy that went.
   it("answers why a working copy stays only to a home that asks for it, and fails the order otherwise", async () => {
     const held = async () => {

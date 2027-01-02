@@ -73,11 +73,24 @@ class TalkTasksJourney : TalkJourney() {
         }
         fact("One Start, the row's, in the board's Start now's place") { requireAbsent(move("Start now"), "Start now shows beside Start") }
         picture("task-moves")
+        // INF-20467's plan: Queue it, Back to backlog and Drop task move the row at the tap, before the home runs any.
+        whileHeld("inf:task:run", press = { tap(move("Queue it")) }) {
+            requireVisible(By.res("group-queued"), "Queue it lists the row under Queued at the tap")
+            requireVisible(By.res("task-$id"), "the row under Queued")
+            picture("task-queue-at-tap")
+        }
+        openMoves(id)
+        whileHeld("inf:task:run", press = { tap(move("Back to backlog")) }) {
+            requireThat(waitForGone(By.res("group-queued")), "Back to backlog takes the row out of Queued at the tap")
+        }
+        openMoves(id)
         tap(move("Drop task"))
         val ask = requireVisible(By.res("row-ask"), "Drop task's ask")
         fact("Drop task asks in the record's words") { requireThat(wordsIn(ask) == seeded.getString("drop"), "Drop task asked \"${wordsIn(ask)}\"") }
         picture("task-drop-ask")
-        tap(By.res("row-ask-confirm"))
+        whileHeld("inf:task:run", press = { tap(By.res("row-ask-confirm")) }) {
+            requireThat(waitForGone(By.res("task-$id")), "Drop task takes the row off the open list at the tap")
+        }
         val dropped = writes(home("row-moves-dropped"))
         fact("Drop task sends the Mac's drop with what it asked about") {
             requireThat(dropped.any { write ->
@@ -96,7 +109,7 @@ class TalkTasksJourney : TalkJourney() {
         requireVisible(By.res("change-notice"), "the refusal's notice")
         requireVisible(By.text(REFUSAL), "the refusal's words")
         fact("The row's Start is the Mac's start") { requireThat(starts() == 1, "The Mac heard ${starts()} starts") }
-        // The notice leaves by itself after four seconds (PhoneWorkspace), where the iPhone's leaves at a tap.
+        // The notice leaves by itself after eight seconds (PhoneWorkspace), as the iPhone's does, which also leaves at a tap.
         requireThat(waitForGone(By.res("change-notice"), 15_000), "The refusal's notice never left")
         openMoves("phone-work")
         fact("The long press's Start runs where the row's does") { requireThat(moveEnabled("Start"), "The long press's Start is dim") }
@@ -126,11 +139,33 @@ class TalkTasksJourney : TalkJourney() {
         fact("The record keeps its notice through a change of appearance") {
             appearances("task-record-could-not-start", By.res("record-start-notice"), "the record's start notice")
         }
+        startAgainWorks()
         tap(By.res("record-back"))
         requireThat(waitForGone(By.res("record-start-notice")), "The record stayed open")
         // The iPhone's next step presses the harbour row at once: its Backlog is still open when the record closes.
         fact("Back from the record, Backlog is still open") { requireVisible(By.res("task-phone-work"), "the harbour row under Backlog after the record closed") }
         if (!exists(By.res("task-phone-work"))) tap(By.res("group-backlog"))
+    }
+
+    /**
+     * INF-20467's plan: dropped from its record, the task reads Dropped at the tap. Start again is the computer's to judge,
+     * so its button shows it working and the record keeps saying Dropped; a refusal ends the working mark with its words.
+     */
+    private fun startAgainWorks() {
+        val again = By.res("start-again")
+        val refusal = "This task cannot start again yet."
+        tap(By.res("drop-task"))
+        whileHeld("inf:task:run", press = { tap(By.res("drop-confirm")) }) {
+            requireWords(By.res("task-record-status"), "Dropped", "The record's status at the tap")
+        }
+        requireSoon("Start again never took input") { device.findObject(again)?.let { control(it).isEnabled } == true }
+        whileHeld("inf:task:run", refusedWith = refusal, press = { tap(again) }) {
+            requireWords(again, "Working…", "Start again at the tap")
+            requireWords(By.res("task-record-status"), "Dropped", "The record before the computer judges it")
+            picture("task-start-again-working")
+        }
+        requireWords(By.res("task-problem"), refusal, "why it could not start again")
+        requireWords(again, "Start again", "Start again after the refusal")
     }
 
     /**
@@ -187,7 +222,7 @@ class TalkTasksJourney : TalkJourney() {
     private fun pinRow(id: String) {
         requireAbsent(By.res("group-pinned"), "Nothing is pinned yet")
         openMoves(id)
-        tap(move("Pin"))
+        whileHeld("inf:task:pin", press = { tap(move("Pin")) }) { requireVisible(By.res("group-pinned"), "Pinned at the tap") }
         val pinned = requireVisible(By.res("group-pinned"), "Pinned after Pin")
         val row = requireVisible(By.res("task-$id"), "the pinned row")
         val backlog = requireVisible(By.res("group-backlog"), "Backlog below Pinned")
@@ -198,8 +233,9 @@ class TalkTasksJourney : TalkJourney() {
         fact("The row lists once") { requireThat(count(By.res("task-$id")) == 1, "The pinned row lists ${count(By.res("task-$id"))} times") }
         picture("tasks-pinned")
         openMoves(id)
-        tap(move("Unpin"))
-        requireThat(waitForGone(By.res("group-pinned")), "Pinned stayed after Unpin")
+        whileHeld("inf:task:pin", press = { tap(move("Unpin")) }) {
+            requireThat(waitForGone(By.res("group-pinned")), "Unpin takes it out of Pinned at the tap")
+        }
         requireVisible(By.res("task-$id"), "Unpinned, the row lists under its state again")
     }
 
@@ -391,6 +427,15 @@ class TalkTasksJourney : TalkJourney() {
         fact("The record reads Interrupted") { requireWords(By.res("task-record-status"), "Interrupted", "The record's status") }
         requireVisible(By.res("continue-task"), "Continue in the record's bar")
         picture("task-interrupted")
+        // INF-20467's plan: stopping a started task shows at the tap, and a refusal takes it back with the computer's words.
+        tap(By.res("drop-task"))
+        whileHeld("inf:task:run", refusedWith = REFUSAL, press = { tap(By.res("drop-confirm")) }) {
+            requireWords(By.res("task-record-status"), "Dropped", "The record's status at the tap")
+            picture("task-stop-at-tap")
+        }
+        requireWords(By.res("task-record-status"), "Interrupted", "The record once its stop was refused")
+        requireVisible(By.text(REFUSAL), "why the stop was taken back")
+        requireSoon("Continue never took input again") { device.findObject(By.res("continue-task"))?.let { control(it).isEnabled } == true }
         tap(By.res("continue-task"))
         recordTab("record-tab-crewmate", Direction.RIGHT)
         requireVisible(By.res("crew-stop"), "Stop once Continue ran the turn again", 20_000)

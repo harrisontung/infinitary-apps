@@ -17,6 +17,7 @@ import type {
   BrowserNavigateInput,
 } from "./crewmateCommands";
 import type { KeptPages } from "./keptPages";
+import type { OwnChromeChoice } from "./ownChrome";
 import type { AnswerProbe, InsideLoopback } from "./pageAnswers";
 import type { PagePicture } from "./pagePictures";
 import type { PageStarts } from "./pageStarts";
@@ -41,6 +42,8 @@ export type TaskBrowsersOptions = {
   host: HostTaskBrowser;
   /** The effective policy of this browser’s home and the computer where it runs. */
   disabled?: () => boolean;
+  /** What the person chose about their own Chrome; with none, or a host with no way there, no task opens in it. */
+  ownChrome?: OwnChromeChoice;
   /**
    * Whether the task's administrator turned off the built-in engine (the
    * managed policy key `disableBuiltInBrowserEngine` in the task's effective

@@ -13,7 +13,9 @@ import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
 import com.getinfinitary.kit.PhoneContract
+import com.getinfinitary.kit.PhoneJson
 import com.getinfinitary.kit.StandInComputer
+import com.getinfinitary.kit.get
 import kotlinx.serialization.json.JsonElement
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -21,11 +23,12 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.io.File
 
 /**
  * docs/keyboard.md, every action works from the keyboard: the parts INF-10381's part 3 adds to a card - its risk dots, its
  * task key, the card its asked line names, its pager count and its back's settings - each take focus with Tab and act on
- * Enter, as a press does; and so does a review button's chevron.
+ * Enter, as a press does; and so do the chevrons of a review button, of a ready plan's approval and of an Allow button.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(application = android.app.Application::class, sdk = [35], qualifiers = "w411dp-h891dp-xhdpi")
@@ -130,6 +133,63 @@ class CardPartsKeysTest : PhoneScreenFixture() {
             enterOnFocused(hasTestTag("review-model-auto"))
             until { !shows("review-model-auto") }
         }
+    }
+
+    /**
+     * docs/keyboard.md: "On Android Tab goes from the button's words to its chevron, and Enter or Space opens the menu
+     * there", for a ready plan's approval as for a review button. A computer that does not list the menu shows none.
+     */
+    @Test fun anApprovalsSettingsMenuOpensFromTheKeyboard() {
+        val plan = planCards()
+        val words = hasTestTag("card-action-approve")
+        val chevron = hasTestTag("build-menu-approve")
+        val computer = MergeCardFixture.computer()
+        inReach(computer, cards = plan, changes = listOf(PhoneContract.buildMenu))
+        until { computer.answer(plan); shows("build-menu-approve") }
+        leaveTouchMode(window)
+        repeat(80) { if (!focused(words)) press(window, KeyEvent.KEYCODE_TAB) }
+        assertTrue("no Tab reached the button's words", focused(words))
+        press(window, KeyEvent.KEYCODE_TAB)
+        for (key in listOf(KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_SPACE)) {
+            assertTrue("the chevron is not the focused half", focused(chevron))
+            press(window, key)
+            until { shows("build-menu-usual") }
+            enterOnFocused(hasTestTag("build-menu-usual"))
+            until { !shows("build-menu-usual") }
+        }
+    }
+
+    /** The plan: an older home "draws no arrow and approves as today". Its welcome lists no `build-menu`. */
+    @Test fun aComputerThatListsNoBuildMenuShowsAPlainApproval() {
+        val plan = planCards()
+        val computer = MergeCardFixture.computer()
+        inReach(computer, cards = plan, changes = listOf(PhoneContract.reviewModelMenu))
+        until { computer.answer(plan); shows("card-action-approve") }
+        assertTrue("an older home's approval drew an arrow", !shows("build-menu-approve"))
+    }
+
+    private fun planCards(): JsonElement = MergeCardFixture.cardsWith(MergeCardFixture.card + ("actions" to listOf(
+        mapOf("id" to "abandon", "label" to "Abandon", "declines" to true),
+        mapOf("id" to "approve", "label" to "Approve and build", "default" to true, "builds" to true),
+    )))
+
+    /** Every feature works from the keyboard: Tab reaches the Allow button's chevron, and Enter opens its menu and picks. */
+    @Test fun anAllowMenuPicksFromTheKeyboard() {
+        val yeses = PhoneJson.parse(File(System.getProperty("infinitary.iosFixtures"), "PhoneAllowCards.json").readText())["integration"]!!["actions"]
+        val asking = MergeCardFixture.cardsWith(MergeCardFixture.card + ("actions" to yeses))
+        val words = hasTestTag("card-action-once")
+        val computer = MergeCardFixture.computer()
+        inReach(computer, cards = asking, changes = listOf(PhoneContract.allowMenu))
+        until { computer.answer(asking); shows("allow-menu") }
+        leaveTouchMode(window)
+        repeat(80) { if (!focused(words)) press(window, KeyEvent.KEYCODE_TAB) }
+        assertTrue("no Tab reached the button's words", focused(words))
+        press(window, KeyEvent.KEYCODE_TAB)
+        assertTrue("the chevron is not the next stop", focused(hasTestTag("allow-menu")))
+        press(window, KeyEvent.KEYCODE_ENTER)
+        until { shows("allow-task") }
+        enterOnFocused(hasTestTag("allow-task"))
+        until { shows("card-action-task") && !shows("card-action-once") }
     }
 
     private fun wordsOf(tag: String): String =

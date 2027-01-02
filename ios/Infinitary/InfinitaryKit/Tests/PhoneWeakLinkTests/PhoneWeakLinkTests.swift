@@ -381,7 +381,12 @@ import PhoneTestIdentity
         let up = try XCTUnwrap(before?["up"] as? Int)
         let archived = try await home("heavy-archive")
         let archive = try XCTUnwrap(archived["card"] as? String)
-        let pieces = 60, spoken = [Float](repeating: 0.2, count: PhoneContract.callAudioInRate / 10)
+        // Sound with no pattern: a steady tone packs to almost nothing, and the relay counts what crossed.
+        var sound: UInt32 = 17_322
+        let pieces = 60, spoken = (0..<PhoneContract.callAudioInRate / 10).map { _ -> Float in
+            sound = sound &* 1_664_525 &+ 1_013_904_223
+            return Float(sound >> 16) / 32_767.5 - 1
+        }
         for _ in 0..<pieces {
             microphone.hear?(spoken)
             try await watch.hold(0.1)
@@ -391,8 +396,8 @@ import PhoneTestIdentity
         try await watch.hold(1)
         let after = try await readings().dials.last
         let carried = try XCTUnwrap(after?["up"] as? Int) - up
-        // Each sample is two bytes, and base64 makes four characters of three.
-        XCTAssertGreaterThan(carried, pieces * spoken.count * 2 * 4 / 3, "Words sent never reached the computer")
+        // Each sample is two bytes, and base64 of sound with no pattern packs to no less than those bytes.
+        XCTAssertGreaterThan(carried, pieces * spoken.count * 2, "Words sent never reached the computer")
         call.hangUp()
         _ = try await home("away-cleanup")
         try await finish(session)

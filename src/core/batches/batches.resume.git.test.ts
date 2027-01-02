@@ -134,7 +134,7 @@ describe("a held batch whose fix's combine meets a slow host", () => {
   // Calls: the default branch, then each member. The third member's fetch and its one retry.
   const THIRD = '[ "$n" -eq 3 ] || [ "$n" -eq 4 ]';
   const NAMED =
-    /task-part2's branch fm\/task-part2: .*fetch .*\+refs\/heads\/fm\/task-part2:refs\/infinitary\/batch\/change: ended by its time limit$/;
+    /task-part2's branch fm\/task-part2: .*fetch .* refs\/heads\/fm\/task-part2: ended by its time limit$/;
 
   it("logs a fetch that timed out twice, and goes on after the last change carried", async () => {
     const { at, home, held, fix, asked, log } = await heldBatch();
@@ -257,7 +257,7 @@ describe("a practice run on waiting changes that a slow host ends", () => {
     await vi.waitFor(() => expect(log()).not.toEqual([]), { timeout: 20_000 });
     expect(log()).toEqual([
       expect.stringMatching(
-        /the practice run on the waiting changes: combining task-part1's branch fm\/task-part1: .*fetch .*\+refs\/heads\/fm\/task-part1:\S+: ended by its time limit$/,
+        /the practice run on the waiting changes: combining task-part1's branch fm\/task-part1: .*fetch .* refs\/heads\/fm\/task-part1: ended by its time limit$/,
       ),
     ]);
   });

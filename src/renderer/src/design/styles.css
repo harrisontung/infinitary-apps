@@ -750,3 +750,19 @@ html[data-panel-dragging] iframe {
 [data-side-panel-placement-y="bottom"]:not([hidden]) ~ [data-rail-more] {
   margin-top: 0;
 }
+
+/* Undo's ring empties as the time to take a choice back runs out (design
+   skill CardStack, "Undo"). The time is what it shows, not decoration, but
+   under reduced motion it stays whole and Undo alone says the choice waits. */
+@keyframes card-undo-ring {
+  to {
+    stroke-dashoffset: var(--undo-round);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-card-undo-ring] {
+    animation-name: card-undo-ring;
+    animation-timing-function: linear;
+    animation-fill-mode: forwards;
+  }
+}

@@ -4,7 +4,7 @@ import { slotSchema } from "./modelSlots";
 import { switchMissSchema } from "./modelSwitch";
 
 /**
- * The settings menu on a ready plan card's approval (docs/task-graph.md,
+ * The settings menu on a plan card's approval (docs/task-graph.md,
  * "Settings picked at approval"). A pick starts nothing and holds on that
  * card only; the button's press carries it, and start_plan files every build
  * with it.
@@ -16,6 +16,11 @@ export const BUILD_MENU = "build-menu";
 /** Whether a card action draws the settings menu: only the approval the host marked. */
 export function hasBuildMenu(action: Pick<CardAction, "builds">): boolean {
   return action.builds === true;
+}
+
+/** Whether an approval shows the menu's arrow, off where a plan of steps alone leaves it nothing to set. */
+export function showsBuildMenu(action: Pick<CardAction, "builds" | "menuOff">): boolean {
+  return hasBuildMenu(action) || action.menuOff !== undefined;
 }
 
 /** A model placed in Settings, once at its strongest level, with why it cannot take the builds now. */

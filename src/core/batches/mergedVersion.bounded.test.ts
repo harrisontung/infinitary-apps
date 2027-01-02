@@ -8,7 +8,8 @@ import { freeSpentMemory } from "../../../tests/helpers/spentMemory";
 // "never put waiting changes on a pull request that merged". As three rules, whichever version of
 // its branch the host merged:
 // 1. the batch is kept as merged with exactly the changes the merged version carried, and each of
-//    them whose task is open has its receipt, at the version of it that merged;
+//    them whose task is open, or that a version kept on the record carried, has its receipt, at
+//    the version of it that merged, and nothing else has one;
 // 2. every other change whose approval stands is in line or in the next batch, once;
 // 3. that batch ends, and nothing goes on its branch after the merge.
 // Bounded check on the real batches over the stand-in host: a batch of one to three changes and
@@ -124,13 +125,20 @@ async function broken(at: Case): Promise<string[] | "no such version"> {
     .flatMap((batch) => batch.members.map((member) => member.taskId))
     .sort();
   const carried = want.map((entry) => entry.split(" ")[0]);
-  const open = want.filter((entry) => !home.closedTasks.has(entry.split(" ")[0] as string));
+  const keeps = new Set(
+    [...(record.heldCarried ?? []), ...(record.shownVersions ?? [])].flatMap((version) =>
+      version.members.map(named),
+    ),
+  );
+  const receipted = want.filter(
+    (entry) => !home.closedTasks.has(entry.split(" ")[0] as string) || keeps.has(entry),
+  );
   const places = [...record.line, ...(record.open?.members ?? [])].map(named).sort();
   const found: string[] = [];
   if (JSON.stringify(kept) !== JSON.stringify(carried))
     found.push(`1: kept as merged with ${kept}, not ${carried}`);
-  if (JSON.stringify(receipts) !== JSON.stringify(open))
-    found.push(`1: receipts ${receipts}, not ${open}`);
+  if (JSON.stringify(receipts) !== JSON.stringify(receipted))
+    found.push(`1: receipts ${receipts}, not ${receipted}`);
   if (JSON.stringify(places) !== JSON.stringify(waits))
     found.push(`2: in line or in the next batch ${places}, not ${waits}`);
   if (record.open?.number === 31 || home.host.pulls.size > 2) found.push("3: the batch stays open");

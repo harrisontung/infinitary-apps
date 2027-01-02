@@ -64,7 +64,12 @@ Until any task carries a tag, building a row's view reads only one row of `task_
 ## Where a task's tags are changed
 
 - **The record.**
-  The Info tab's Tags row follows Project once the project has tags or the task carries one: the tags it carries, then Edit tags, a menu of the project's tags with each ticked on or off (`RecordTags`, `src/renderer/src/cards/RecordTags.tsx`).
+  The Info tab's Tags row follows Project once the project has tags or the task carries one,
+  and stays while it says why a tick was not made:
+  the tags it carries,
+  then Edit tags,
+  a menu of the project's tags with each ticked on or off (`RecordTags`,
+  `src/renderer/src/cards/RecordTags.tsx`).
   A tick saves at once, by `inf:task:tags` with every tag the task should carry, and leaves the menu open.
   Edit tags in command search (`task.edit-tags`) opens the same menu from the shown card or any of a task's tabs, turning its record to the Info tab first.
 - **The first mate.** create_task and update_task take `tags`, the project's tag names the task carries, exactly; an empty list clears them.

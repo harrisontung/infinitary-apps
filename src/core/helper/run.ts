@@ -1,6 +1,6 @@
 import { appendFileSync, existsSync } from "node:fs";
 import { homedir, type NetworkInterfaceInfo } from "node:os";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { AWAKE_ORDER } from "@shared/awake";
 import { CONNECTION_PORT } from "@shared/connection";
 import { COMPUTER } from "@shared/deviceNames";
@@ -49,6 +49,7 @@ import {
   tailscaleTargetsOf,
 } from "@shared/tailscale";
 import { TERMINAL_STEP_ORDER, terminalStepOrders } from "@shared/terminalStep";
+import { isTerminalOrderChannel } from "@shared/terminals";
 import { worktreesDirOf } from "@shared/work";
 import { browserOrders, isBrowserOrderChannel } from "@shared/workBrowsers";
 import {
@@ -76,6 +77,7 @@ import { FileReach, protectedPlaces } from "../files/fileReach";
 import { type GitRouteHandle, openGitRoute } from "../forge/gitEndpoint/openGitRoute";
 import { HOME_ARRIVING_DIR, IncomingHomeMove } from "../homeMove/arriving";
 import { JOIN_SAVE_MS, joinNotedBeside } from "../homeMove/joinHere";
+import { finishRecordAside } from "../homeMove/leaveRecord";
 import { takeKeptFilesLeftHere } from "../homeMove/leavingKeptFiles";
 import { takeSignInsLeftHere } from "../homeMove/leavingSignIns";
 import { setAsideWordsOnWork } from "../homeMove/outsideWordsSetAside";
@@ -93,6 +95,7 @@ import { containerAppsHere } from "../placed/containerApps";
 import { guardsCrewPrograms } from "../placed/crewPrograms";
 import { startCrewWatch } from "../placed/crewWatch";
 import { diskPausesAt } from "../placed/diskPauses";
+import { nobodyHere } from "../placed/downloadPresence";
 import { readAutoRestart, withAutomatic } from "../placed/fseventsdAutoRestart";
 import { fseventsdFixture, fseventsdSampler, readFseventsd } from "../placed/fseventsdReading";
 import {
@@ -136,6 +139,8 @@ import { keptRoots, runKeptJobHere } from "../tasks/keptRunning";
 import { FIRST_MATE_LEFT_DIR } from "../tasks/leftBehind";
 import { leftBehindHere } from "../tasks/leftoverPrograms";
 import { runInTerminal } from "../terminalStep/opener";
+import { answerTerminalOrder } from "../terminals/terminalRoutes";
+import { Terminals } from "../terminals/terminals";
 import { keepWorkBelowUi } from "../workPriority";
 import { deleteTree } from "../workspace/deleteTree";
 import { readAutomaticStartup, retireStrays, separateMac } from "./background";
@@ -252,6 +257,10 @@ export function startHelper(options: StartHelperOptions): StartHelperOutcome {
         log: guardLogOf(dataDir),
       })
     : undefined;
+  step("left-record");
+  // A record a first mate that moved away could not set aside, tried again before its sign-ins, which wait for it.
+  // Only the usual work folder stands in a main data folder.
+  if (basename(dataDir) === "work") finishRecordAside(dirname(dataDir), dataDir, log);
   step("left-sign-ins");
   // The sign-ins a first mate that moved away from here left, before any loads (docs/devices.md, "The computer it leaves").
   // One that throws is taken back from its journal at the next start; the
@@ -418,6 +427,10 @@ export function startHelper(options: StartHelperOptions): StartHelperOutcome {
     ...(captureWatch ? { captureStops: captureWatch.reading } : {}),
     ...(questionWatch ? { privacyWaits: questionWatch.reading } : {}),
     owners: { shells: (group) => shellGroups.of(group) },
+    downloads: {
+      relay: () => options.downloadRelay?.() ?? null,
+      away: () => nobodyHere(options.someoneUsing?.()),
+    },
   });
   const unguardCrew = guardsCrewPrograms({ shellGroups, loadLine });
   // The one PlacedTasks of this run, which the conversations write through,
@@ -841,6 +854,7 @@ export function startHelper(options: StartHelperOptions): StartHelperOutcome {
       });
     return conversations;
   };
+  const terminals = new Terminals();
   const maintenance = new Set<Promise<unknown>>();
   const maintain = <T>(action: () => Promise<T>): Promise<T> => {
     const running = action().finally(() => maintenance.delete(running));
@@ -878,6 +892,7 @@ export function startHelper(options: StartHelperOptions): StartHelperOutcome {
     resources.dispose();
     awake?.dispose();
     takeOver?.dispose();
+    terminals.dispose();
     moveReach.close();
     loadLine.dispose();
     const lineWritten = loadLine.written();
@@ -934,8 +949,8 @@ export function startHelper(options: StartHelperOptions): StartHelperOutcome {
       .then(async () => {
         if (how !== "removed" || !options.cleanUp) return;
         try {
-          const { kept, unreadable, unremoved, claude } = await options.cleanUp();
-          say(helperWords.cleanedUp(kept, unreadable, unremoved, claude ? { claude } : {}));
+          const { kept, unreadable, unremoved, claude, left, needed } = await options.cleanUp();
+          say(helperWords.cleanedUp(kept, unreadable, unremoved, { claude, left, needed }));
         } catch (error) {
           log(`could not remove what was set up here: ${String(error)}`);
         }
@@ -1149,8 +1164,8 @@ export function startHelper(options: StartHelperOptions): StartHelperOutcome {
       }
       // Settings' marks on a project's Runs in (docs/worker-environments.md, "In the app").
       if (channel === CONTAINER_APPS_ORDER) {
-        const [guests] = containerAppOrders[CONTAINER_APPS_ORDER].request.parse(args);
-        return containerAppsHere(askRuntime, Boolean(guests));
+        const [more] = containerAppOrders[CONTAINER_APPS_ORDER].request.parse(args);
+        return containerAppsHere(askRuntime, more);
       }
       if (channel === LEFT_BEHIND_ORDER) {
         leftBehindOrders[LEFT_BEHIND_ORDER].request.parse(args);
@@ -1192,6 +1207,8 @@ export function startHelper(options: StartHelperOptions): StartHelperOutcome {
           ...(terminalOpener ? { standIn: terminalOpener } : {}),
         });
       }
+      // A terminal of the app's own, which the home's windows draw (docs/terminals.md).
+      if (isTerminalOrderChannel(channel)) return answerTerminalOrder(terminals, channel, args);
       if (channel === FSEVENTSD_AUTO_OFF_ORDER) {
         resourceOrders[FSEVENTSD_AUTO_OFF_ORDER].request.parse(args);
         if (!options.fseventsdHelper) return "failed";
@@ -1462,12 +1479,11 @@ export async function finishRemoval(options: {
     if (joinedHome.read() || !joinedHome.unfinished()) return null;
     const result = await options.cleanUp();
     say(
-      helperWords.cleanedUp(
-        result.kept,
-        result.unreadable,
-        result.unremoved,
-        result.claude ? { claude: result.claude } : {},
-      ),
+      helperWords.cleanedUp(result.kept, result.unreadable, result.unremoved, {
+        claude: result.claude,
+        left: result.left,
+        needed: result.needed,
+      }),
     );
     return result;
   } finally {

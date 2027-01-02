@@ -9,10 +9,17 @@ name: Installed browser policy
 # it. Then Chrome and Edge beside a stand-in desktop they must never reach
 # (docs/task-browser.md, "Installed browser engines"):
 # chromeEngine.linuxDesktop.integration.test.ts, since Edge on Linux is x64
-# alone. So this runs only on GitHub's own throwaway Ubuntu, never on a
-# machine of the fleet, and only when asked for: a change to the Chrome
-# engine or its policy reader requests it on the change's version
+# alone, and the rows a page makes clickable, clicked in both:
+# chromeRows.integration.test.ts. So this runs only on GitHub's own throwaway
+# Ubuntu, never on a machine of the fleet, and only when asked for: a change to
+# the Chrome engine or its policy reader requests it on the change's version
 # (docs/testing.md, "The installed browser policy check on request").
+
+# Beside it, a task's pages in the person's own Chrome (docs/task-browser.md,
+# "The person's own Chrome") on Linux and Windows:
+# ownChrome.integration.test.ts starts Chrome for Testing with the app's
+# extension, and on Windows names the relay in the account's own registry, so
+# it too runs only on a throwaway machine.
 
 # It checks the branch it is started on, as android.yml's request does, so it
 # never checks out a version no branch of the project holds.
@@ -131,3 +138,81 @@ jobs:
           google-chrome --version
           microsoft-edge --version
           pnpm exec vitest run src/main/host/chrome/chromeEngine.linuxDesktop.integration.test.ts
+      # The same Chrome and Edge, clicking the rows a page makes clickable
+      # (docs/task-browser.md, "What a crewmate reads"): the branch check's
+      # Linux drives Chrome alone, since its Edge is not repaired.
+      - name: Click the rows a page makes clickable in Chrome and Edge
+        if: ${{ !cancelled() }}
+        shell: *own-session
+        run: pnpm exec vitest run src/main/host/chrome/chromeRows.integration.test.ts
+
+  own-chrome:
+    name: Manual request · The person's own Chrome (${{ matrix.platform }}, GitHub-hosted)
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: Linux
+            machine: ubuntu-24.04
+          - platform: Windows
+            machine: windows-2025
+    runs-on: ${{ matrix.machine }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - id: checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        continue-on-error: true
+        timeout-minutes: 5
+        with: *policy-checkout
+      - name: Wait until GitHub takes the job's token
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        env:
+          TOKEN: ${{ github.token }}
+        run: *wait-for-token
+      - name: Check out again
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        timeout-minutes: 5
+        with: *policy-checkout
+      - uses: ./.github/actions/pnpm
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+          cache: pnpm
+      - if: ${{ matrix.platform == 'Linux' }}
+        uses: ./.github/actions/node-headers
+      - uses: ./.github/actions/electron-download
+      - run: pnpm install --frozen-lockfile
+        timeout-minutes: 20
+        env:
+          NPM_PACKAGE_CONFIG_NODE_GYP_NODEDIR: ${{ env.INFINITARY_NODE_HEADERS }}
+      # Google's own Chrome loads no extension from a folder; Chrome for
+      # Testing, which Playwright's lockfile version names, is the same browser
+      # and does.
+      - name: Install Chrome for Testing
+        timeout-minutes: 10
+        run: pnpm exec playwright install --no-shell chromium
+      - name: Install the screen its windows are drawn on
+        if: ${{ matrix.platform == 'Linux' }}
+        timeout-minutes: 10
+        run: scripts/apt-install.sh xvfb
+      # Chrome starts the built app's own `chrome-relay`, as it does a person's.
+      - run: pnpm build
+        timeout-minutes: 15
+      - name: Name the Chrome it drives
+        run: |
+          chrome="$(node --input-type=module -e 'import { chromium } from "@playwright/test"; console.log(chromium.executablePath())')"
+          test -e "$chrome"
+          echo "INFINITARY_TEST_OWN_CHROME=$chrome" >> "$GITHUB_ENV"
+      - name: Drive a task's pages in it
+        run: |
+          # A person's Chrome has windows, which draw a page no one looks at unlike a headless one.
+          export INFINITARY_TEST_OWN_CHROME_WINDOW=1
+          export INFINITARY_TEST_OWN_CHROME_APP="$GITHUB_WORKSPACE"
+          # A screen, and a session of its own (docs/testing/step-own-session.md); Windows has no setsid and needs neither.
+          screen=()
+          [ "$RUNNER_OS" = Windows ] || screen=(setsid --wait xvfb-run -a -s "-screen 0 1280x1024x24")
+          "${screen[@]}" pnpm exec vitest run src/main/host/ownChrome/ownChrome.integration.test.ts

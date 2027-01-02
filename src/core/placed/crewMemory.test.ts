@@ -16,6 +16,7 @@ const groups: CrewGroups = {
   systemdRun: "/usr/bin/systemd-run",
   runtimeDir: "/run/user/1000",
   oomPolicy: true,
+  expandOption: true,
   totalBytes: 3_031_814_144,
   reserveBytes: 1_610_612_736,
   ceilingBytes: 1_421_201_408,

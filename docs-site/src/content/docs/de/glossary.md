@@ -41,6 +41,7 @@ Siehe [Aufgaben und Crewmitglieder](/de/tasks-and-crewmates/#where-a-task-stands
 ### Bündel {#batch}
 
 Bei einem Projekt, dessen Änderungen als **gebündelte Pull Requests** laufen, ein Pull Request, der deine freigegebenen Änderungen zusammenfasst, mit einem Commit für jede, und der zusammengeführt wird, sobald seine Überprüfungen erfolgreich sind.
+Auf GitHub enthält es auch die offenen Pull Requests, die deine Crew geprüft und du freigegeben hast, mit unveränderten eigenen Commits.
 Eine Änderung, die auf ihr Bündel wartet, zeigt in den Aufgaben „Sammelprüfung“.
 Siehe [Projekte](/de/projects/#how-changes-reach-your-project).
 

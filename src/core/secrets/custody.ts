@@ -74,6 +74,8 @@ export type KeyringPasswordAnswer = "unlocked" | "still-locked" | "changed" | "u
 export type KeyringPassword = {
   /** Whether the Secret Service answering now is GNOME Keyring, read from the bus without a prompt. */
   offered(): Promise<boolean>;
+  /** Whether the store's default keyring is there and locked, read without a prompt. */
+  locked?(): Promise<boolean>;
   /**
    * `create` makes the login keyring as the default one where the store has
    * none; otherwise it unlocks the keyrings custody needs. The caller zeroes

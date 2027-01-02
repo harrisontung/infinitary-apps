@@ -405,6 +405,12 @@
       "additionalProperties": false,
       "properties": {}
     },
+    "environment/stop.params": {
+      "$ref": "#/$defs/owned"
+    },
+    "environment/stop.result": {
+      "$ref": "#/$defs/environment"
+    },
     "environment/start.params": {
       "$ref": "#/$defs/owned"
     },

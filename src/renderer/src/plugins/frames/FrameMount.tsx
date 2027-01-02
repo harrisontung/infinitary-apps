@@ -19,6 +19,7 @@ import { framePrivacy, useFramePrivacy } from "../../app/privateFrames";
 import { hideShownPrivate, pageShowsPrivate } from "../../app/privateOnScreen";
 import { railsFolded } from "../../app/shellLayout";
 import { reportFrameTyping } from "../../app/typingMarkState";
+import { undoKeyTakesBack } from "../../app/waitingPress";
 import { Button } from "../../design";
 import { hasShellPainted } from "../../design/reveals";
 import { expectSwipes, hearSwipes } from "../../phone/swipes";
@@ -211,7 +212,7 @@ export function useFrameController(
       {
         ...specRef.current,
         onKey: (press) => {
-          if (holdsAdmittedFocus(frameRef.current))
+          if (holdsAdmittedFocus(frameRef.current) && !undoKeyTakesBack(press))
             offerNotTypingKey(press, frameRef.current?.name);
         },
         // Wired for every frame, since the controller outlives the spec it

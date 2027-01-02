@@ -221,8 +221,8 @@ export class HostCardStack {
    * (a provider outage across several turns) revises it in place rather
    * than stacking copies.
    */
-  addFirstmateFailureCard(body: string): void {
-    this.putFailureCard(firstmateFailureCard(body));
+  addFirstmateFailureCard(body: string, serverReason?: string): void {
+    this.putFailureCard(firstmateFailureCard(body, serverReason));
   }
 
   /** The failure card once its lane is stuck at its provider (`firstmateRefusedCard`), in the same place. */

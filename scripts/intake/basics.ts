@@ -44,7 +44,7 @@ const MOST_BYTES = 8 * 1024 * 1024;
 const MOST_READ = 128 * 1024 * 1024;
 const AT_ONCE = 8;
 
-type Change = { path: string; mode: string; oid: string; status: string };
+export type Change = { path: string; mode: string; oid: string; status: string };
 /** Text files of one tree by path; a change's files laid over main's. */
 type Files = ReadonlyMap<string, string>;
 

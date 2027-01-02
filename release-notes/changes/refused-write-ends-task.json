@@ -1,0 +1,17 @@
+{
+  "entries": [
+    {
+      "id": "refused-write-ends-task",
+      "kind": "fix",
+      "area": "tasks",
+      "title": "A full disk no longer leaves a task running with no crewmate",
+      "body": "When the disk was full, a task could go on saying it was running or starting with no crewmate behind it, and neither a stop nor a message ended that. It could also close as failed and lose the report it had just finished. Now a finished turn is kept until its record can be saved, a stop or a cancel always works, and the first mate hears when a task was interrupted because its record could not be saved.",
+      "noPicture": "The task shows the state it already had pictures for: interrupted, finished or closed.",
+      "noDocsSite": "The docs site describes no behavior of a full disk, and stopping or messaging a task works as its pages say.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

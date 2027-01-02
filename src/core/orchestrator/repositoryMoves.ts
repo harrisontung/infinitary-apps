@@ -13,7 +13,7 @@ import type { SettleLocks } from "./settleLocks";
 /** What a move to another repository needs beside what settling has (`CrewSupervisor`). */
 export type RepositoryMoveHost = Pick<
   SettleServiceHost,
-  "now" | "tasks" | "workspace" | "stopRuntime" | "killJobs" | "endLiveTask"
+  "now" | "tasks" | "workspace" | "stopRuntime" | "saveTurnEnd" | "killJobs" | "endLiveTask"
 > & {
   /** What a task's working copy on a computer that runs work holds unmerged; null while nobody can tell. */
   placedStatus?: (taskId: string) => Promise<{ dirty: boolean; unlandedCommits: number } | null>;
@@ -90,6 +90,7 @@ export class RepositoryMoves {
     try {
       const held = await this.workRefusal(record, target.name);
       if (held) return { ok: false, text: held };
+      this.host.saveTurnEnd?.(taskId);
       this.host.killJobs?.(taskId);
       this.host.endLiveTask(taskId);
       const stopping = this.host.stopRuntime(taskId);

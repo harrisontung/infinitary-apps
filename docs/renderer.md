@@ -125,7 +125,7 @@ Moved verbatim from `AGENTS.md` on 2026-09-24; `docs/README.md` lists this page.
   arrivals keep local selection,
   project focus holds other projects back,
   and every snapshot applies the card owner's exact released-update seen marks,
-  with this window's own presses and sightings drawn over them until the owner shows them (`primitives/predicted-changes.md`).
+  with this window's own presses and sightings drawn over them until the owner shows them (`primitives/predicted-changes.md`), as the last turn, the tasks and a crewmate's transcript take theirs.
   Reading, elapsed time and paging never hide notes; only ordinary lifecycle actions remove them.
   The card layer (`CardLayer`) reports a sighting after its shown document draws in a foreground window, and reconnect waits for fresh state before reporting again.
   A sighting the owner does not take goes again, after 2, 5 and 15 seconds and then every 30, for as long as the same update stays drawn in front with someone there (`sendUntilTaken`, `useSeenReport.ts`).
@@ -200,7 +200,12 @@ Moved verbatim from `AGENTS.md` on 2026-09-24; `docs/README.md` lists this page.
 ### Stage entrances
 
 Each stack entry on the stage is a `StageEntry` keyed by its mount (`stageSlots.ts`), inside the measured shell, leaving the pager and geometry outside it.
-Entrance eligibility is captured at birth: the initial cards read is static, and only an entry born shown on an otherwise empty stage takes the arrival - a fade, a 12px rise and a growth from 98% over `--dur-arrive` (420ms) - and its body's first-draw fade.
+Entrance eligibility is captured at birth:
+the initial cards read is static,
+and only an entry shown first on an otherwise empty stage,
+born there or prepared for it (below),
+takes the arrival - a fade,
+a 12px rise and a growth from 98% over `--dur-arrive` (420ms) - and its body's first-draw fade.
 A replacement never takes an entrance; it moves (below).
 Revisions and responsive updates do not remount an entry.
 Reply history predating the document is static; new message ids reveal once per document, even when a hidden card returns.
@@ -224,6 +229,22 @@ plus a populated Info document only during the same task’s tab visit and the t
   Any ordinary ready card is prepared, with a script or without: its page is born held (below), so nothing of its own runs before it is shown.
   Task records and past cards are read when shown, since opening a record marks its filing opened, and a card still being written waits until it is ready.
   Nothing is prepared behind a hidden window, and preparing marks nothing read, folds no rail and moves nothing on screen.
+- **The card you point at** takes the prepared slot from the successor while the pointer or the keyboard rests on a Tasks row or a board tile whose card is put aside,
+  since a press there comes sooner than a close (`stage/useEntryToPrepare.ts`, by `entryToPrepare`,
+  `stage/entryView.ts`).
+  A task's key in a panel's words counts for none, since a press there opens the task's record or its project.
+  A panel's page says when a rest counts (`frameRealm/rowRest.ts`), as the window hears no move inside a frame:
+  once the pointer has been still on one row for 50 ms, with each move, row change or scroll starting that over;
+  at once on the keyboard's focus, unless an arrow key is held;
+  and at once as a button goes down.
+  The Tasks list scrolls in the window, which its page cannot hear, so the window holds a pointer's rest until that scroll has been still for 50 ms too.
+  So a sweep over many rows, by moving or by scrolling, prepares nothing, and one card at a time is prepared.
+  The window finds the card by the rule the press itself follows (`putAsideCardOf`,
+  `plugins/point/openTask.ts`) and holds which one it is (`plugins/point/pointedCard.ts`),
+  through the press,
+  which lets go of its row before the card is shown, and before the window has judged the press.
+  Then, or once the row is left, the slot goes back to the successor.
+  The card is prepared exactly as a successor is, on an empty stage too, where the card layer stands unseen meanwhile, and at once rather than after the shown card's moves.
 - **Leaving drawing** (`outgoing`): the entry that was on screen, kept inert and hidden from assistive technology in exactly the box it was shown in through its move; paging and replacements may hold it until the selected entry gets ready.
   Its corner keeps the buttons it was shown with (find, maximize and hide), pressing nothing, so the held drawing never changes before the selected entry replaces it (issue #731; `heldCorner`, `stage/drawStageSlots.tsx`).
 
@@ -238,6 +259,9 @@ and a refused card behind another keeps it until it is shown.
 Any other destination mounts afresh.
 Paging and replacements retain the leaving drawing while the selected card gets ready, with a shield taking clicks meant for the held drawing.
 The pager updates its position at the press and dims that numeral to 40% opacity while it holds the previous drawing, restoring it to full opacity at reveal.
+While a choice waits for Undo,
+the pill stands between the arrows in the page number's place (`UndoPress` in `src/renderer/src/app/stage/UndoPress.tsx`),
+and alone in the pager's place once fewer than two cards are left.
 The unread dots, New badge and New jump use the held entry’s position until reveal; repeated New jumps keep their one-pass order and undrawn return.
 Arrows still step from the latest selection and the total updates immediately.
 A card that leaves the stack starts its drop immediately, independently of the next body’s readiness; choices, confirmed closes and withdrawals share this path.
@@ -305,6 +329,7 @@ A card the home lists with no thread (`Card.hasThread`,
 `src/shared/contract-changes/card-has-thread.md`) has that history already,
 so its body is born at once while the read of its thread is still out (`loadThread`);
 a card listed with one, and every card of an older home, waits for the read (`tests/browser/card-draws-with-no-thread.test.tsx`).
+A window that controls another computer reads the thread of each card put aside ahead of time (`asideThreads.ts`), so bringing one back draws it at the press.
 Stage widths and folded rails resolve without easing; widths never tween.
 The shell stays at the previous height, bounded by current chrome and the stage envelope, until the shown entry is ready, then eases height only over the shared 360ms with the glide (`--ease-out`) and a fixed centre.
 An entry revealed by expiry follows the held shell again while its body is pending, rather than keeping its unseen natural layout, so later body growth cannot move a control during a pointer press.
@@ -324,7 +349,8 @@ Opening the thread under a lone card therefore keeps what the captain did in the
 A beside thread preserves the body's drawn witness when its document, theme and column width are unchanged; an in-place thread keeps a separate drawing identity.
 This lets an actually drawn final answer clear its exact-update new mark without paging away and back.
 
-The bridge's per-document identity and `initialize` handshake put theme, width and form state ahead of DOM readiness, fonts and two drawing frames.
+The bridge's per-document identity and `initialize` handshake put theme, width and form state ahead of DOM readiness, fonts and one drawing frame.
+A page reports its first drawing in that frame: a busy window gives an unseen page about one frame a second, so each further frame could hold a prepared card back by as much.
 `FrameController.onDrawn` is the reusable first-draw seam for cards and other frame surfaces; birth and provisional/zero resize reports are not drawing.
 Stale documents are rejected.
 Resize reports remain intrinsic, coalesced per paint, with immediate ceil height and the existing 48px floor; none consume animated shell height.
@@ -333,7 +359,15 @@ Natural measurement temporarily releases the shell constraint before paint, then
 Same-entry growth, drafts and controls remain instant.
 Resize/drag/focus, reduced motion and error/Retry also remain usable.
 
-How a replacement draws is judged by eye and by recordings; the journeys through it (paging, a reply draft kept across paging and a card-body disclosure in `tests/browser/phase4-cards.test.tsx`; the shared minus, the next-card rule and a lone card's reply keeping its body in `stage-reveals.spec.ts`) are end-to-end and browser tests, and `stageSlots.test.ts` and `stackActions.test.ts` own the lifecycle and selection ordering.
+How a replacement draws is judged by eye and by recordings;
+the journeys through it (paging,
+a reply draft kept across paging and a card-body disclosure in `tests/browser/phase4-cards.test.tsx`;
+the shared minus,
+the next-card rule and a lone card's reply keeping its body in `stage-reveals.spec.ts`) are end-to-end and browser tests,
+`pointedCard.bounded.test.ts` tries every short order of pointing,
+pressing and leaving,
+`last-presses.spec.ts` times the press on a put-aside card's row,
+and `stageSlots.test.ts` and `stackActions.test.ts` own the lifecycle and selection ordering.
 Shared e2e helpers read the shown entry (`tests/e2e/stack.ts` `SHOWN_ENTRY`): a prepared or leaving entry is never "the card".
 
 ### Held preparation
@@ -347,7 +381,12 @@ The page then releases once its markup is read: the scripts go back in order und
 It reports its drawing at once rather than on its next frame, because a hidden frame's frames are throttled, and its first two frames after the release settle the drawing rather than count as a live change.
 So scripts behave like `defer` in every card, prepared or not.
 
-The bounds stay where they were: one prepared card, chosen by the same rule; the ordinary document pair plus the same-task parked Info document; a closed card leaves at once; a new version, width or theme prepares afresh (the draw key); a hidden window drops the prepared page, and so does a window nobody has touched for a minute, which prepares again at the next pointer move, key, scroll, focus or press in a card's frame (`useAtRest`, `src/renderer/src/app/stage/atRest.ts`); the watchdog runs from the mount.
+The bounds stay where they were.
+One card is prepared, the one pointed at or else the successor (`entryToPrepare`), beside the ordinary document pair and the same-task parked Info document.
+A closed card leaves at once, and a new version, width or theme prepares afresh (the draw key).
+A hidden window drops the prepared page, and so does a window nobody has touched for a minute (`useAtRest`, `src/renderer/src/app/stage/atRest.ts`).
+That window prepares again at the next pointer move, key, scroll or focus, press in a card's frame, or rest that a pointer, key or press made on a panel's task.
+The watchdog runs from the mount.
 A prepared page that was refused or stopped is not shown as such: shown, the card mounts afresh, and Retry belongs to that mount.
 A prepared scripted card costs one more idle renderer process while it waits.
 Not held: animated GIF and WebP pictures, `<marquee>`, and `@starting-style` entrances.
@@ -575,6 +614,7 @@ A row's press, Enter or Space opens it (`openListRow`); Esc, the switch's List s
 The return rule: an open entry stays open while it is on the stack, so arrivals, other cards leaving and replies move nothing; once it leaves, the list rests, lit where the stack view would show a card (`departureIndex`), unless a conversation tile opened it (`ConversationEntry.opened`), which brings the conversation back over the list as it stood when the tile was pressed (`listOpenAfter`, `reconcileStack`, `returnedConversation`); a held view put away (`closeHeld`) shows the list unless it returns to the card it came from or to the conversation.
 A lit row that leaves the resting list - through its quick action, `cards.minimize`, `cards.done` or another device - opens nothing: the list stays at rest, lit on the next row.
 With fewer than `LIST_LEAST` entries the list view shows the lone entry open, as the stack does, and the switch offers no List segment; it stays open when a second one arrives.
+Undo of a choice pressed in the list is the exception: the list comes back with that card's row lit, even when the choice had left a lone entry open.
 Esc on the resting list closes nothing, a lit held view included.
 The head's minus is a Tab stop before the listbox; the resting list's listbox is the window's card part (`data-window-region`), so F6 and the part commands still land on its lit row.
 Choosing Stack lets `listOpen` go and today's rules apply.
@@ -703,11 +743,12 @@ the revised line,
 the You asked line and the unsafe-reader line stand in `data-card-lead`,
 the scroller's first child,
 so reading on gives their room to the words.
-Once the whole title is out of sight the head's line shows its words in the meta line's place,
+On the desktop,
+once the whole title is out of sight the head's line shows its words in the meta line's place,
 cut with an ellipsis,
 and pressing them scrolls back to the whole title (`useTitleAway`,
 `design/cards/cardLead.ts`).
-A past card's title and risk chart open its scroller the same way, and its PAST strip shows the title's words in the ending's place.
+A past card's title and risk chart open its scroller the same way, and on the desktop its PAST strip shows the title's words in the ending's place.
 A place in the body is kept beside the lead's height it was read with (`cards/cardReadingPlace.ts`),
 so a revised line or a longer title above the words leaves the line being read where it stood;
 Find,
@@ -719,7 +760,8 @@ Chromium does not render a sandboxed frame that is out of sight,
 so a body scrolled out of view never reports its drawing,
 and the stage would hold the previous card for the full hold limit before showing this one undrawn.
 A card too short even for its head and the rows under it scrolls as a whole rather than cutting them off: at 150% in the smallest window, while a notice takes room or under several rows of chrome.
-`cardPresentation` counts the head, the camera and microphone row and the rows under the middle as chrome.
+On the desktop `cardPresentation` counts the head, the camera and microphone row and the rows under the middle as chrome.
+On a phone's page the body holds those rows too, and no line repeats the title (`docs/browser-door.md`, "On a phone's screen").
 The lead is part of the body's own height, watched there with the body's other children, and the middle itself is never observed.
 `window-size.spec.ts` ("a card in a short window keeps its reading room and every control") checks that a card first shown at 150% in the smallest window draws with its controls whole,
 that at 1280 × 650 and at 150% in a 1200 × 800 window the card gives way only as much as the page with its title and controls whole,

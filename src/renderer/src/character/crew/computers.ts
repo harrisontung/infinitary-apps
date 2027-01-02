@@ -1,7 +1,9 @@
+import { CLOUD_NAMES, CLOUD_PROVIDERS } from "@shared/cloudSandboxes";
 import type { CenterCue, CrewedWait } from "@shared/dependencyVisual";
 import { type DeviceView, deviceConnecting, deviceRunsWork } from "@shared/devices";
 import * as m from "@shared/i18n/messages.generated";
 import type { Slot } from "@shared/modelSlots";
+import { RUNS_ON_THIS_MAC } from "@shared/repos";
 import { HERE } from "../../../../shared/deviceNames";
 import { Spring } from "../face";
 import type { MeteorFrame } from "../meteors";
@@ -9,20 +11,34 @@ import type { SupernovaFrame } from "../supernova";
 import type { WarpFrame } from "../warp";
 import { type Program, programShare } from "./constellation";
 import {
+  CLOUD_GROUP,
   type CrewGroupingInput,
+  cloudGroupOf,
   type GroupPlan,
   groupOf,
   groupPlanOf,
   HOME_GROUP,
   PROJECT_GROUP,
+  providerGroup,
 } from "./crewGroups";
 import {
+  type CrewMove,
+  type CrewMoveSaid,
+  CrewMoves,
+  isSecondSeat,
+  seatedIn,
+  seatOf,
+} from "./crewMoves";
+import { hopOf, type MoveGroup, unitToward } from "./crewMoveWires";
+import {
+  type CrewmateFrame,
   CrewOrbit,
   type CrewStatus,
   type CrewWait,
   type Cue,
   type DependencyLink,
   type LeaveMode,
+  type MoveFrame,
   type OrbitFrame,
   type PacketDirection,
 } from "./orbit";
@@ -85,6 +101,10 @@ export type ComputerCluster = {
   /** The cluster's outer orbit as painted, px. */
   radius: number;
 };
+
+/** How far past the scene's side a move to or from another page's group sets off, px. */
+const OFF_PAGE_PX = 60;
+
 /** Where a cluster is headed, and its springs that carry it there. */
 type Seat = { x: Spring; y: Spring; radius: number };
 type LocalOrbit = {
@@ -102,6 +122,8 @@ type LocalOrbit = {
 export class ComputerOrbits extends CrewOrbit {
   private devices: readonly DeviceView[] = [];
   private placement = new Map<string, string | null>();
+  /** The cloud sandbox provider's group each crewmate in one works in (`setPlacement`). */
+  private clouds = new Map<string, string>();
   /** Each task's project as its own change says, ahead of the board (`setProject`). */
   private projectIds = new Map<string, string>();
   private locals = new Map<string, LocalOrbit>();
@@ -129,6 +151,11 @@ export class ComputerOrbits extends CrewOrbit {
   /** The projects the crew web places the crew by (`setProjectOf`), before a task's own word. */
   private webProjects: ReadonlyMap<string, string> = new Map();
   private sharedProjects: ReadonlyMap<string, string> = new Map();
+  /** Each crewmate's move as its record names it, its ends computers or sandbox providers (`setMove`). */
+  private saidMoves = new Map<string, CrewMoveSaid>();
+  private moves = new CrewMoves();
+  /** The group each crossing crewmate's second seat is in: the one its record does not name. */
+  private secondSeats = new Map<string, string>();
   constructor(now: number, random: () => number = Math.random) {
     super(now, undefined, random, "adaptive");
     this.clock = now;
@@ -194,25 +221,132 @@ export class ComputerOrbits extends CrewOrbit {
     this.devices = devices;
     this.regroup();
   }
-  setPlacement(id: string, deviceId: string | null): void {
-    if (this.placement.get(id) === deviceId) return;
+  /**
+   * Where a crewmate works, as its record says: its computer, null for the
+   * first mate's own, and the provider of its cloud sandbox, null for none.
+   * An absent `provider` says nothing new of it. Both are taken in one move,
+   * so a crewmate that changes from one to the other never stops at home.
+   */
+  setPlacement(id: string, deviceId: string | null, provider?: string | null): void {
+    const cloud = provider === undefined ? this.clouds.get(id) : cloudGroupOf(provider);
+    if (this.placement.get(id) === deviceId && this.clouds.get(id) === cloud) return;
     const before = this.groupOf(id);
     this.placement.set(id, deviceId);
+    if (cloud) this.clouds.set(id, cloud);
+    else this.clouds.delete(id);
     this.plan = this.planFor(this.present());
+    this.readMove(id, false);
     for (const each of this.present()) this.relocate(each);
+    this.settleSecondSeats();
     const after = this.groupOf(id);
     this.routeDependencies();
     if (before !== after) this.routePrograms(this.clock);
     this.bump();
   }
+  /**
+   * The move its record names, null for none (docs/crew-orbits.md, "A task
+   * that moves between computers"). `opened` takes one that stood before the
+   * stage looked as it stands. Its landing is `setPlacement`'s own.
+   */
+  setMove(id: string, said: CrewMoveSaid | null, opened = false): void {
+    const was = this.saidMoves.get(id);
+    if (was?.from === said?.from && was?.to === said?.to && was?.state === said?.state) return;
+    if (said) this.saidMoves.set(id, said);
+    else this.saidMoves.delete(id);
+    this.readMove(id, opened);
+    this.settleSecondSeats();
+    this.bump();
+  }
+  /** Only grouping by computer draws a move: nobody changes groups for one in the others. */
+  private readMove(id: string, opened: boolean): void {
+    if (this.plan) return;
+    const said = this.saidMoves.get(id);
+    const from = said && this.groupAt(said.from);
+    const to = said && this.groupAt(said.to);
+    const move = said && from && to ? { from, to, state: said.state } : null;
+    if (move || this.moves.of(id))
+      this.moves.record(id, this.computerOf(id), move, this.clock, opened);
+  }
+  /** The group of a move's end: none for a computer or provider this window does not know. */
+  private groupAt(end: string): string | undefined {
+    if (end.startsWith(CLOUD_GROUP)) return cloudGroupOf(end.slice(CLOUD_GROUP.length));
+    if (end === RUNS_ON_THIS_MAC) return HOME_COMPUTER;
+    const device = this.devices.find((d) => d.id === end);
+    return device && (device.onThisMac ? HOME_COMPUTER : device.id);
+  }
+  /** Opens the seat each crossing crewmate holds in its other group, and closes those no move holds. */
+  private settleSecondSeats(): void {
+    for (const [id, group] of this.secondSeats) {
+      if (this.moves.otherSeat(id) === group) continue;
+      this.secondSeats.delete(id);
+      this.thaw(group);
+      this.orbitAt(group)?.discard(seatOf(id));
+    }
+    for (const { id } of this.moves.all()) {
+      const group = this.moves.otherSeat(id);
+      if (!group || this.secondSeats.has(id) || !this.owners.has(id)) continue;
+      this.secondSeats.set(id, group);
+      if (group !== HOME_COMPUTER) this.local(group);
+      this.thaw(group);
+      this.orbitAt(group)?.spawn(
+        seatOf(id),
+        "idle",
+        this.localTime(group),
+        true,
+        this.tiers.get(id),
+      );
+    }
+  }
+  /** The orbit of one group, as the crew in it are held: home's is this one's own. */
+  private orbitAt(
+    group: string | undefined,
+  ):
+    | Pick<
+        CrewOrbit,
+        | "spawn"
+        | "discard"
+        | "rename"
+        | "turnOf"
+        | "setTurn"
+        | "statusOf"
+        | "setStatus"
+        | "waitOf"
+        | "setWait"
+        | "setTier"
+        | "phaseOf"
+      >
+    | undefined {
+    if (group !== HOME_COMPUTER) return this.locals.get(group ?? "")?.model;
+    return {
+      spawn: (...args) => super.spawn(...args),
+      discard: (id) => super.discard(id),
+      rename: (id, as) => super.rename(id, as),
+      turnOf: (id) => super.turnOf(id),
+      setTurn: (id, turn) => super.setTurn(id, turn),
+      statusOf: (id) => super.statusOf(id),
+      setStatus: (id, status) => super.setStatus(id, status),
+      waitOf: (id) => super.waitOf(id),
+      setWait: (id, wait) => super.setWait(id, wait),
+      setTier: (id, tier) => super.setTier(id, tier),
+      phaseOf: (id) => super.phaseOf(id),
+    };
+  }
+  /** A group out of reach shows its last picture until its crew change. */
+  private thaw(group: string | undefined): void {
+    const local = this.locals.get(group ?? "");
+    if (!local) return;
+    delete local.frozen;
+    delete local.lastFrame;
+  }
   isHome(id: string): boolean {
     return this.groupOf(id) === HOME_COMPUTER;
   }
   override present(): string[] {
-    return [
+    const held = [
       ...super.present(),
       ...Array.from(this.locals.values()).flatMap((local) => local.model.present()),
     ];
+    return this.secondSeats.size > 0 ? held.filter((id) => !isSecondSeat(id)) : held;
   }
   override has(id: string): boolean {
     return super.has(id) || Array.from(this.locals.values()).some((local) => local.model.has(id));
@@ -225,40 +359,51 @@ export class ComputerOrbits extends CrewOrbit {
   /**
    * A crewmate's placement arrived after its spawn, or changed: it leaves
    * the orbit it was on at once - no departure, no snap of the others - and
-   * takes its place on the right one, still as a spark if it was one.
+   * takes its place on the right one, still as a spark if it was one. One
+   * whose move lands keeps the seat it leaves until its wires are across,
+   * and takes the seat that was open for it.
    */
   private relocate(id: string): void {
     const after = this.groupOf(id);
     const before = this.owners.get(id);
     if (before === after) return;
-    const source = before === HOME_COMPUTER ? this : this.locals.get(before ?? "")?.model;
-    const status = before === HOME_COMPUTER ? super.statusOf(id) : source?.statusOf(id);
+    const source = this.orbitAt(before);
+    const status = source?.statusOf(id) ?? "idle";
     const wait = source?.waitOf(id) ?? null;
     const settled = source?.phaseOf(id) !== "spawning";
-    if (before === HOME_COMPUTER) super.discard(id);
-    else if (before) {
-      const old = this.locals.get(before);
-      old?.model.discard(id);
-      if (old) {
-        delete old.frozen;
-        delete old.lastFrame;
-      }
+    const turn = source?.turnOf(id);
+    const seat = seatOf(id);
+    const open = this.secondSeats.get(id) === after;
+    const keeps = before !== undefined && this.moves.otherSeat(id) === before;
+    if (keeps) {
+      source?.rename(id, seat);
+      source?.setStatus(seat, "idle");
+      source?.setWait(seat, null);
+      this.secondSeats.set(id, before);
+    } else {
+      source?.discard(id);
+      if (open) this.secondSeats.delete(id);
     }
+    this.thaw(before);
     this.owners.set(id, after);
-    if (after === HOME_COMPUTER)
-      super.spawn(id, status ?? "idle", this.clock, settled, this.tiers.get(id), wait);
-    else {
-      const next = this.local(after);
-      delete next.frozen;
-      delete next.lastFrame;
-      next.model.spawn(id, status ?? "idle", next.time, settled, this.tiers.get(id), wait);
-    }
+    if (after !== HOME_COMPUTER) this.local(after);
+    this.thaw(after);
+    const next = this.orbitAt(after);
+    if (open) {
+      next?.rename(seat, id);
+      next?.setStatus(id, status);
+      next?.setWait(id, wait);
+      next?.setTier(id, this.tiers.get(id));
+    } else next?.spawn(id, status, this.localTime(after), settled, this.tiers.get(id), wait);
+    // Both halves are one crewmate, so it goes on turning as it turned.
+    if (turn && (open || keeps)) next?.setTurn(id, turn);
   }
 
-  /** The computer a crewmate is placed on: home unless placed on another Mac. */
+  /** Where a crewmate works: another computer's id, its cloud sandbox provider's group, or home. */
   computerOf(id: string): string {
     const placed = this.placement.get(id);
-    if (!placed || this.devices.some((d) => d.id === placed && d.onThisMac)) return HOME_COMPUTER;
+    if (!placed || this.devices.some((d) => d.id === placed && d.onThisMac))
+      return this.clouds.get(id) ?? HOME_COMPUTER;
     return placed;
   }
   /**
@@ -289,7 +434,8 @@ export class ComputerOrbits extends CrewOrbit {
   }
   /** Whether a computer is away: out of reach, updating, connecting or removed. */
   private away(computer: string): boolean {
-    if (computer === HOME_COMPUTER) return false;
+    // The first mate's computer reports what a sandbox does, so its crew are as near as that computer's own.
+    if (computer === HOME_COMPUTER || computer.startsWith(CLOUD_GROUP)) return false;
     return this.devices.find((d) => d.id === computer)?.inReach !== true;
   }
   private groupCrew(id: string): { id: string; computer: string; away: boolean } {
@@ -311,7 +457,13 @@ export class ComputerOrbits extends CrewOrbit {
     const ids = this.present();
     this.rosterKey = ids.join();
     this.plan = this.planFor(ids);
+    if (this.plan) {
+      // Every one, a crewmate's not on the stage yet too: only grouping by computer draws a move.
+      this.moves.clear();
+      this.settleSecondSeats();
+    } else for (const id of this.saidMoves.keys()) this.readMove(id, true);
     for (const id of ids) this.relocate(id);
+    this.settleSecondSeats();
     this.routeDependencies();
     this.routePrograms(this.clock);
     this.pageIndex = Math.min(this.pageIndex, this.pages - 1);
@@ -349,9 +501,28 @@ export class ComputerOrbits extends CrewOrbit {
         { id: HOME_COMPUTER, name: middle?.name ?? "", reachable: true },
         ...groups.map((group) => ({ ...group, reachable: true })),
         ...held,
+        ...this.providers(),
       ];
     }
-    return [{ id: HOME_COMPUTER, name: this.homeName, reachable: true }, ...this.machines()];
+    return [
+      { id: HOME_COMPUTER, name: this.homeName, reachable: true },
+      ...this.machines(),
+      ...this.providers(),
+    ];
+  }
+  /**
+   * The cloud sandbox providers with crew in their group, in the order
+   * Settings lists them. One whose last crewmate is leaving stays listed, as
+   * a project group does, so its fall home's cue reaches the first mate.
+   */
+  private providers(): Array<Pick<ComputerCluster, "id" | "name" | "reachable" | "away">> {
+    const held = new Set<string>();
+    for (const [id, group] of this.owners)
+      if (group.startsWith(CLOUD_GROUP) && this.locals.get(group)?.model.has(id)) held.add(group);
+    for (const group of this.secondSeats.values()) held.add(group);
+    return CLOUD_PROVIDERS.filter((provider) => held.has(providerGroup(provider))).map(
+      (provider) => ({ id: providerGroup(provider), name: CLOUD_NAMES[provider], reachable: true }),
+    );
   }
   /** The other computers, in pairing order, and any removed one whose crew are still here. */
   private machines(): Array<Pick<ComputerCluster, "id" | "name" | "reachable" | "away">> {
@@ -370,9 +541,15 @@ export class ComputerOrbits extends CrewOrbit {
             : {}),
       }));
     // A removed computer's still-active last-known crew retain their identity.
-    for (const id of this.present()) {
-      const computer = this.computerOf(id);
-      if (computer !== HOME_COMPUTER && !list.some((d) => d.id === computer))
+    for (const computer of [
+      ...this.present().map((id) => this.computerOf(id)),
+      ...this.secondSeats.values(),
+    ]) {
+      if (
+        computer !== HOME_COMPUTER &&
+        !computer.startsWith(CLOUD_GROUP) &&
+        !list.some((d) => d.id === computer)
+      )
         list.push({ id: computer, name: m.crewUnavailableComputer(), reachable: false });
     }
     return list;
@@ -381,19 +558,24 @@ export class ComputerOrbits extends CrewOrbit {
   private pagePeers(): Array<Pick<ComputerCluster, "id" | "name" | "reachable" | "away">> {
     return this.computers().slice(1 + this.pageIndex * 5, 1 + (this.pageIndex + 1) * 5);
   }
+  /** The group of every seat taken on the stage: each crewmate's, and a crossing one's second. */
+  private seatedGroups(): string[] {
+    return [...this.present().map((id) => this.groupOf(id)), ...this.secondSeats.values()];
+  }
   /**
    * Where each crewed computer on the page is headed: the wings. The first
    * sits right of the home formation, the second left, then they stack top
    * to bottom within a wing; a computer with no crew keeps no seat. Every
    * seat clears the home formation's edge by the gap, and a wing's seats
-   * stand as far out as its widest cluster needs.
+   * stand as far out as its widest cluster needs. `opening` counts one more
+   * group as crewed: where it would open.
    */
-  private targets(): Map<string, { x: number; y: number; radius: number }> {
+  private targets(opening?: string): Map<string, { x: number; y: number; radius: number }> {
     const crewed = new Map<string, number>();
-    for (const id of this.present()) {
-      const computer = this.groupOf(id);
+    for (const computer of this.seatedGroups()) {
       crewed.set(computer, (crewed.get(computer) ?? 0) + 1);
     }
+    if (opening && !crewed.has(opening)) crewed.set(opening, 1);
     const homeEdge = formationRadius(crewed.get(HOME_COMPUTER) ?? 0) + CLUSTER_LAYOUT.glyphPx;
     const radiusOf = (id: string) =>
       formationRadius(crewed.get(id) ?? 0) * CLUSTER_LAYOUT.sizeShare;
@@ -480,7 +662,9 @@ export class ComputerOrbits extends CrewOrbit {
   /** The clusters that show their name: only those with crew on this page
    * and a name, and none while home's are the only crew. */
   labeled(): ComputerCluster[] {
-    const crewed = new Set(this.present().map((id) => this.groupOf(id)));
+    // Read as the roster changes, before the next frame would seat a group that just got its first crewmate.
+    this.settleSeats(0, false);
+    const crewed = new Set(this.seatedGroups());
     const named = this.clusters().filter((cluster) => crewed.has(cluster.id) && cluster.name);
     return named.some((cluster) => cluster.id !== HOME_COMPUTER) ? named : [];
   }
@@ -585,8 +769,9 @@ export class ComputerOrbits extends CrewOrbit {
    * A program draws a copy of its ring in the group of each computer that
    * runs its parts, each copy with the crewmates running there (INF-1037,
    * the captain's choice A), so every crewmate stays where its work runs.
-   * With none running, between stages, its rings stay where they were drawn,
-   * or one at home.
+   * With none running, between stages, its rings stay where they were drawn
+   * while those groups hold crew, or one at home: a computer or a cloud
+   * sandbox provider without crew has no seat on the stage.
    */
   override setPrograms(list: readonly Program[], now: number): void {
     this.programList = [...list];
@@ -595,10 +780,20 @@ export class ComputerOrbits extends CrewOrbit {
   private routePrograms(now: number): void {
     const byComputer = new Map<string, Program[]>();
     const placed = new Map<string, readonly string[]>();
+    const crewed = new Set(this.present().map((id) => this.groupOf(id)));
     for (const program of this.programList) {
       const running = program.parts.filter((part) => part.state === "live");
       const live = [...new Set(running.map((part) => this.groupOf(part.id)))];
-      const at = live.length > 0 ? live : (this.programAt.get(program.id) ?? [HOME_COMPUTER]);
+      const before = this.programAt.get(program.id);
+      const kept = (before ?? []).filter(
+        (group) => group === HOME_COMPUTER || group.startsWith(PROJECT_GROUP) || crewed.has(group),
+      );
+      const at = live.length > 0 ? live : kept.length > 0 ? kept : [HOME_COMPUTER];
+      // A closed program whose fold has ended there moves nowhere: it folds once.
+      const moved =
+        live.length === 0 &&
+        kept.length === 0 &&
+        (before ?? []).some((group) => this.locals.get(group)?.model.holdsProgram(program.id));
       placed.set(program.id, at);
       for (const computer of at) {
         const parts = program.parts.filter(
@@ -606,7 +801,7 @@ export class ComputerOrbits extends CrewOrbit {
         );
         const list = byComputer.get(computer) ?? [];
         // Each copy's gem counts the whole program's parts.
-        list.push({ ...program, parts, share: programShare(program) });
+        list.push({ ...program, parts, share: programShare(program), moved });
         byComputer.set(computer, list);
       }
     }
@@ -709,6 +904,11 @@ export class ComputerOrbits extends CrewOrbit {
     this.local(computer).model.flicker(id, strength, this.localTime(computer));
   }
   override leave(id: string, mode: LeaveMode, now: number): void {
+    this.saidMoves.delete(id);
+    if (this.moves.of(id)) {
+      this.moves.forget(id);
+      this.settleSecondSeats();
+    }
     if (this.isHome(id)) {
       super.leave(id, mode, now);
       return;
@@ -739,9 +939,21 @@ export class ComputerOrbits extends CrewOrbit {
   ): OrbitFrame {
     const dt = Math.min(Math.max(0, now - this.clock) / 1000, 0.05);
     this.clock = now;
-    // A crewmate arriving or gone can change the middle project, and with it others' groups.
-    if (this.grouping?.grouping === "project" && this.present().join() !== this.rosterKey)
-      this.regroup();
+    if (this.moves.size > 0) {
+      this.moves.step(now, settled, dt * 1000);
+      this.settleSecondSeats();
+    }
+    // A crewmate arriving or gone can change the middle project, and with it others' groups, and the last one gone
+    // takes its group off the stage from under a program's ring. Read here, not in `leave`: one a steer is still
+    // flying to departs only as the steer lands, inside an update.
+    const roster = this.present().join();
+    if (roster !== this.rosterKey) {
+      if (this.grouping?.grouping === "project") this.regroup();
+      else {
+        this.rosterKey = roster;
+        this.routePrograms(now);
+      }
+    }
     const legacy = super.update(now, settled, rush, warp, supernova, meteors);
     this.settleSeats(dt, settled);
     const clusters = this.clusters();
@@ -860,15 +1072,24 @@ export class ComputerOrbits extends CrewOrbit {
       };
       frames.push(frame);
     }
+    // A provider's group goes with its last crewmate, and the page it was alone on with it.
+    if (this.pageIndex >= this.pages) this.setPage(this.pages - 1);
     if (!this.multiple) {
       if (!cueing) this.clusterCues = [];
-      return legacy;
+      return this.secondSeats.size > 0 ? this.withoutSecondSeats(legacy) : legacy;
     }
+    const scene = this.sceneNeed(clusters);
+    const painted = frames.flatMap((f) => f.crew).sort((a, b) => a.depth - b.depth);
+    const { crew, moves } =
+      this.moves.size > 0
+        ? this.drawMoves(painted, scene.halfWidth, settled)
+        : { crew: painted, moves: [] };
     return {
-      ...legacy,
+      ...this.withoutSecondSeats(legacy),
       clustered: true,
-      scene: this.sceneNeed(clusters),
-      crew: frames.flatMap((f) => f.crew).sort((a, b) => a.depth - b.depth),
+      scene,
+      crew,
+      ...(moves.length > 0 ? { moves } : {}),
       orbits: frames.flatMap((f) => f.orbits),
       packets: frames.flatMap((f) => f.packets),
       programs: frames.flatMap((f) => f.programs),
@@ -890,10 +1111,87 @@ export class ComputerOrbits extends CrewOrbit {
             },
           }
         : {}),
-      links: [
-        ...frames.flatMap((f) => f.links),
-        ...this.acrossLinks(frames.flatMap((f) => f.crew)),
-      ],
+      links: [...frames.flatMap((f) => f.links), ...this.acrossLinks(crew)],
     };
+  }
+  /** Home's own frame with no second seat in it, drawn or counted. */
+  private withoutSecondSeats(frame: OrbitFrame): OrbitFrame {
+    const crew = frame.crew.filter((c) => !isSecondSeat(c.id));
+    const extra = frame.crew.length - crew.length;
+    return extra === 0
+      ? frame
+      : { ...frame, crew, count: frame.count - extra, idle: frame.idle - extra };
+  }
+  /** A group's center, where one with no crew yet would open, or past the side its page lies on for one on another page. */
+  private moveGroup(group: string, halfWidth: number): MoveGroup {
+    if (group === HOME_COMPUTER) return { x: 0, y: 0, home: true };
+    const at = this.positions.get(group) ?? this.targets(group).get(group);
+    if (at) return { x: at.x, y: at.y, home: false };
+    const index = this.computers().findIndex((computer) => computer.id === group) - 1;
+    const later = index < 0 || Math.floor(index / (COMPUTERS_PER_PAGE - 1)) > this.pageIndex;
+    const edge = Math.max(halfWidth, formationRadius(super.present().length)) + OFF_PAGE_PX;
+    return { x: edge * (later ? 1 : -1), y: 0, home: false };
+  }
+  /**
+   * The crew as painted with their moves: a waiting one's wires hop toward its
+   * destination, and a crossing one is one entry of `crew`, at the seat its
+   * record names or the one on this page, drawn from `moves` as two halves.
+   */
+  private drawMoves(
+    painted: readonly CrewmateFrame[],
+    halfWidth: number,
+    still: boolean,
+  ): { crew: CrewmateFrame[]; moves: MoveFrame[] } {
+    const byId = new Map(painted.map((c) => [c.id, c]));
+    const moving = new Map<string, CrewmateFrame>();
+    const moves: MoveFrame[] = [];
+    const drawn = (move: CrewMove) => {
+      const own = byId.get(move.id);
+      const second = byId.get(seatOf(move.id));
+      const to = this.moveGroup(move.to, halfWidth);
+      if (!this.secondSeats.has(move.id)) {
+        const hop = own && hopOf(move, unitToward(own, to), this.clock, still);
+        if (own && hop) moving.set(move.id, { ...own, hop });
+        return;
+      }
+      const here = own ?? second;
+      if (!here) return;
+      const from = this.moveGroup(move.from, halfWidth);
+      const past = (group: MoveGroup): CrewmateFrame => ({
+        ...here,
+        x: group.x,
+        y: group.y,
+        alpha: 0,
+      });
+      const landed = this.computerOf(move.id) === move.to;
+      const src = (landed ? second : own) ?? past(from);
+      const dst = (landed ? own : second) ?? past(to);
+      moving.set(move.id, { ...here, id: move.id, crossing: true });
+      const hop = hopOf(move, unitToward(src, to), this.clock, still);
+      moves.push({
+        id: move.id,
+        ...(here.tier ? { tier: here.tier } : {}),
+        src,
+        dst,
+        draw: {
+          move,
+          way: this.moves.way(move),
+          spin: here.spin,
+          from,
+          to,
+          now: this.clock,
+          still,
+          ...(hop ? { hop } : {}),
+        },
+      });
+    };
+    for (const move of this.moves.all()) drawn(move);
+    const crew: CrewmateFrame[] = [];
+    for (const c of painted) {
+      const id = seatedIn(c.id);
+      if (id === c.id) crew.push(moving.get(id) ?? c);
+      else if (!byId.has(id)) crew.push(moving.get(id) ?? c);
+    }
+    return { crew, moves };
   }
 }

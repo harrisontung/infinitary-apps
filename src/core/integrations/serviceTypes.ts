@@ -129,7 +129,7 @@ export type IntegrationsServiceOptions = {
   shapeOf?: (taskId: string) => { deliverable?: string; side_effect?: boolean } | null | undefined;
   /** Each open task's Allow for this task, for Settings' list (INF-7339 piece 2). */
   openAllowances?: () => readonly OpenTaskAllowances[];
-  /** Where heard directions can let a write go, for Settings' list (`IntegrationPlacesView.directions`). */
+  /** Where confirmed directions can let a write go, for Settings' list (`IntegrationPlacesView.directions`). */
   directionYeses?: () => NonNullable<IntegrationPlacesView["directions"]>;
   /** The whole view, after every change (`inf:integrations`). */
   push?: (view: IntegrationsView) => void;

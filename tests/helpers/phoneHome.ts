@@ -7,7 +7,6 @@ import { join } from "node:path";
 import { type PairedDevice, startConnection } from "@core/connection/connection";
 import { claimLink } from "@core/devices/dial";
 import { createKeyIdentity } from "@core/devices/identity";
-import { absentKeychain } from "@core/host";
 import { startCore } from "@core/index";
 import type { CardService } from "@core/orchestrator/cardService";
 import { sinceSeenSaid, sinceSeenSection } from "@core/orchestrator/sinceSeen";
@@ -85,8 +84,9 @@ import { raiseEndedCard, raiseTaskEndedCard } from "./phoneEndedCards";
 import { phoneGoogleControls, startPhoneGoogle } from "./phoneGoogle";
 import { phoneHeavyCards } from "./phoneHeavyCards";
 import { type PhoneHomeControls, phoneFaceCommand, phoneHomeKeys } from "./phoneHomeControls";
-import { type PhoneHomeStarts, setPhoneHomeEnv } from "./phoneHomeEnv";
+import { type PhoneHomeStarts, phoneHomeStandIns, setPhoneHomeEnv } from "./phoneHomeEnv";
 import { phoneHomeUpdateStandIn } from "./phoneHomeUpdate";
+import { phoneKeyring } from "./phoneKeyring";
 import {
   LAUNCH_HOME_NAME,
   MAP_PART,
@@ -121,8 +121,9 @@ import {
   seedPhoneSettings,
   seedRunningPhoneSettings,
 } from "./phoneSettings";
-import { phonePreviewDrawer, startPhoneShare } from "./phoneShareCard";
+import { startPhoneShare } from "./phoneShareCard";
 import { phoneSshControls } from "./phoneSsh";
+import { cardClosed } from "./phoneSwipeFixture";
 import { phoneTakeOverControls } from "./phoneTakeOver";
 import { phoneTalkControls, TALK_WRITES } from "./phoneTalk";
 import { discardChart, longActivity, seedTaskList, updateTaskList } from "./phoneTaskFixtures";
@@ -191,8 +192,9 @@ export async function startPhoneHome(
   // INF-5531 piece 2: the `sql` read's query process, the core's own entry built as the app builds it. Only the
   // cards-reads part asks for it, so its controls build it there, before a card first reads the record.
   let sqlEntry: string | undefined;
+  const keyring = options.keyring ? phoneKeyring() : undefined;
   const chrome = await phoneBrowser(root, options);
-  const core = await startCore({
+  const host: Parameters<typeof startCore>[0] = {
     frameLib,
     ...chrome.capabilities,
     sqlProcess: {
@@ -213,28 +215,16 @@ export async function startPhoneHome(
       appDir: join(import.meta.dirname, "..", ".."),
       resourcesDir: join(root, "resources"),
     },
-    openExternal: async () => {
-      throw new Error("The phone test home never opens an external page");
-    },
-    notifications: { supported: () => false, focused: () => false, show: () => {} },
-    presence: { getStartAtLogin: () => false, setStartAtLogin: () => {}, setShowInDock: () => {} },
-    voice: { modelReady: async () => false, ensureModel: async () => {} },
-    keychain: absentKeychain,
-    linkPreview: phonePreviewDrawer,
-    // INF-9469: keep the phone test home off the host disk so a filling CI disk never raises a warning.
-    diskDiscovery: async (paths) => new Map(paths.map((path) => [path, null])),
+    ...phoneHomeStandIns,
     // INF-1109's phone approvals: real Secrets over disposable custody; this computer's confirmation counts each ask.
     secrets: {
-      custody: disposableCustody(),
-      authentication: {
-        available: async () => phoneSecretsElsewhere.confirms,
-        confirm: async () => {
-          secretConfirms += 1;
-          return true;
-        },
-      },
+      ...(keyring?.secrets ?? { custody: disposableCustody() }),
+      authentication: phoneSecretsElsewhere.authentication(() => {
+        secretConfirms += 1;
+      }),
     },
-  });
+  };
+  let core = await startCore(host);
   const scene = phoneSceneFixture(core, userData, () => connection.settled());
   const driftCard = phoneSceneDrift(core);
   const google = phoneGoogleControls(core, googleStandIn);
@@ -511,7 +501,7 @@ export async function startPhoneHome(
   await new Promise<void>((resolve) => relayServer.listen(relayPort, "127.0.0.1", resolve));
   subscribe("net.server.socket", countAttempt);
   // A refusal is a connection request pairing admits no device for: the 401 a removed phone reads.
-  const pairing = core.services.devices;
+  let pairing = core.services.devices;
   // INF-1156: only this disposable home can omit metadata or lose a pairing reply.
   let routingAddresses: string[] | undefined;
   let legacyRouting = false;
@@ -519,7 +509,8 @@ export async function startPhoneHome(
   let pairCalls = 0;
   let takeOver: ReturnType<typeof phoneTakeOverControls> = { override: () => undefined } as never;
   const devices = new Proxy(pairing, {
-    get(target, name) {
+    get(_first, name) {
+      const target = pairing;
       const taken = takeOver.override(name);
       if (taken) return taken;
       if (name === "offerTargets")
@@ -676,6 +667,15 @@ export async function startPhoneHome(
     return connection;
   };
   let connection = connect();
+  /** The cards-keyring part: Infinitary quits and starts again there: the same data folder, devices and port, and a new core. */
+  const restart = async () => {
+    await connection.close();
+    await core.dispose();
+    core = await startCore(host);
+    pairing = core.services.devices;
+    connection = connect();
+    await connection.settled();
+  };
   const secondHome = phoneSecondHome();
   takeOver = phoneTakeOverControls({
     ...{ devicesDir: paths.devicesDir, name: homeName, userData },
@@ -714,7 +714,7 @@ export async function startPhoneHome(
     startPolicy: "on-request",
   });
   const backgroundWaits = phoneBackgroundWaits(core);
-  const bigHome = phoneBigHome(core, frameLib);
+  const bigHome = phoneBigHome(core, frameLib, { port, relayPort });
   const secretUses = phoneSecretUses(core, task.id, root, SECRET_TOKEN, within);
   const token = randomBytes(24).toString("hex");
   let changed = 0;
@@ -1452,7 +1452,7 @@ export async function startPhoneHome(
           result = await raiseMoveCard(core, ["ar", "ja", "en"]);
           break;
         case "POST move-card-past":
-          result = await showMoveCardPast(core);
+          result = await showMoveCardPast(core, until);
           break;
         case "POST asked-card":
           result = raiseAskedCard(core);
@@ -1881,6 +1881,7 @@ export async function startPhoneHome(
         case "POST carried-older-home":
         case "POST browser-older-home":
         case "POST community-older-home":
+        case "POST allow-older-home":
           await connection.close();
           connection = connect(PROTOCOL_VERSION, true, undefined, olderHome(command));
           await connection.settled();
@@ -2437,11 +2438,7 @@ export async function startPhoneHome(
         // INF-2202 run 41590230179: the journey reads a card, then leaves; the home's own mark of that exact update,
         // not the title on screen, proves the phone read it, so every later fresh stack opens on its first card.
         case "POST seen-wait": {
-          let title = "";
-          for await (const chunk of request) {
-            title += chunk.toString();
-            if (title.length > 1024) throw new Error("A card title is too long");
-          }
+          const title = await controlBody(request);
           const read = () =>
             core.services.supervisor.cards.snapshot().find((card) => card.title === title);
           if (!read()) throw new Error(`No card is titled ${title}`);
@@ -2449,6 +2446,9 @@ export async function startPhoneHome(
           result = { ok: true };
           break;
         }
+        case "POST closed-wait":
+          result = await cardClosed(core, until, await controlBody(request));
+          break;
         case "GET card-state": {
           const conversation = core.services.supervisor.cards.past(cardIDs.conversation);
           result = {
@@ -2839,8 +2839,7 @@ export async function startPhoneHome(
           observations.push({ check: "character-fixture", result });
           break;
         }
-        // INF-1066: an older home, on the last major before the scene reads came without a name,
-        // advertises no named additions and refuses unsupported scene reads.
+        // INF-1066: a home of the last major before the scene reads names no additions and refuses them.
         case "POST scene-older-home":
         case "POST scene-current-home":
           await connection.close();
@@ -3080,6 +3079,7 @@ export async function startPhoneHome(
             `${request.method} ${command}`,
             await controlBody(request),
           );
+          result ??= await keyring?.command(core, root, `${request.method} ${command}`, restart);
           if (result === undefined) return { status: 404 };
       }
       return { status: 200, body: result };

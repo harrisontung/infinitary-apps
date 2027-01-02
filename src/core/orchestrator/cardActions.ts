@@ -29,6 +29,7 @@ import { hasModelMenu } from "@shared/reviewModels";
 import { SECRET_BRING_CARD_WORDS } from "@shared/secretBring";
 import { SECRET_ASK_CARD_WORDS, SECRET_USE_CARD, secretRowsProblem } from "@shared/secrets";
 import type { TaskBrowserHandle } from "@shared/taskBrowser";
+import { TERMINAL_HERE_OP } from "@shared/terminalStep";
 import type { MarkedThrough } from "@shared/through";
 import { ACTION_VALUE_MAX_BYTES } from "../../shared/plugins/bridge";
 import { askedFromAView, askingViewLists } from "../askedFromAView";
@@ -417,6 +418,9 @@ export class CardActions {
     // here, and the card stays up saying where to answer (docs/secrets.md).
     if (chosen.effect?.kind === "host" && chosen.effect.op === "secrets-keep")
       throw new Error(SECRET_ASK_CARD_WORDS.elsewhere);
+    // Run here opens a terminal in the window that pressed it (docs/terminals.md), never as a choice.
+    if (chosen.effect?.kind === "host" && chosen.effect.op === TERMINAL_HERE_OP)
+      throw new Error(m.cardRequiredActionHereElsewhere());
     // Bring into Secrets goes with its ticked rows on `inf:secrets:bring`, never as a choice.
     if (chosen.effect?.kind === "host" && chosen.effect.op === "secrets-bring")
       throw new Error(SECRET_BRING_CARD_WORDS.fine);
@@ -431,7 +435,7 @@ export class CardActions {
       throw new Error(m.viewFromHomeOnlyThere());
     if (chosen.effect?.kind === "host") {
       this.core.hostOps.checkFseventsdPress(card, chosen.effect, source);
-      this.core.hostOps.checkSettingPress(card, chosen.effect, source);
+      this.core.hostOps.checkSettingPress(card, chosen.effect, source, chromeValue(value)?.answers);
     }
     this.core.hostOps.checkTerminalStep(chosen, source, card.taskId);
     // A frame value belongs only to a frame reply, never a host effect; a
@@ -1374,9 +1378,8 @@ export class CardActions {
    * Yes, and make it standing beside a crewmate's kept write (docs/forge.md,
    * "A yes that still stands"): the click sent the write, and the first mate
    * hears on a turn of the captain's choice the words to keep as the
-   * project's direction, heard from this card. The host keeps nothing of its
-   * own: the direction is the first mate's to save, and the captain's to
-   * retire where directions are kept.
+   * project's direction, which this click confirms. The host keeps nothing of
+   * its own: the direction is the first mate's to save.
    */
   private standingYes(
     card: Card,

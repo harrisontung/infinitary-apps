@@ -199,7 +199,17 @@ A `resize` also carries `line`, the width a card's facts strip takes on one line
 that moved the hash again.
 A panel's page is never held; this too moved the hash.
 The bridge keeps the element that last had focus in its document and a text field's caret; the host's `focus` message, sent right after the host gave the frame focus back, puts focus back there, in a panel's frame as in a card's.
-The host counts a gesture that opens something over the window or in the browser, or moves the captain's focus (`image`, a task's `open`, a card body's `link`, `escape`), only from a frame that holds the window's focus (`whenFrameHeld`): the window's page first and, when the page never names the frame, where Chromium itself keeps focus (`frameHoldsFocus`), as a panel's gesture is read below.
+The host counts a gesture that opens something over the window or in the browser,
+or moves the captain's focus (`image`,
+a task's `open`,
+a card body's `link`,
+`escape`),
+only from a frame that holds the window's focus (`whenFrameHeld`):
+the window's page and,
+while the page does not name the frame,
+at once and again six frames later,
+where Chromium itself keeps focus (`frameHoldsFocus`),
+as a panel's gesture is read below.
 That moved the hash again.
 A document's MARKUP can be refreshed in place (FI3-1093): the host's `markup` message carries it anew (`FrameMountSpec.markup`, pushed after every `ready` and on every change), and the bridge rewrites only what differs - an attribute, a text, an element that is not the one in its place - so every node the refresh leaves alone is the same node afterwards.
 Only a card's fact strip asks for it (`CardFactsFrame`): the host rewrites its facts every minute while the checks' running time grows, and a new document under a press on its pull request link ended that press in another document, so no click came.
@@ -435,7 +445,12 @@ A started task that only someone outside the captain and crew can move, or that 
 A tree rests only when every live row in it rests the same way (`restingLast` in `rows.ts`), and a wait on a clock keeps its place and its count.
 Dropped rows and closed question/operation rows are deliberately outside the panel: an answered question is not landed work, and every plain captain turn files one (P1).
 
-Minimal by default: a counts line, a Search tasks button in its header (a key/title search with project chips and, while one project's tags apply, tag chips, the document's own state, so the header is never rebuilt), Group tasks while it is open (By status, By tag or By priority, `docs/task-tags.md`), rows for the two open groups, the other three collapsed to a count.
+Minimal by default: a counts line, a Search tasks button and, while the panel is open, Group tasks.
+The search takes a key or title, project chips and, while one project's tags apply, tag chips.
+It is the document's own state, so the header is never rebuilt.
+Group tasks offers By status, By tag or By priority (`docs/task-tags.md`).
+By status, Waiting on you always lists its rows, Working and Queued start open and fold, and Backlog and Done start collapsed to a count.
+Working's header counts as the collapsed panel does, leaving resting tasks out (`countsAsWorking`).
 Typed text opens every group that holds a match, so a key or title the search finds is always a row in view.
 Close search beside the field, Esc once its words are empty, and Search tasks close the search, and closing lets go of its words, project and tag, so every task is listed again.
 A row is a status dot, the task key in dim mono at the start of the title, and the project name in dim mono (ellipsized so the title is not crushed), with at most one dim word (`blocked`, `held`, `checks`, `waiting`); a child indents under its parent when both are in the same group.
@@ -618,6 +633,8 @@ The line of work filed from the captain's choice on a held task's card, whoever 
 or on an automation run's card goes too,
 since it quotes the card's title and the button's label,
 and so does one whose card the line does not name or the record no longer holds.
+A line that quotes the captain's words goes by the same rule where those words are such a card's button (`wordsCard`, `src/core/storage/choiceLine.ts`),
+and stays where the captain typed them.
 On a reader's own card, and on every automation run's card, held whole since an answered row leaves its body while its answers and thread keep that row's words, its title, closing action and that action's label, each answer's question, value and label, and every thread line go, the captain's too, since a captain's line ends with the card's settings; on a card of a task whose title a reader wrote, each of those that names the title goes.
 Only a dismissal (`close`) stays: `host:<id>` names the author's action.
 A captain message goes when it attached to a reader's task, was typed under a held task's card or a run card (`typed_card_id`, the rule its ask line on the timeline reads), or names a title a reader wrote, since its stored text carries the card's excerpts and settings.
@@ -849,6 +866,9 @@ A panel that reads `tasks.board` gets `PanelProps.point` (`src/renderer/src/plug
 - `openTask(taskId)` opens a task as a Tasks row does: restore put-aside cards, then show its waiting decision, deferred action, newest showable card or record (`openTask` in `plugins/point/openTask.ts`).
 - `openRecord(taskId)` opens the task's record at the front even while a card waits for it, as the board's Open record does.
 - `peekTask({ taskId, box, part? } | null)` rests on a task: `part: "project"` rests on a task key's project part and opens the summary of the project the window reads for that task (#311), never one the page names; the box is in the page's own pixels, the host adds where the page's frame currently sits, and the crew summary opens beside the panel on its rail, as a Tasks row's does, or on the stack beside the box itself, as the task board's tiles' always have (`PanelPeek` in `plugins/point/taskPeek.ts`, drawn by `PeekSummary` as `[data-point-summary]`).
+  The page's runtime also tells the window when that rest is long enough to prepare the task's put-aside card (`point.restTask`,
+  `docs/renderer.md` "The card you point at");
+  a panel does nothing for it.
   A frame resizing after the page reports its row repositions the summary from those page coordinates, so a shorter row moving into Backlog keeps its hairline.
 - `showCard(cardId)` brings a task's waiting card forward, by the `waitingCardId` the read gave, and answers whether it came forward.
 - `aim(taskId | null)`, in a card view only, aims the captain's next message: while that card is the shown entry, `submit` sends its aim as the turn's task, as a shown record does (`PanelCardEntry.aim`).
@@ -881,12 +901,26 @@ Activity links every key on its lines and the Knowledge browser the keys in its 
 The captain's answer on FI3-1014: "Asked for once, agreed when you add it, then each move on your click or key".
 `manifest.json` `"moves": true` is a capability like `reads` (`capabilitiesSchema.moves`, `PLUGIN_HOST_SUPPORT.moves`): the consent card of a panel from elsewhere says in its Moves row "Your tasks when you click: queue, start and drop", and under Full details "Your tasks, each only when you click or press a key in it.
 It can never merge or discard.", and an update that adds it asks again, because the canonical block differs.
-A panel with the grant gets `PanelProps.tasks.run(taskId, move, review?)` (`panelTasks.ts`): one of the lifecycle moves (`TASK_LIFECYCLE_OPS`), run through the task record's own `inf:task:run` and its write-time checks, answering `{ ok: true }` or the app's words with nothing written.
+A panel with the grant gets `PanelProps.tasks.run(taskId, move, review?)` (`panelTasks.ts`):
+one of the lifecycle moves (`TASK_LIFECYCLE_OPS`),
+run through the task record's own `inf:task:run` and its write-time checks,
+answering `{ ok: true }` or the app's words with nothing written;
+a page that is gone before the answer gets no words,
+since the line below the message box said them,
+while a collapsed panel's page that still runs gets them and shows them once the panel is opened.
 A move counts only from the captain's click or key, gated as pointing is; one made otherwise answers "Only your own click or key in this panel moves a task.
 Nothing was written."
 It lands on the task's record as the captain's, naming the panel: `inf:task:run` carries `{ panel: <title> }`, every history entry the move writes records it (`data.panel`), the record's Activity line says so ("From the Task desk panel.", `condenseActivity`), and the first mate's context names it ("from the Task desk panel").
 The app's own panels name none, as they carry no maker's name: their moves read as the record's own buttons' do (`panelTasks`'s `own`).
 The same grant gives `PanelProps.tasks.pin(taskId, pinned)` (INF-3127): it pins or unpins the task at the top of the Tasks panel through `inf:task:pin`, a fact on the task rather than a move, gated as a move is and naming the panel on the task's timeline line (`data.panel`) the same way.
+A move and a pin made there show at the press in every view of the task, as the app's own do (`primitives/predicted-changes.md`), and answer the panel with the home's words when it refuses.
+What a press in a panel asks of the panel's own work,
+a connected service or a setting shows as working on the panel's header until it is answered,
+and is refused at once,
+in words,
+while the first mate's computer is out of reach (`sendPanelAsk`,
+`src/renderer/src/plugins/panelAsks.ts`);
+what a page asks at no press shows nothing.
 `tasks.detail` joins the panel reads with its `{ id }` argument (`reads.subscribe("tasks.detail", { id }, listener)`), so a never-started Drop task can send the `review` its `dropEffects` list.
 `tasks.search` joins them too,
 with its `{ query }` argument:
@@ -913,7 +947,15 @@ An app panel, one a runbook ships with the app, holds the grant its own manifest
 The Batches panel is the first: it names `project-batch-control` and `project-batch-answer` (`docs/forge.md`, "Batch controls").
 A panel with the grant gets `PanelProps.settings.change(action, value)` (`panelSettings.ts`), whose value is the line's own value, as the first mate's `app_change` takes it.
 A change counts only while the captain's click or key is in the page: the panel's frame holds the window's focus, the same gate as a task move.
-The gate reads the window's page first and, when the page never names the panel's frame, asks where Chromium itself keeps focus (`frameHoldsFocus`, `inf:frames:focused`): after the shell put focus on a card's frame itself, such as closing command search back into it, the page goes on naming that card when the captain's click moves focus straight into the panel.
+The gate reads the window's page and,
+while the page does not name the panel's frame,
+asks at once,
+and again six frames later,
+where Chromium itself keeps focus (`frameHoldsFocus`,
+`inf:frames:focused`):
+after the shell put focus on a card's frame itself,
+such as closing command search back into it,
+the page goes on naming that card when the captain's click moves focus straight into the panel.
 A change asked without it answers "Only your own click or key press in this panel changes a setting.
 Nothing was changed.", and nothing is written.
 Focus is the gate rather than a count of presses, because a frame's own script can send `pressed` itself, so while the captain's focus stays in the panel it may make more than one granted change.
@@ -1012,7 +1054,23 @@ Settings is one of those folds (outside request #2080): opening it folds both ra
 
 ### The panel library grows (piece 6)
 
-`@infinitary/ui` exports what a panel that draws tasks draws them with: `TaskStatusMark`, the status words (`taskStatusOf`, `taskStatusLabel`, `waitRecordedTime`), the shared grouping (`NOW_GROUPS`, `NOW_GROUP_LABELS`, `nowGroupOf`, `nowGroupsOf`), Working's rests (`workingRestOf`, `WORKING_RESTS`, `WORKING_REST_TITLES`, `countsAsWorking`), Working's counts by each row's mark (`workingLightOf`, `workingCountsOf`), `focusWithRing` and `useInPlaceReveal` (docs/personal-panels.md, "The library is the panel library").
+`@infinitary/ui` exports what a panel that draws tasks draws them with:
+`TaskStatusMark`,
+the status words (`taskStatusOf`,
+`taskStatusLabel`,
+`waitRecordedTime`),
+the shared grouping (`NOW_GROUPS`,
+`NOW_GROUP_TITLES`,
+`nowGroupOf`,
+`nowGroupsOf`),
+Working's rests (`workingRestOf`,
+`WORKING_RESTS`,
+`WORKING_REST_TITLES`,
+`countsAsWorking`),
+Working's counts by each row's mark (`workingLightOf`,
+`workingCountsOf`),
+`focusWithRing` and `useInPlaceReveal` (docs/personal-panels.md,
+"The library is the panel library").
 Piece 7 added the app's own words for what such a panel says: a task's search folded the app's way (`foldForSearch`), a feed line's age (`feedRelativeAge`), Drop task's question in the task record's own sentences (`DROP_TASK_LABEL`, `dropConfirmLead` and the rest of `src/shared/recordDrop.ts`), and the panel's expand chevron (`PanelExpandChevron`).
 The outside request #429 added the fields a panel sends from with the keyboard: `Input` takes the panel's send as `onSend` on Enter, ⌘Enter or Ctrl+Enter, and `TextArea`, in the same look, sends on ⌘Enter or Ctrl+Enter while Enter adds a line (docs/personal-panels.md, "Fields that send"); the lint's `raw-send-field` note names a raw `<textarea>` and a form's submit handler, which a panel's frame never fires.
 The compiler admits a panel's own stylesheet as text: `import styles from "./board.css"` makes `board.css.mjs`, whose default export is the file's contents, which the panel puts in a `<style>` of its own; a stylesheet imported without a name, or from server code, is refused, and the lint reads it like any panel file.

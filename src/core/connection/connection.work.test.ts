@@ -1,6 +1,5 @@
 import { once } from "node:events";
 import { writeFileSync } from "node:fs";
-import type { Socket } from "node:net";
 import { join } from "node:path";
 import { channelIn, FIRST_SPELLING, OWN_SPELLING } from "@shared/codeNames";
 import { CONNECTION_CLOSE, CONNECTION_MAX_FRAME_BYTES } from "@shared/connection";
@@ -123,14 +122,11 @@ describe("the home's connection", () => {
     const limit = 64 * 1024;
     const at = await home({ maxBufferedBytes: limit });
     const grant = await at.join("work", "Mini");
-    let socket: Socket | undefined;
+    let socket: Awaited<ReturnType<typeof dialHome>> | undefined;
     const mini = await connectClient(grant, {
       open: async () => {
-        const ws = await dialHome(grant);
-        // ws keeps its TCP socket private; pausing its reads stands in for a
-        // busy computer, which answers no ping, so the order waits in the outbox.
-        socket = (ws as unknown as { _socket: Socket })._socket;
-        return ws;
+        socket = await dialHome(grant);
+        return socket;
       },
       answer: (_channel, args) => {
         const [{ version, since, files }] = args as [
@@ -150,7 +146,10 @@ describe("the home's connection", () => {
       ],
     };
     expect(Buffer.byteLength(JSON.stringify(order))).toBeGreaterThan(limit);
+    // Reading nothing stands in for a busy computer, which answers no ping, so the order waits in
+    // the outbox. A socket still connecting ignores the pause, and the order would arrive unheld.
     socket?.pause();
+    expect(socket?.isPaused).toBe(true);
     const kept = at.connection.ask(grant.deviceId, "inf:session:personal", [order]);
     const progress = mini.invoke("inf:work:progress", [
       { task: "t1", callId: "c1", text: "Still working." },
@@ -158,6 +157,7 @@ describe("the home's connection", () => {
     await vi.waitFor(() =>
       expect(at.asked.map(({ channel }) => channel)).toContain("inf:work:progress"),
     );
+    expect(mini.asked).toEqual([]);
     socket?.resume();
     const heard = await Promise.race([
       mini.closed.then((code) => ({ closed: code })),

@@ -24,7 +24,12 @@ export type TurnKind =
    * A write a crewmate's request asked for: inside that request it leaves the queue unrun once
    * it has waited `CREW_WRITE_TURN_MS`, or once the home gave up on the request.
    */
-  | "crew";
+  | "crew"
+  /**
+   * A step of the tries on the waiting batch's tip (`BatchPractice.turn`): it goes as a write
+   * does, since a batch that forms by itself waits for the tries, and is no step of a request.
+   */
+  | "try";
 
 /** The crewmate request a turn is asked inside (`currentRequest`, src/core/session/requestLimit.ts). */
 export type TurnRequest = {
@@ -346,7 +351,7 @@ export class BatchTurns {
     kept?: Turn["kept"],
   ): Promise<T> {
     const line = this.line(repoId);
-    const request = this.options.request?.();
+    const request = kind === "job" || kind === "try" ? undefined : this.options.request?.();
     const inAsk = AsyncLocalStorage.snapshot();
     const begun = () => {
       this.options.begins?.(repoId);
@@ -360,7 +365,7 @@ export class BatchTurns {
         ...(kept ? { kept } : {}),
         start: (run) => {
           release();
-          if (kind !== "job") request?.step(BATCH_TURN_WORDS.recording(this.options.name(repoId)));
+          request?.step(BATCH_TURN_WORDS.recording(this.options.name(repoId)));
           return Promise.resolve()
             .then(() => inAsk(() => inRun.run(run, begun)))
             .then(resolve, reject);
@@ -369,7 +374,7 @@ export class BatchTurns {
       const queue = kind === "job" ? line.others : line.writes;
       queue.push(turn);
       const running = line.running;
-      if (running && request && kind !== "job") {
+      if (running && request) {
         const behind = this.behind(repoId, running, line.writes.length - 1);
         request.step(BATCH_TURN_WORDS.waiting(behind));
         if (kind === "crew") {

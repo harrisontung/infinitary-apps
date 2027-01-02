@@ -112,7 +112,7 @@ describe("careful review on a plan card's part rows", () => {
     ]);
     const rigorOf = (one: typeof h) =>
       one.tasks.policiesOf(one.tasks.get(byTitle(one, GUARD.title)?.id ?? ""))?.rigor.value;
-    h.supervisor.cardActions.act(h.plan.id, "build", "chrome", {
+    h.supervisor.cardActions.act(h.plan.id, "approve", "chrome", {
       answers: [{ name: "careful", values: ["guard"], changed: true }],
     });
     await tick();
@@ -122,7 +122,7 @@ describe("careful review on a plan card's part rows", () => {
     expect(rigorOf(h)).toBe("reviewed");
 
     const { h: plain } = await plan();
-    plain.supervisor.cardActions.act(plain.plan.id, "build", "chrome", { answers: [] });
+    plain.supervisor.cardActions.act(plain.plan.id, "approve", "chrome", { answers: [] });
     await tick();
     const unticked = plain.supervisor.startPlan(plain.taskId);
     if ("refused" in unticked) throw new Error(unticked.refused);
@@ -150,7 +150,7 @@ describe("careful review on a plan card's part rows", () => {
       needs: [{ on: "guard" }],
     };
     const h = await plannerWithPlanCard({ parts: [GUARD, DRAW, LIST], required_actions: [] });
-    h.supervisor.cardActions.act(h.plan.id, "build", "chrome", {
+    h.supervisor.cardActions.act(h.plan.id, "approve", "chrome", {
       answers: [
         { name: "show-chain", values: ["list"], changed: true },
         { name: "careful", values: ["phone", "list"], changed: true },
@@ -171,7 +171,7 @@ describe("careful review on a plan card's part rows", () => {
   // nothing at Careful, even when the approach question's values happen to be part ids.
   it("files no part at Careful when the captain clears every tick, whatever the approach answer", async () => {
     const h = await plannerWithPlanCard({ parts: [GUARD, PRIVACY], required_actions: [] });
-    h.supervisor.cardActions.act(h.plan.id, "build", "chrome", {
+    h.supervisor.cardActions.act(h.plan.id, "approve", "chrome", {
       answers: [
         { name: "first", values: ["guard", "privacy-page"], changed: true },
         { name: "careful", values: [], changed: true },
@@ -221,7 +221,7 @@ describe("careful review on a plan card's part rows", () => {
       return h;
     };
     const h = await saved();
-    h.supervisor.cardActions.act(h.plan.id, "build", "chrome", {
+    h.supervisor.cardActions.act(h.plan.id, "approve", "chrome", {
       answers: [
         { name: "build-phone", values: ["build-careful"], changed: true },
         { name: "review", values: ["guard"], changed: true },
@@ -239,7 +239,7 @@ describe("careful review on a plan card's part rows", () => {
     );
 
     const h2 = await saved();
-    h2.supervisor.cardActions.act(h2.plan.id, "build", "chrome", {
+    h2.supervisor.cardActions.act(h2.plan.id, "approve", "chrome", {
       answers: [{ name: "build-phone", values: ["build"], changed: true }],
     });
     await tick();
@@ -322,7 +322,7 @@ describe("careful review on a plan card's part rows", () => {
         chain: { ...kept, parts: [{ ...GUARD, when: { question: "careful", values: ["build"] } }] },
       },
     });
-    h.supervisor.cardActions.act(h.plan.id, "build", "chrome", {
+    h.supervisor.cardActions.act(h.plan.id, "approve", "chrome", {
       answers: [{ name: "careful", values: ["build"], changed: true }],
     });
     await tick();

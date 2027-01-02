@@ -163,7 +163,7 @@ The exact local date and time remains available to VoiceOver; an empty Activity 
 
 Home shows one card at a time in a row of cards, with the previous and next cards' own edges 8 points wide at its sides, 8 points away, and a quiet pager below it: two chevrons around the count; an ordinary arrival never replaces the card being read.
 The count opens a menu of the current titles; the next chevron carries a dot while an unread card lies ahead.
-With no card to page the pager hides; a card put aside waits in Tasks, and its row there brings it back.
+With no card to page the pager hides, except that Undo stands there alone while the last card's choice waits; a card put aside waits in Tasks, and its row there brings it back.
 On a phone, upright or on its side, or a narrow tablet window, with a card shown, the pager is a glass pill at the bottom left, 8 points from a narrower message capsule whose placeholder is "Ask first mate", with no photo glyph and one line until it is focused; focused, the capsule takes the whole row and the pill fades.
 In the pill "N new" has the same space on every side, about 14 points: before it from the arrow as drawn, never from the arrow's touch area, after it to the pill's end, and above and below.
 Reading a long card steps the top bar, the bottom row and the card's pinned foot aside (out over --dur-med on --ease-out, back over --dur-quick, a fade with Reduce Motion), and the card runs from the status bar to 8 points above the screen's edge, its head showing the count, while the words being read keep their place on screen; at the end of the words the foot and the row ride back in with the scroll.
@@ -173,7 +173,9 @@ A sideways swipe anywhere on the card moves the row with the finger, the dragged
 On release the row carries on from the finger's speed on a spring with no bounce that settles over `--dur-page` and never overshoots, and the card it brings arrives with its body already drawn.
 A swipe that starts on the body's own slider, canvas, dragged drawing or sideways scroller stays the body's, a mostly vertical drag scrolls, two fingers never swipe, and while the keyboard is up only the chevrons change cards.
 The chevrons slide the row one card as a swipe does; under reduced motion the row stays still, the card dims toward a chevron at the side it heads to, and the next card fades in over `--dur-fade`.
-With Swipe to decide on, Home draws the cards as a deck (up to two peeking edges 8 points apart above the shown card at 97% scale) and a sideways throw, on the card's face or its thread, moves the card with the finger, in a right-to-left language too, and leans it up to 8 degrees about its foot with a bookmark behind its trailing edge that slides out to stay on screen (the choice's label at 20 points semibold, a notched ribbon tail, one solid shape outlined while dragging) and fills at the decide line (30% of width, 120 points at most, or an 800 pt/s flick), while a throw that cannot decide shows its reason in a dashed pill in the tab strip's place; throwing toward the main button presses the default or a note's button, throwing the other way puts a note aside, presses one non-danger other button, or opens a popover menu above the pager's centre (danger rows first and set apart, the card's no lowest) with a 4-second Undo capsule (revert icon, choice label, draining ring; in the pill beside the message box "Undo" without the choice, so the card keeps its size) taking the count's place; while a card moves, the next card behind it keeps the shown card's height.
+After any choice that closes a card, tapped or thrown, with Swipe to decide on or off, a 4-second Undo capsule (revert icon, choice label, draining ring; in the pill beside the message box "Undo" without the choice, so the card keeps its size) takes the count's place, between the chevrons while two cards or more are left.
+"N new" leaves while Undo has no room for it whole, and the chevron's dot still marks a new card.
+With Swipe to decide on, Home draws the cards as a deck (up to two peeking edges 8 points apart above the shown card at 97% scale) and a sideways throw, on the card's face or its thread, moves the card with the finger, in a right-to-left language too, and leans it up to 8 degrees about its foot with a bookmark behind its trailing edge that slides out to stay on screen (the choice's label at 20 points semibold, a notched ribbon tail, one solid shape outlined while dragging) and fills at the decide line (30% of width, 120 points at most, or an 800 pt/s flick), while a throw that cannot decide shows its reason in a dashed pill in the tab strip's place; throwing toward the main button presses the default or a note's button, throwing the other way puts a note aside, presses one non-danger other button, or opens a popover menu above the pager's centre (danger rows first and set apart, the card's no lowest); while a card moves, the next card behind it keeps the shown card's height.
 The card stage fits the shell's available column, up to 560 logical points, and owns neither navigation nor Settings' Your computer page; on an iPad the card's head can maximize it to the stage's whole width.
 A card is the Mac's raised surface: a solid fill, a thin edge, a light line inside its top and a soft drop shadow, and the cards beside it in the row are raised the same way.
 The head, footer buttons and reply field are native controls outside the body’s web view.
@@ -246,6 +248,24 @@ Dictation is the keyboard's own.
 While the keyboard is open, a native Done button takes the Settings button's leading slot and supports Shift-Command-K without sending or clearing the draft.
 Its command belongs to the persistent navigation bar, not the keyboard's transient accessory view.
 Tasks uses the desktop's five groups, search, status/key/title/project rows and records with their actions at the foot.
+
+## A card in a phone's browser
+
+A paired browser on a phone draws a card as the native app does: one scroller holds the top line, the words, the footer and the replies, so a finger that starts anywhere on the card moves the words, and a sideways one still turns to the next card.
+The footer holds the checks, the reply row and the buttons, in that order.
+While it and the top line take more than a quarter of the stage's room it comes after the words with no line over it, and the replies follow it; otherwise it stays at the card's foot under a hairline, and the replies end the words.
+One line stays at the top while the words are read: the kind dot and label, the task key and the corner's buttons; the key shortens before the buttons do.
+The model chip, the risk dots and every other mark share one wrapping row over the title and scroll away with it.
+With the phone on its side and the footer after the words, that line scrolls away too.
+The words fade over 12 px under the line once they are scrolled.
+A reply being typed keeps 16 px clear of the keyboard, and neither typing nor the keyboard moves the footer to its other place.
+
+Reading on steps the top bar, the bottom bar and a footer that stays aside by the apps' own rule (`docs/browser-door.md`, "On a phone's screen"), and the card's edges move out to 8 px from the page's.
+Leaving takes `--dur-med` and returning `--dur-quick`, both on `--ease-out`; near the card's end the bottom bar and that footer follow the finger instead; reduced motion fades them where they stand.
+The words never move with them.
+While the bars are away the pager's count stands before the corner's buttons in the top line, in mono at `--text-xs` and `--fg-3`, always whole: a task key that does not fit whole beside it goes first, then the kind.
+At rest beside a card the bottom bar is one row: the pager, then the message box on one line with no Add files and no last message above it.
+Focus gives the box the whole row and brings both back.
 
 ## On the computer
 

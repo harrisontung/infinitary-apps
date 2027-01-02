@@ -62,9 +62,10 @@ struct MessageComposer: View {
         besideRest && !loading && photos.isEmpty && text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
-    /// The turn the box offers to interrupt; a phone that may change nothing offers none.
+    /// The turn the box offers to interrupt; a phone that may change nothing offers none, and neither does the small box
+    /// beside the pill, where a finger meant for the words would press it.
     private var interruptible: PhoneFirstmateTurn? {
-        session.canChange ? session.firstmateTurn.flatMap { $0.offered ? $0 : nil } : nil
+        session.canChange && !besideRest ? session.firstmateTurn.flatMap { $0.offered ? $0 : nil } : nil
     }
 
     /// The empty box's hint; beside Interrupt, which takes the field's end, shorter words where those would not fit whole.
@@ -84,7 +85,7 @@ struct MessageComposer: View {
     }
 
     private var turnReading: TurnReading {
-        TurnReading(mark: PhoneTurnMark(session.lastTurn), reply: session.lastTurn?.reply?.text,
+        TurnReading(mark: session.lastTurn.map { PhoneTurnMark(you: $0.you, previous: $0.previous?.you) }, reply: session.lastTurn?.reply?.text,
                     words: session.lastTurn?.reply?.words, rounds: session.strip.map(\.id))
     }
 
@@ -216,6 +217,8 @@ struct MessageComposer: View {
             }
             // INF-4012's direction 1: between versions, or while it moves, the computer's own update, with Update.
             PhoneHomeUpdateControls(session: session)
+            // While the computer waits locked since its start, what waits and Unlock.
+            PhoneKeyringNotice(session: session)
             // INF-2553: on its side there is no notice pill, so a message taken back says why here, as a refusal did before.
             if let problem = problem ?? (compact ? session.takenBack[PhoneIntent.messagePlace] : nil) {
                 Text(problem).foregroundStyle(PhoneTheme.warning).accessibilityIdentifier("message-problem")
@@ -622,7 +625,7 @@ struct MessageComposer: View {
         session.call.dismissProblem()
         text = ""; photos = []
         // The computer keeps the words trimmed, and its turn for them follows the last turn shown now.
-        let intent = PhoneIntent.Kind.send(text: words.trimmingCharacters(in: .whitespacesAndNewlines), before: PhoneTurnMark(session.lastTurn))
+        let intent = PhoneIntent.Kind.send(text: words.trimmingCharacters(in: .whitespacesAndNewlines), before: session.turnMark)
         Task {
             do {
                 let box = $text, shelf = $photos, sets = session.homeTakesPictureSets

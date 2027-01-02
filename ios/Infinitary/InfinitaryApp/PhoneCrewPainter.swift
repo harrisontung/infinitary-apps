@@ -33,11 +33,12 @@ enum PhoneCrewPainter {
         for join in frame.starJoins {
             if let from = byID[join.from], let to = byID[join.to] { starJoin(from, to, in: &context, palette: palette) }
         }
-        for glyph in frame.glyphs {
+        for glyph in frame.glyphs where !glyph.crossing {
             streak(glyph, in: &context, palette: palette)
             if glyph.web > 0 { webGlyph(glyph, now: now, still: still, inspected: inspected == glyph.mate.id, in: &context, palette: palette) }
             else { draw(glyph, now: now, still: still, in: &context, palette: palette) }
         }
+        for move in frame.moves { draw(move, now: now, still: still, in: &context, palette: palette) }
         if let web = frame.web { webPulses(web, glyphs: frame.glyphs, in: &context, palette: palette) }
         for (point, strength) in frame.packets {
             context.fill(circle(point, 5), with: .radialGradient(PenGradient(colors: [palette.acc.color(0.6 * strength), palette.acc.color(0)]), center: point, startRadius: 0, endRadius: 5))
@@ -148,12 +149,10 @@ enum PhoneCrewPainter {
         let solid = glyph.mate.solid
         let work = glyph.unknown ? 0 : glyph.work
         // A background wait banks to idle strength; its wires stay ember only for local work, ice cyan for checks (INF-1777).
-        let waits = CharacterCatalog.shared.wait, wait = glyph.unknown ? 0 : glyph.wait
+        let wait = glyph.unknown ? 0 : glyph.wait
         // A supernova's flash and kick or a passing meteor light it toward white, as the desktop's flash does.
         let color = palette.acc.mix(palette.hot, max(work, wait * glyph.job)).mix(CharacterPainter.RGB(255, 246, 230), min(1, glyph.flash * 0.5))
-        let beacon = CharacterCatalog.shared.captain
-        let working = 0.55 + 0.45 * work, banked = working + (waits["strength"]! - working) * wait
-        let strength = (banked + (beacon["wire"]! - banked) * glyph.captain) * glyph.alpha * (glyph.unknown ? 0.45 : 1) * palette.boost
+        let strength = strength(glyph) * glyph.alpha * (glyph.unknown ? 0.45 : 1) * palette.boost
         let jitter = glyph.nudge * 3
         let at = CGPoint(x: glyph.point.x + CharacterSky.twinkle(now * 14) * jitter, y: glyph.point.y + CharacterSky.twinkle(now * 13) * jitter)
         let radius = glyph.size * 0.4, angle = glyph.spin
@@ -164,7 +163,54 @@ enum PhoneCrewPainter {
             return (CGPoint(x: at.x + x * depth * radius * glyph.unfold, y: at.y + y * depth * radius * glyph.unfold), depth)
         }
         glint(glyph, at: at, in: &context, palette: palette)
-        // The beacon (INF-1543): the Waiting on you ring under a soft halo, breathing; a still frame holds mid light.
+        beacon(glyph, at: at, now: now, still: still, in: &context, palette: palette)
+        let spill = glyph.flicker * CharacterCatalog.shared.flicker["glowSpill"]!
+        if work > 0 || spill > 0 {
+            halo(color, (0.14 * work + 0.5 * spill) * glyph.alpha * glyph.unfold, glyph.size * (0.95 + 0.2 * spill), at: at, in: &context)
+        }
+        let sparkK = spark ?? (1 - glyph.unfold)
+        if sparkK > 0 { context.fill(circle(at, 2.8 * sparkK), with: .color(palette.acc.color(glyph.alpha))) }
+        waitRing(glyph, wait * glyph.alpha * glyph.unfold, at: at, now: now, still: still, in: &context, palette: palette)
+        let width = max(1, min(1.6, 1.4 * glyph.size / 30)) * solid.ink[1]
+        for (index, edge) in solid.e.enumerated() {
+            let a = points[edge[0]], b = points[edge[1]], flicker = glyph.flicker * CharacterFlicker.wire(index, now * 1000)
+            let out = glyph.hop.map { PhoneCrewMoves.hopAt($0, index, solid.e.count) } ?? 0
+            let alpha = max(0.35, min(0.9, 0.4 + ((a.1 + b.1) / 2 - 0.85) * 0.9)) * strength * solid.ink[0]
+            let wire = hopped(a.0, b.0, glyph, out), cooled = out > 0.002 ? color.mix(palette.acc, PhoneCrewMoves.hopCool(out)) : color
+            context.stroke(Path { $0.move(to: wire.a); $0.addLine(to: wire.b) }, with: .color(cooled.mix(CharacterPainter.RGB(255, 246, 230), min(1, flicker * 0.7)).color(min(1, alpha * (1 + 0.9 * flicker)))), style: StrokeStyle(lineWidth: width, lineCap: .round))
+        }
+        if work > 0.05 && glyph.unfold > 0.9 && !still {
+            let cycle = now / 0.9, fraction = cycle - floor(cycle)
+            if fraction < 0.3 {
+                let lit = Int(cycle) % solid.e.count, edge = solid.e[lit]
+                let wire = hopped(points[edge[0]].0, points[edge[1]].0, glyph, glyph.hop.map { PhoneCrewMoves.hopAt($0, lit, solid.e.count) } ?? 0)
+                context.stroke(Path { $0.move(to: wire.a); $0.addLine(to: wire.b) }, with: .color(color.mix(CharacterPainter.RGB(255, 246, 230), 0.75).color(sin(fraction / 0.3 * .pi) * work * glyph.alpha)), lineWidth: width * 0.6)
+            }
+        }
+        for index in 0..<(solid.nodes ?? points.count) {
+            let point = points[index], pulse = 1 + 0.5 * work * max(0, sin(now / 0.3 + Double(index) * 1.3))
+            let radius = 1.2 * glyph.size / 28 * pulse * (0.4 + 0.6 * glyph.unfold) * solid.ink[2]
+            context.fill(circle(point.0, radius), with: .color(color.color(max(0.5, min(1, 0.5 + (point.1 - 0.85) * 0.8)) * strength * solid.ink[0])))
+        }
+    }
+    /// A wire as it hops off a crewmate that waits to move, or where it was.
+    private static func hopped(_ a: CGPoint, _ b: CGPoint, _ glyph: PhoneSceneMotion.Glyph, _ out: Double) -> (a: CGPoint, b: CGPoint) {
+        guard let hop = glyph.hop, out > 0.002 else { return (a, b) }
+        return PhoneCrewMoves.hopped(a, b, hop, out: out, size: glyph.size)
+    }
+    /// How brightly a crewmate's wires draw: banked in a background wait, and at the beacon's own light waiting on you.
+    private static func strength(_ glyph: PhoneSceneMotion.Glyph) -> Double {
+        let work = glyph.unknown ? 0 : glyph.work, wait = glyph.unknown ? 0 : glyph.wait, working = 0.55 + 0.45 * work
+        let banked = working + (CharacterCatalog.shared.wait["strength"]! - working) * wait
+        return banked + (CharacterCatalog.shared.captain["wire"]! - banked) * glyph.captain
+    }
+    /// The little light a working crewmate carries of its own.
+    private static func halo(_ color: CharacterPainter.RGB, _ alpha: Double, _ radius: Double, at: CGPoint, in context: inout ScenePen) {
+        context.fill(circle(at, radius), with: .radialGradient(PenGradient(colors: [color.color(alpha), color.color(0)]), center: at, startRadius: 0, endRadius: radius))
+    }
+    /// The beacon (INF-1543): the Waiting on you ring under a soft halo, breathing; a still frame holds mid light.
+    private static func beacon(_ glyph: PhoneSceneMotion.Glyph, at: CGPoint, now: Double, still: Bool, in context: inout ScenePen, palette: CharacterPainter.Palette) {
+        let beacon = CharacterCatalog.shared.captain
         let waiting = glyph.captain * glyph.alpha * glyph.unfold
         if waiting > 0.01 {
             let breath = still ? 0.5 : 0.5 - 0.5 * cos(2 * .pi * (now - glyph.captainSince) / (beacon["breathMs"]! / 1000))
@@ -174,15 +220,11 @@ enum PhoneCrewPainter {
             let light = (beacon["lo"]! + (beacon["hi"]! - beacon["lo"]!) * breath) * waiting * palette.boost
             context.stroke(circle(at, ringR), with: .color(palette.acc.color(min(1, light))), lineWidth: beacon["line"]!)
         }
-        let spill = glyph.flicker * CharacterCatalog.shared.flicker["glowSpill"]!
-        if work > 0 || spill > 0 {
-            let halo = glyph.size * (0.95 + 0.2 * spill), alpha = (0.14 * work + 0.5 * spill) * glyph.alpha * glyph.unfold
-            context.fill(circle(at, halo), with: .radialGradient(PenGradient(colors: [color.color(alpha), color.color(0)]), center: at, startRadius: 0, endRadius: halo))
-        }
-        let sparkK = spark ?? (1 - glyph.unfold)
-        if sparkK > 0 { context.fill(circle(at, 2.8 * sparkK), with: .color(palette.acc.color(glyph.alpha))) }
-        // The wait ring: dashed, never the beacon's full ring, with a brighter arc travelling round it; a still frame holds it whole.
-        let ringK = wait * glyph.alpha * glyph.unfold
+    }
+    /// The wait ring: dashed, never the beacon's full ring, with a brighter arc travelling round it; a still frame holds it whole.
+    private static func waitRing(_ glyph: PhoneSceneMotion.Glyph, _ ringK: Double, at: CGPoint, now: Double, still: Bool, in context: inout ScenePen,
+                                 palette: CharacterPainter.Palette) {
+        let waits = CharacterCatalog.shared.wait
         if ringK > 0.01 && glyph.batch {
             let gate = CharacterCatalog.shared.batch
             let half = gate["arcDeg"]! * .pi / 360
@@ -206,23 +248,34 @@ enum PhoneCrewPainter {
                 context.stroke(arc, with: .color(palette.acc.mix(CharacterPainter.RGB(255, 244, 224), 0.2).color(min(1, 0.9 * ringK))), style: StrokeStyle(lineWidth: 1.4, lineCap: .round))
             }
         }
-        let width = max(1, min(1.6, 1.4 * glyph.size / 30)) * solid.ink[1]
-        for (index, edge) in solid.e.enumerated() {
-            let a = points[edge[0]], b = points[edge[1]], flicker = glyph.flicker * CharacterFlicker.wire(index, now * 1000)
-            let alpha = max(0.35, min(0.9, 0.4 + ((a.1 + b.1) / 2 - 0.85) * 0.9)) * strength * solid.ink[0]
-            context.stroke(Path { $0.move(to: a.0); $0.addLine(to: b.0) }, with: .color(color.mix(CharacterPainter.RGB(255, 246, 230), min(1, flicker * 0.7)).color(min(1, alpha * (1 + 0.9 * flicker)))), style: StrokeStyle(lineWidth: width, lineCap: .round))
+    }
+    /// A crewmate whose work crosses to another group, as the desktop's drawCrewMove: half of it at each seat and the wires
+    /// on their way, with what its seats say of it, each as far as its own look shows.
+    private static func draw(_ move: PhoneSceneMotion.Frame.Move, now: Double, still: Bool, in context: inout ScenePen, palette: CharacterPainter.Palette) {
+        let own = PhoneCrewMoves.ownLook(move.drawing), home = move.home
+        for (glyph, look) in [(move.src, own.src), (move.dst, own.dst)] {
+            let wait = glyph.unknown ? 0 : glyph.wait, work = glyph.unknown ? 0 : glyph.work
+            glint(glyph, at: glyph.point, in: &context, palette: palette)
+            beacon(glyph, at: glyph.point, now: now, still: still, in: &context, palette: palette)
+            waitRing(glyph, wait * look * glyph.alpha * glyph.unfold, at: glyph.point, now: now, still: still, in: &context, palette: palette)
+            let alpha = 0.14 * work * look * glyph.alpha * glyph.unfold
+            if alpha > 0.005 { halo(palette.acc.mix(palette.hot, max(work, wait * glyph.job)), alpha, glyph.size * 0.95, at: glyph.point, in: &context) }
         }
-        if work > 0.05 && glyph.unfold > 0.9 && !still {
-            let cycle = now / 0.9, fraction = cycle - floor(cycle)
-            if fraction < 0.3 {
-                let edge = solid.e[Int(cycle) % solid.e.count]
-                context.stroke(Path { $0.move(to: points[edge[0]].0); $0.addLine(to: points[edge[1]].0) }, with: .color(color.mix(CharacterPainter.RGB(255, 246, 230), 0.75).color(sin(fraction / 0.3 * .pi) * work * glyph.alpha)), lineWidth: width * 0.6)
-            }
+        func side(_ glyph: PhoneSceneMotion.Glyph) -> PhoneCrewMoves.Side {
+            .init(point: CGPoint(x: glyph.point.x - home.x, y: glyph.point.y - home.y), size: glyph.size,
+                  alpha: glyph.alpha * glyph.unfold * (glyph.unknown ? 0.45 : 1), work: glyph.unknown ? 0 : glyph.work, strength: strength(glyph))
         }
-        for index in 0..<(solid.nodes ?? points.count) {
-            let point = points[index], pulse = 1 + 0.5 * work * max(0, sin(now / 0.3 + Double(index) * 1.3))
-            let radius = 1.2 * glyph.size / 28 * pulse * (0.4 + 0.6 * glyph.unfold) * solid.ink[2]
-            context.fill(circle(point.0, radius), with: .color(color.color(max(0.5, min(1, 0.5 + (point.1 - 0.85) * 0.8)) * strength * solid.ink[0])))
+        // On a light stage white is no light, so the lifted wires keep the accent's own ink.
+        let lifted = palette.bg.r > 128 ? palette.acc : palette.acc.mix(CharacterPainter.RGB(255, 246, 230), 0.5)
+        func ink(_ heat: Double, _ glow: Double) -> CharacterPainter.RGB { glow > 0 ? palette.acc.mix(lifted, glow) : palette.acc.mix(palette.hot, heat) }
+        let (strokes, dots) = PhoneCrewMoves.wires(move.src.mate.solid, move.drawing, src: side(move.src), dst: side(move.dst))
+        for stroke in strokes where stroke.alpha > 0.005 {
+            context.stroke(Path {
+                $0.move(to: CGPoint(x: stroke.a.x + home.x, y: stroke.a.y + home.y)); $0.addLine(to: CGPoint(x: stroke.b.x + home.x, y: stroke.b.y + home.y))
+            }, with: .color(ink(stroke.heat, stroke.glow).color(min(1, stroke.alpha * palette.boost))), style: StrokeStyle(lineWidth: stroke.width, lineCap: .round))
+        }
+        for dot in dots {
+            context.fill(circle(CGPoint(x: dot.at.x + home.x, y: dot.at.y + home.y), dot.r), with: .color(ink(dot.heat, 0).color(min(1, dot.alpha * palette.boost))))
         }
     }
 }

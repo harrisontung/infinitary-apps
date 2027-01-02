@@ -9,6 +9,8 @@ import {
 } from "../scripts/affected-phone";
 import { PHONE_JOB_BUDGET_MS } from "../scripts/phone-deadlines";
 import {
+  dealPhonePasses,
+  firstPhoneLanes,
   PHONE_DEVICES,
   PHONE_PART_TIMES,
   PHONE_PARTS,
@@ -17,6 +19,7 @@ import {
   partOnMac,
   partSelection,
   phoneJobMs,
+  phoneLanePlan,
   phonePasses,
   readPhonePlan,
 } from "../scripts/phone-test-plan";
@@ -156,5 +159,21 @@ describe("a request dealt into jobs", () => {
     // The Mac part reuses the package tests' build, so it rides the first job, which runs them.
     expect(jobs[0]!.passes.some((pass) => partOnMac(pass.part))).toBe(true);
     expect(jobs[0]!.label).toMatch(new RegExp(`^job 1 of ${jobs.length}: `));
+  });
+  it("runs a part that reads flat time limits with no other pass beside it on its phone Mac", () => {
+    const passes = phonePasses(["ipad", "iphone"], {
+      parts: ["big-home", "card-questions", "task-files"],
+      repeats: ["big-home"],
+    });
+    const jobs = dealPhonePasses(passes, RECORDED);
+    const apart = jobs.filter((job) => job.passes.some((pass) => pass.part === "big-home"));
+    expect(apart.flatMap((job) => job.passes)).toHaveLength(4);
+    expect(jobs.map((job) => job.number)).toEqual(jobs.map((_, index) => index + 1));
+    for (const { passes: dealt } of apart) {
+      expect(new Set(dealt.map((pass) => pass.part))).toEqual(new Set(["big-home"]));
+      const plan = phoneLanePlan(dealt, 2);
+      expect(firstPhoneLanes(plan, 2)).toHaveLength(1);
+      expect(new Set(plan.lanes.map(({ device }) => device)).size).toBe(plan.lanes.length);
+    }
   });
 });

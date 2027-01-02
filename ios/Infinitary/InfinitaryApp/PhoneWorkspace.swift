@@ -27,13 +27,13 @@ extension EnvironmentValues {
     var crewBrowsing = false
     var taskID: String?
     /// INF-1517: a card a Tasks row brought back, shown on Home once the computer's stack holds it again.
-    var restoring: String?
+    var restoring: String? { didSet { if restoring != nil { pointTask = nil } } }
     /// INF-1524: a task key pressed on a card, for Tasks to open its record.
-    var openTask: String?
+    var openTask: String? { didSet { if openTask != nil { pointTask = nil } } }
     /// A task's browser over the whole app, which a card's press or strip opened.
     var browser: PhoneBrowserOpening?
     /// INF-2935: a closed card a task record's Cards row read again, for Home to show as a past card.
-    var pastCard: String?
+    var pastCard: String? { didSet { if pastCard != nil { pointTask = nil } } }
     /// The record a past card was opened from by its Builds on row, which hiding that card opens again.
     private var pastFrom: (card: String, task: String)?
     func showPast(_ id: String, from task: String? = nil) {
@@ -59,6 +59,7 @@ extension EnvironmentValues {
     private(set) var homeCleared = HomeCleared()
     func clearHome(forCard: Bool = false) {
         homeCleared = HomeCleared(times: homeCleared.times + 1, forCard: forCard)
+        pointTask = nil
         if forCard { openTask = nil; taskID = nil }
     }
 
@@ -66,7 +67,6 @@ extension EnvironmentValues {
     /// card away for its critique or advice) is brought forward on the computer first, and an ended one opens as a past card.
     func openCard(_ id: String, in session: ReadOnlySession, beforeShow: (@MainActor () -> Void)? = nil) {
         if let held = session.cards.first(where: { $0.id == id }), held.comesForward(on: session.board) {
-            guard session.canChange else { return }
             Task {
                 guard (try? await session.bringForward(id)) != nil else { return }
                 beforeShow?()
@@ -76,8 +76,9 @@ extension EnvironmentValues {
         }
         if let target = session.cards.first(where: { $0.id == id }), target.awaiting == nil || target.sentBackAt != nil {
             if target.minimized {
-                guard session.canChange else { return }
                 Task { try? await session.change(.bringBack(card: id), .minimize, [.string(id), .bool(false)]) }
+                // Out of reach the session refuses that in words, which show where the captain pressed.
+                guard session.canChange else { return }
             }
             beforeShow?()
             restoring = id
@@ -92,10 +93,12 @@ extension EnvironmentValues {
     }
     /// INF-3830 piece 3: a task a panel pointed at from the captain's own tap, for Tasks to open as a row's tap opens
     /// it, or straight to its record.
+    /// It can wait on the computer, so a record or card the person opens meanwhile, and their leaving Tasks, each drop it.
     struct PointTask: Equatable { let id: String; let record: Bool }
     var pointTask: PointTask?
+    func openedRecord(of id: String) { taskID = id; pointTask = nil }
     /// INF-3830 piece 3: a card Home brings forward, the computer's or one of a panel's own (`PhonePanelsModel`).
-    var showOnHome: String?
+    var showOnHome: String? { didSet { if showOnHome != nil { pointTask = nil } } }
     /// INF-1208's direction C: Tasks shows a record in the panel's place, so the sidebar's picker makes way for its back.
     var recordInPlace = false
     /// The captain's Maximize card: a side panel shares the window with Home, so the shown card offers its size control.
@@ -557,7 +560,7 @@ struct PhoneWorkspace<Tasks: View, Composer: View>: View {
             return appearance?.duoPanelsShown != true && !(messageContext.keyboardUp && messageContext.panelFieldFocused)
         }
         // A task record opened from the card must still have a presenting panel on iPad.
-        guard wide, window.folds.isEmpty, messageContext.taskID == nil else { return false }
+        guard wide, window.folds.isEmpty, messageContext.taskID == nil, messageContext.pointTask == nil else { return false }
         return PhoneLayout.cardNeedsPanelRoom(width: messageContext.cardWidth, stage: viewport.width - sidebarWidth - 1)
     }
     private var sharedFoot: Bool {
@@ -795,10 +798,11 @@ struct PhoneWorkspace<Tasks: View, Composer: View>: View {
             messageContext.openSettings = nil
             openSettings(place)
         }
-        .onChange(of: messageContext.pointTask) { _, point in
-            guard point != nil, tasks != nil else { return }
-            if paged { rail = .tasks; restoreCard() } else { selection = .tasks }
-        }
+        .modifier(PhoneWaitingTask(session: session, context: messageContext, tab: selection, railOnTasks: rail == .tasks,
+                                   room: PhoneTasksRoom(maximize: appearance?.cardMaximized == true,
+                                                        duoShows: appearance?.duoPanelsShown == true, paged: paged,
+                                                        hidden: paged && (maximized || panelsFolded)),
+                                   showTasks: showTasks))
         // INF-7417: a widget's tap on a working task, its message box or anywhere else.
         .onChange(of: glanceOpening, initial: true) { _, opening in
             guard let opening else { return }
@@ -810,7 +814,7 @@ struct PhoneWorkspace<Tasks: View, Composer: View>: View {
             }
         }
         // INF-4794: a card push's tap opens its card on Home, as the pill's tap does.
-        .onChange(of: session.pushOpens) { _, _ in selection = .home }
+        .onChange(of: session.pushOpens) { _, _ in selection = .home; messageContext.pointTask = nil }
         .onChange(of: messageContext.pastCard) { _, id in
             guard let id else { return }
             messageContext.pastCard = nil
@@ -818,8 +822,7 @@ struct PhoneWorkspace<Tasks: View, Composer: View>: View {
         }
         // INF-1524: a card's task key opens its record on Tasks, or in the sidebar beside the stage.
         .onChange(of: messageContext.openTask) { _, key in
-            guard key != nil, tasks != nil else { return }
-            if paged { rail = .tasks; restoreCard() } else { selection = .tasks }
+            if key != nil { showTasks() }
         }
         .onChange(of: paged, initial: true) { _, paged in messageContext.cardSizeOffered = paged }
         .onChange(of: composerOnTop, initial: true) { _, top in messageContext.pencilRoom = top }
@@ -867,6 +870,11 @@ struct PhoneWorkspace<Tasks: View, Composer: View>: View {
                 return true
             }.frame(width: 0, height: 0)
         }
+    }
+
+    private func showTasks() {
+        guard tasks != nil else { return }
+        if paged { rail = .tasks; restoreCard() } else { selection = .tasks }
     }
 
     /// A card's task key or a panel's pointing opens the record in the sidebar, so a maximized card gives the split back
@@ -1044,7 +1052,7 @@ struct PhoneWorkspace<Tasks: View, Composer: View>: View {
     /// change taken back says why on its place's own line instead (`ReadOnlySession.takenBack`), until the pill shows it upright.
     /// INF-1524, the captain's pick: on Home a new card is counted beside the pager instead, so only a reply's pill shows there.
     private func noticed(_ content: some View, home: Bool = false) -> some View {
-        content.modifier(PhoneNoticed(session: session, messageContext: messageContext, home: home) { selection = .home })
+        content.modifier(PhoneNoticed(session: session, messageContext: messageContext, home: home) { selection = .home; messageContext.pointTask = nil })
     }
 
     private var activity: some View {
@@ -1124,6 +1132,43 @@ private struct PhoneNoticed: ViewModifier {
                 }
             }.animation(.snappy, value: session.notice).animation(.snappy, value: session.changeNotice)
         }
+    }
+}
+
+/// What gives Tasks its room beside Home: the person's Maximize card and Duo choices, and whether its panel is hidden.
+private struct PhoneTasksRoom: Equatable { let maximize, duoShows, paged, hidden: Bool }
+
+/// What brings Tasks forward for a task waiting to open (`PhoneMessageContext.pointTask`), and what drops it.
+/// A modifier with a name of its own, as `PhoneChromeSignals` is, for the main thread's stack (docs/ios.md).
+private struct PhoneWaitingTask: ViewModifier {
+    let session: ReadOnlySession
+    let context: PhoneMessageContext
+    let tab: PhoneTab
+    let railOnTasks: Bool
+    let room: PhoneTasksRoom
+    let showTasks: () -> Void
+
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: tab) { _, tab in if tab != .tasks { context.pointTask = nil } }
+            .onChange(of: railOnTasks) { _, onTasks in if !onTasks { context.pointTask = nil } }
+            // One reading, since the person's own Maximize or fold drops a waiting task before the hidden panel would
+            // bring it back, while a card that hides the panel by arriving, or a new layout, brings Tasks back for it.
+            .onChange(of: room) { old, now in
+                if (now.maximize && !old.maximize) || (old.duoShows && !now.duoShows) {
+                    context.pointTask = nil
+                } else if context.pointTask != nil, now.hidden || now.paged != old.paged {
+                    showTasks()
+                }
+            }
+            .onChange(of: session.raisedTaskID) { _, id in
+                guard let id else { return }
+                session.raisedTaskID = nil
+                context.pointTask = .init(id: id, record: true)
+            }
+            .onChange(of: context.pointTask) { _, point in
+                if point != nil { showTasks() }
+            }
     }
 }
 

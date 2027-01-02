@@ -14,6 +14,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
@@ -41,6 +42,7 @@ import com.getinfinitary.kit.PhoneJson
 import com.getinfinitary.kit.PhoneKeptMacs
 import com.getinfinitary.kit.PhoneMessages
 import com.getinfinitary.kit.PhoneProjectsPage
+import com.getinfinitary.kit.PhoneReach
 import com.getinfinitary.kit.PhoneRequest
 import com.getinfinitary.kit.PhoneRuleAction
 import com.getinfinitary.kit.PhoneRunbooksPage
@@ -306,6 +308,89 @@ class PhoneSettingsScreensTest : PhoneScreenFixture() {
         compose.onNodeWithTag("approval-switch").assertDoesNotExist()
     }
 
+    /**
+     * docs/secrets.md, "From a phone": a computer whose secret store is missing shows Secrets approvals with the line that
+     * installs one, and one that waits locked since its start offers Unlock under the message box, which opens the form.
+     * The home stand-in answers as SecretsSettings.approvals does (src/core/secrets/settings.ts).
+     */
+    @Test fun aKeyringShowsItsInstallLineAndUnlockAfterARestart() = keyringPages("light")
+    @Test @Config(qualifiers = "+night") fun aKeyringShowsItsInstallLineAndUnlockInDark() = keyringPages("dark", dark = true)
+
+    private fun keyringPages(look: String, dark: Boolean = false) {
+        var store = """{"state":"no-store","takesPassword":false,"install":"sudo apt install gnome-keyring libsecret-1-0","installRestarts":true}"""
+        var availability = "uninitialized"
+        val home = SecretsHome { channel, _ ->
+            require(channel == PhoneRequest.`secretApprovals`) { "No answer for $channel" }
+            PhoneJson.parse("""{"availability":"$availability","offered":false,"waiting":[],"store":$store}""")
+        }
+        val keys = object : ApprovalKeys {
+            override suspend fun load(): ApprovalKey? = null
+            override suspend fun create(): ApprovalKey = error("The test offers no key")
+            override suspend fun replace(damage: ApprovalKey.Damage): ApprovalKey = error("The test offers no key")
+            override val confirmation: String get() = "your fingerprint, face or screen lock"
+        }
+        val secrets = PhoneSecrets(home, "Pixel", keys, scope)
+        runBlocking { secrets.read() }
+        val computer = StandInComputer()
+        val session = inReach(computer, dark = dark, secrets = secrets)
+        compose.onNodeWithTag("keyring-notice").assertDoesNotExist()
+        compose.onNodeWithTag("settings-button").performClick()
+        compose.onNodeWithTag("settings-side-phone").performClick()
+        compose.onNodeWithTag("settings-approvals").assertTextContains(PhoneMessages.`settingsSecretsStorageNoStore`()).performClick()
+        compose.onNodeWithTag("keyring-install").assertTextEquals("sudo apt install gnome-keyring libsecret-1-0")
+        compose.onNodeWithTag("keyring-password").assertDoesNotExist()
+        compose.onNodeWithTag("approval-switch").assertDoesNotExist()
+        picture("keyring-install-line-$look")
+
+        // Once the line ran there, Check again reads what the store needs next.
+        val noStore = store
+        store = """{"state":"locked","takesPassword":true,"restart":"start-1"}"""
+        availability = "locked"
+        compose.onNodeWithTag("keyring-check-again").performScrollTo().performClick()
+        until { compose.onAllNodesWithTag("keyring-password").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("keyring-send").assertIsNotEnabled()
+        compose.onNodeWithTag("keyring-check-again").assertDoesNotExist()
+        picture("keyring-locked-$look")
+
+        // Out of reach, a read fails and takes the page away, so Check again is off until the computer is back.
+        store = noStore
+        runBlocking { secrets.read() }
+        until { compose.onAllNodesWithTag("keyring-check-again").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("keyring-check-again").assertIsEnabled()
+        computer.inbox.close()
+        until { !session.inReach }
+        // At once, while the words still say In reach.
+        assertEquals(PhoneReach.InReach, session.reach.value)
+        compose.onNodeWithTag("keyring-check-again").assertIsNotEnabled()
+    }
+
+    @Test fun aKeyringLockedSinceTheStartOffersUnlockUnderTheMessageBox() {
+        val locked = """{"availability":"locked","offered":false,"waiting":[],"store":{"state":"locked","takesPassword":true,"restart":"start-1"}}"""
+        var reading = locked
+        val home = SecretsHome { _, _ -> PhoneJson.parse(reading) }
+        val keys = object : ApprovalKeys {
+            override suspend fun load(): ApprovalKey? = null
+            override suspend fun create(): ApprovalKey = error("The test offers no key")
+            override suspend fun replace(damage: ApprovalKey.Damage): ApprovalKey = error("The test offers no key")
+            override val confirmation: String get() = "your fingerprint, face or screen lock"
+        }
+        val secrets = PhoneSecrets(home, "Pixel", keys, scope)
+        runBlocking { secrets.read() }
+        inReach(StandInComputer(), secrets = secrets)
+        picture("keyring-notice")
+        compose.onNodeWithTag("keyring-notice-unlock").performClick()
+        compose.onNodeWithTag("keyring-password").assertExists()
+
+        // Opened elsewhere with the sheet up: both go, and the next lock starts with the sheet closed.
+        reading = """{"availability":"available","offered":false,"waiting":[]}"""
+        runBlocking { secrets.read() }
+        until { compose.onAllNodesWithTag("keyring-notice").fetchSemanticsNodes().isEmpty() }
+        reading = locked
+        runBlocking { secrets.read() }
+        until { compose.onAllNodesWithTag("keyring-notice").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("keyring-password").assertDoesNotExist()
+    }
+
     /** Settings, then its Appearance page. */
     private fun pictureSettings(look: String, dark: Boolean = false) {
         inReach(StandInComputer(), dark = dark, appearance = PhoneAppearance(PreferencesSaved(context)))
@@ -421,6 +506,8 @@ class PhoneSettingsScreensTest : PhoneScreenFixture() {
         val home = object : SettingsHome {
             override suspend fun ask(channel: PhoneRequest, args: List<JsonElement>): JsonElement = error("Nothing is asked")
             override val canChange = true
+            override val changeRefusal = null
+            override val connection = 1
             override val name = mac.name
             override val previewsRule = false
         }
@@ -513,6 +600,8 @@ class PhoneSettingsScreensTest : PhoneScreenFixture() {
                 return PhoneJson.parse("[]")
             }
             override val canChange = true
+            override val changeRefusal = null
+            override val connection = 1
             override val name = mac.name
             override val previewsRule = false
         }

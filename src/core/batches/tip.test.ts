@@ -86,11 +86,14 @@ function batchesAt(at: Host) {
   let formed = 0;
   /** The change whose try does not end until the test lets it go. */
   let held: { taskId: string; reached: () => void; ends: Promise<void> } | undefined;
+  /** What the next pass reads first, until the test ends it. */
+  let reading: Promise<void> | undefined;
   const batches = new Batches({
     repos,
     forgeFor: () => forge,
     now: () => now,
     approved: (taskId, head) => approved.has(`${taskId} ${head}`),
+    approvalsRead: () => reading,
     live: () => true,
     story: async () => ({ region: "", projectText: "" }),
     settle: () => {},
@@ -122,6 +125,21 @@ function batchesAt(at: Host) {
       const reached = new Promise<void>((resolve) => (held = { taskId, reached: resolve, ends }));
       return { reached, letGo };
     },
+    /** Has each pass read first until the answer is called. */
+    reads: () => {
+      let letGo = () => {};
+      const read = new Promise<void>((resolve) => (letGo = resolve));
+      reading = read;
+      return () => {
+        if (reading === read) reading = undefined;
+        letGo();
+      };
+    },
+    fits: () =>
+      batches
+        .practiceSnapshot(id)
+        ?.entries.filter(({ state }) => state === "fits")
+        .map(({ taskId }) => taskId),
     control: (control: BatchControl) => batches.control(id, control),
     pass: () => batches.pass(id),
     later: (ms: number) => (now += ms),
@@ -461,6 +479,65 @@ describe("the waiting batch's tip", () => {
       expect(members(home)).toEqual(["task-title"]);
       letGo();
       await home.settled();
+    });
+
+    // Intent: INF-25784, from batch #4010, which took 8 of about 75 approved changes: "a pass that
+    // reads for over five minutes, with writes that restart it, while changes in line still wait
+    // for their try".
+    it("takes every change whose try ends while a pass reads for over five minutes and is restarted", async () => {
+      const { at, home, letGo } = await waiting();
+      let ends = home.reads();
+      const pass = home.pass();
+      home.later(4 * 60_000);
+      await home.approve(page(at, "grid", 4_000));
+      const restarted = ends;
+      ends = home.reads();
+      restarted();
+      home.later(4 * 60_000);
+      letGo();
+      await vi.waitFor(() =>
+        expect(home.fits()).toEqual(["task-title", "task-legend", "task-rows", "task-grid"]),
+      );
+      expect(home.formed()).toBe(0);
+      ends();
+      await pass;
+      await home.settled();
+      expect(members(home)).toEqual(["task-title", "task-legend", "task-rows", "task-grid"]);
+    });
+
+    it("counts no time toward the five minutes while no try runs or its answer waits its turn", async () => {
+      const at = host();
+      const title = page(at, "title", 1_000);
+      let asked = () => {};
+      let given: Promise<void> | undefined;
+      const home = practiceAt(
+        at,
+        { line: [title] },
+        [],
+        ...[undefined, undefined, undefined, undefined, undefined, undefined, undefined],
+        async (_repoId, work) => {
+          asked();
+          await given;
+          return work();
+        },
+      );
+      await home.run();
+      home.set({ line: [title, page(at, "legend", 2_000)] });
+      const forms = async () => ids((await home.form(true))?.members);
+      expect(await forms()).toBeUndefined();
+      home.later(6 * 60_000);
+      expect(await forms()).toBeUndefined();
+
+      let give = () => {};
+      given = new Promise((resolve) => (give = resolve));
+      const waits = new Promise<void>((resolve) => (asked = resolve));
+      const run = home.run();
+      await waits;
+      home.later(6 * 60_000);
+      expect(await forms()).toBeUndefined();
+      give();
+      await run;
+      expect(await forms()).toEqual(["task-title", "task-legend"]);
     });
 
     it("forms it with what fits within an hour where the default branch moves before each try ends", async () => {

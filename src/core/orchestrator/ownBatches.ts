@@ -9,6 +9,7 @@ import {
 } from "@shared/batches";
 import { currentCheckStatus } from "@shared/checkSnapshot";
 import { type Said, saidPart } from "@shared/i18n/said";
+import { isForkReview, type MergeReview } from "@shared/mergeReview";
 import type { RepoView } from "@shared/repos";
 import { Batches, type BatchesOptions } from "../batches/batches";
 import type { BatchNames } from "../batches/batchNames";
@@ -25,8 +26,9 @@ import { TaskGraph } from "../tasks/taskGraph";
 import { TaskService } from "../tasks/taskService";
 import { unnamedBase } from "./baseFollow";
 import { approvalReview, batchTakes } from "./batchMembership";
+import { BATCH_SENT_BACK_WORDS } from "./batchSentBackWords";
 import type { ChangePresentations } from "./changePresentations";
-import { BATCH_SENT_BACK_WORDS, type RunBatchFacts } from "./deliveryWakes";
+import type { RunBatchFacts } from "./deliveryWakes";
 import type { FirstmateAgent } from "./firstmateAgent";
 import type { KeptApproval } from "./keptApproval";
 import {
@@ -42,6 +44,15 @@ import { approvalOwner, askedHead, NEW_MERGE_OFFER, offerHead } from "./mergeIss
 import type { PullComments } from "./pullComments";
 import { approvedWhere, stackReplayFor } from "./stackApproval";
 import { TICK_PERIOD_MS, type Ticker } from "./ticker";
+
+/** What a wake says of the pull request an approval named: not the task's own change, and whose branch it is on. */
+function reviewedFacts(review: MergeReview | undefined): {
+  outside?: true;
+  projectBranch?: true;
+} {
+  if (!review) return {};
+  return { outside: true, ...(isForkReview(review) ? {} : { projectBranch: true as const }) };
+}
 
 /** Keep one batch's closes from running back to back in the same event-loop turn. */
 export async function settleBatchMembers(
@@ -316,7 +327,7 @@ export function createOwnBatches(owners: {
         member.branch,
         member.head,
         forge,
-        // An outside pull request's story is kept by its number, its branch being its author's.
+        // A reviewed pull request's story is kept by its number, its branch being its author's.
         member.fork !== undefined ? member.number : undefined,
       );
       return { region, projectText: story.projectText ?? "" };
@@ -347,6 +358,7 @@ export function createOwnBatches(owners: {
           kind: "batch-sent-back",
           ...named(repo, sent),
           ...(change.fork !== undefined ? { outside: true as const } : {}),
+          ...(change.projectBranch ? { projectBranch: true as const } : {}),
           ...(offerHead(front ?? past) ? { exactOffer: true as const } : {}),
           earlier: earlier.map((entry) => named(repo, entry)),
           ...(front && change.fork === undefined
@@ -452,7 +464,7 @@ export function createOwnBatches(owners: {
         why: ended.reason ?? "it no longer stands",
         ...(ended.issuer !== "captain" ? { app: true as const } : {}),
         ended: `${ended.id}:${ended.generation}`,
-        ...(reviewOf(record, ended) ? { outside: true as const } : {}),
+        ...reviewedFacts(reviewOf(record, ended)),
       };
       // Once per ended approval and lane: a later pass that withdraws it again tells no one.
       const once = `approval-left-line:${facts.ended}`;
@@ -482,7 +494,7 @@ export function createOwnBatches(owners: {
           kind: "batch-clash-merged",
           head,
           ahead: { task: before?.key || ahead, title: before?.title ?? "" },
-          ...(last && reviewOf(record, last) ? { outside: true as const } : {}),
+          ...(last ? reviewedFacts(reviewOf(record, last)) : {}),
         },
       });
     },

@@ -14,6 +14,7 @@ Numbers reach the messages as digits from the runtime, a unit follows the number
 | a panel by <name> | لوحة من صنع <name> | |
 | A phone (the item under Devices) | «هاتف» |  |
 | a stronger model | نموذج أقوى | |
+| Abandon (a plan card's button) | التخلي | Closes the plan and files none of it; never the word for Cancel. |
 | About (the phone's Settings row) | حول | Under This phone; holds the app's version and the privacy policy. |
 | account | حساب | |
 | action (an integration action) | إجراء | Plural "إجراءات". |
@@ -142,6 +143,7 @@ Numbers reach the messages as digits from the runtime, a unit follows the number
 | Graphics chip | شريحة الرسومات | The part of a computer that draws and runs local models, apart from its processors; the word a task's Use line shows its share by. |
 | Group Policy (Windows) | نهج المجموعة | Windows' own Arabic word; an organization's own policy stays سياسة. |
 | guest (an anonymous viewer of a shared card) | زائر | "الزائر 3"; masculine where grammar forces it. |
+| guidance (a direction you have not confirmed) | استرشاد | "للاسترشاد"; approves nothing. |
 | guidance (words held for a crewmate) | إرشادات |  |
 | hand-over folder | مجلد التسليم |  |
 | harness (the program the crew runs in, which enforces its rules) | بيئة التشغيل | "Infinitary بيئة تشغيل قائمة بذاتها". |

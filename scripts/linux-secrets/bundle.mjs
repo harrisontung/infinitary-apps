@@ -9,7 +9,7 @@ const changes = (folder) =>
     readdirSync(folder).filter((name) => name.endsWith(".md") && name !== "README.md"),
   );
 await build({
-  entryPoints: ["scripts/linux-secrets/guest.ts"],
+  entryPoints: [process.argv[3] ?? "scripts/linux-secrets/guest.ts"],
   bundle: true,
   platform: "node",
   target: "node24",
@@ -23,5 +23,5 @@ await build({
     __INF_CONTRACT_CHANGES__: changes("src/shared/contract-changes"),
     __FM_CONTRACT_REVISIONS__: changes("src/core/prompts/contract-revisions"),
   },
-  outfile: resolve(process.argv[2], "guest.mjs"),
+  outfile: resolve(process.argv[2], process.argv[3] ? "agent.mjs" : "guest.mjs"),
 });

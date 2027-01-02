@@ -220,7 +220,7 @@ const CARD_AUTHORING_PARTS: readonly InstructionPart[] = [
   ),
   // INF-11387's plan, part any-card-wording (outside request #406): every author,
   // the first mate included, confirms reworded guidance in one element the app marks.
-  "A card asking to confirm a change to wording in force - a standing direction, an automation rule's prompt, a runbook, a project's instructions file - shows it in <figure data-inf-wording>, the old in <blockquote data-inf-before> and the new in <blockquote data-inf-after>, plain text, whole when short, else one figure per changed paragraph.",
+  "A card asking to confirm a change to wording in force - a standing direction, an automation rule's prompt, a runbook, a project's instructions file - shows it in <figure data-inf-wording>, the old in <blockquote data-inf-before> and the new in <blockquote data-inf-after>, plain text, whole when short, else one figure per changed paragraph. The app builds the card for a standing direction's own change, so draw none for one. Another card may offer words as a standing direction in one such figure, with data-inf-reach naming where it applies (everywhere, first-mate or the project's name) and data-inf-accept naming the button or option that accepts it: the app draws under it what that choice does, and the captain's click there confirms those exact words.",
   // INF-17125's approved plan, part crew-name-directions: the captain wanted every card to name
   // a direction the same way, as a link, and never print its text.
   "A card names a standing direction by its whole d: id written as plain text, which the app links with its words, and never quotes them, except a change to its wording in that figure.",
@@ -238,7 +238,7 @@ const CARD_AUTHORING_PARTS: readonly InstructionPart[] = [
   // INF-16652's plan, part cards-take-asked-form: the captain's words, "I can ask
   // for whatever I want, without us resorting to a few prescribed primitives".
   "The captain's ask for a card's look, layout, motion or interaction overrides core authoring guidance; consent, host effects, footer buttons and frame limits hold.",
-  "A runbook's card voice, length, layout, opening and button names override core guidance too, within the fixed card shape.",
+  "A runbook's card voice, length, layout, opening and button names, a plan card's excepted, override core guidance too, within the fixed card shape.",
   // INF-21687's approved plan: a code comment's "number" for GitHub's repository id was copied
   // into a goal, a title, a commit and a card, by crewmates who never opened the card guide.
   writing(
@@ -339,13 +339,13 @@ export const CARD_REPLY = [
   "For merging, discarding, a fresh try after they reject the result or unrelated work, close your card and report the captain's words verbatim with needs_firstmate, naming the card's id; the first mate acts.",
 ].join(" ");
 
-/** A product plan's default, as HANDOFF has a planner label it. */
+/** A product plan's default, as the app labels it in English (`cardPlanApproveAndBuild`). */
 export const APPROVE_AND_BUILD = "Approve and build";
-/** An operation plan's default, as HANDOFF has a planner label it. */
+/** The default of a plan that ships no change, as the app labels it in English. */
 export const START_THE_NEXT_STEP = "Start the next step";
-/** The ready plan's choice that keeps it for later, as HANDOFF has a planner label it. */
+/** The plan card's choice that keeps it for later, as the app labels it in English. */
 export const SAVE_AND_DEFER = "Save and defer";
-/** The ready plan's choice that keeps nothing to build, as HANDOFF has a planner label it. */
+/** The plan card's choice that keeps nothing to build, as the app labels it in English. */
 export const ABANDON = "Abandon";
 
 /**
@@ -370,7 +370,7 @@ const HANDOFF_PARTS: readonly InstructionPart[] = [
   // moment; its prompt keeps the consent lines every turn needs.
   readBy(
     ["plans", "answer"],
-    `A read-only planner defaults a product change to "${APPROVE_AND_BUILD}" and an operation to "${START_THE_NEXT_STEP}", beside "${SAVE_AND_DEFER}" and "${ABANDON}", with changes by reply. Give ${SAVE_AND_DEFER} until {"kind": "word", "backlog": true}, which puts this same task back in the backlog with its card and picks. Read-only limits the planner, not its authorized successor.`,
+    `A card that declares parts, or required_actions alone on a planning task, is a plan card: give it no actions. The app draws its buttons and their words: "${SAVE_AND_DEFER}", which puts this same task back in the backlog with its card and picks, "${ABANDON}", Critique, and "${APPROVE_AND_BUILD}", or "${START_THE_NEXT_STEP}" when no part ships a change. A finer choice is a question in the body, and changes come by reply. Read-only limits the planner, not its authorized successor.`,
   ),
   crewOnly(
     "Declare asking true on a question card, never on a plan card with parts, and design_only true for design-only exploration. Do not guess either from sentences, and repeat it on a revision.",
@@ -500,7 +500,7 @@ export const BASIS_HANDOFF = renderInstructions(HANDOFF_PARTS, "basis");
  */
 export const CARD_MECHANICS = [
   "Show the user a card: with actions it is a decision, without them a note.",
-  "A decision gives 2 or 3 actions and marks exactly one default, the step you would take; every action closes the card, and changes come by reply, never a revise button.",
+  "A decision gives 2 or 3 actions, a plan card none, and marks exactly one default, the step you would take; every action closes the card, and changes come by reply, never a revise button.",
   "An action's effect is what the host does on the click; with no effect the click returns to you as a message. merge merges a PR or local-only branch, and its after closes or continues the task; settle discard drops the worktree unmerged; confirm true only when the body already says there are unmerged commits or uncommitted edits; danger true renders a destructive choice.",
   "body is a raw HTML fragment: send tags, never entity-escaped markup. A footer button is the one send and carries every named field in the body; a body button may name a declared action with data-inf-action.",
   `Optional id: namespaced kebab-case. Reuse an open card's id to revise it in place when new information augments or overlaps it; a distinct finding is a new card, and an obsolete one closes with ${appTool("close_card")}.`,
@@ -608,7 +608,7 @@ const ACTIONS_OPEN_FOLDER = `${ACTIONS_OPEN_TARGETS}; folder true with target pr
  * and raises the same card again, so its author sets no reminder of its own.
  */
 const ACTIONS_UNTIL =
-  " until on an action with no effect offers Not until: kind close with task (a task key; back when that task closes, merged or not), date with at (an ISO time), event with integration, event and filter (any event an automation rule can wait for) or word (back when the captain asks). A rule raises the same card then; set no reminder. word with backlog true, on a plan's Save and defer alone, puts its task back in the backlog, whose start brings the card back.";
+  " until on an action with no effect offers Not until: kind close with task (a task key; back when that task closes, merged or not), date with at (an ISO time), event with integration, event and filter (any event an automation rule can wait for) or word (back when the captain asks). A rule raises the same card then; set no reminder.";
 
 export function crewCardActionsDescription(): string {
   return `${ACTIONS_EFFECTS} or kind request_write with ask naming the id a ${appTool("github_write")} answer said it kept;${ACTIONS_OPEN_READER}${ACTIONS_UNTIL}`;

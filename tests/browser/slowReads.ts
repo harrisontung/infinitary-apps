@@ -14,8 +14,8 @@ export function slowReads<C extends InvokeChannel>(bridge: FakeBridge, channel: 
     asked.push(reading);
     return reading.promise;
   });
-  const newest = () => {
-    const reading = asked.at(-1);
+  const nth = (from: number) => {
+    const reading = asked.at(from);
     if (!reading) throw new Error(`The window asked nothing on ${channel}`);
     return reading;
   };
@@ -23,8 +23,9 @@ export function slowReads<C extends InvokeChannel>(bridge: FakeBridge, channel: 
     /** What the newest reading asked for. */
     request: () => bridge.requests(channel).at(-1) as InvokeRequest<C> | undefined,
     count: () => asked.length,
-    answer: (value: InvokeResponse<C>) => newest().resolve(value),
-    fail: (reason: string) => newest().reject(new Error(reason)),
+    /** Answers the newest reading, or an earlier one counted `from` the end. */
+    answer: (value: InvokeResponse<C>, from = -1) => nth(from).resolve(value),
+    fail: (reason: string) => nth(-1).reject(new Error(reason)),
   };
 }
 

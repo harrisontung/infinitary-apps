@@ -89,7 +89,7 @@ const shown = (h: Harness) =>
 
 /** Approves the plan and files it through the first mate's own tool. */
 async function start(h: Harness, input: Record<string, unknown> = {}) {
-  h.supervisor.cardActions.act(h.plan.id, "build", "chrome", { answers: [] });
+  h.supervisor.cardActions.act(h.plan.id, "approve", "chrome", { answers: [] });
   await tick();
   const answer = await firstmateUpdateTask(h)({ task: h.taskId, start_plan: {}, ...input });
   return answer ?? "";

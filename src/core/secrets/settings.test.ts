@@ -16,6 +16,7 @@ import {
 import { describe, expect, it, vi } from "vitest";
 import { deferred } from "../../../tests/helpers/deferred";
 import { saveEarlierAllow } from "../../../tests/helpers/earlierDecision";
+import { untilReleased } from "../../../tests/helpers/heldProgram";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import {
   fixture,
@@ -1500,7 +1501,7 @@ describe("trusted Secrets settings", () => {
     const { cwd } = await deployRun(f);
     const release = join(cwd, "release");
     const script = join(cwd, "long.sh");
-    await writeFile(script, `while [ ! -e "${release}" ]; do sleep 0.05; done\n`);
+    await writeFile(script, `${untilReleased(release)}\n`);
     // The script loops until the release exists, so write it whatever happened.
     try {
       const long = await f.settings.commandFor({ task: "deploy-task" }).inject({

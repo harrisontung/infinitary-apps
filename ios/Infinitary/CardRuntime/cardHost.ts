@@ -34,7 +34,7 @@ import { cardCapture, type CaptureOrder, isChromium } from "./cardCapture";
 import { CardDirections } from "./cardDirections";
 import { pageScheme } from "./pageScheme";
 import { personPress } from "./personPress";
-import { phoneReads } from "./phoneReads";
+import { nativeAnswer, phoneReads } from "./phoneReads";
 import { phonePressRule } from "./pressRule";
 import { sha256Hex, sha256Pin } from "./sha256";
 import { phoneTextRule, textScale } from "./textSize";
@@ -240,7 +240,7 @@ const fail = (message: string) => new Error(message);
  * The card's reads, through the same read catalog and executor a panel's page on the phone uses (phoneReads.ts): each
  * ask goes to native code, which passes only a read's channel, and the computer's pushes come back through it.
  */
-const reads = phoneReads((channel, args) => native({ type: "ask", channel, args }));
+const reads = phoneReads((channel, args) => nativeAnswer(native({ type: "ask", channel, args })));
 /** The card's camera and microphone, and the holds on what it sends once it has used one. */
 const capture = cardCapture({
   native,

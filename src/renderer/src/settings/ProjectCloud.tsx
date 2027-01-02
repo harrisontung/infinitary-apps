@@ -112,6 +112,7 @@ export function RunsOnRows({
             repo={shown}
             computers={computers ?? []}
             cloud={offered}
+            connected={taken && connected.length > 0}
             onKeyDown={closeOnEscape}
             onChoose={(place) => {
               const first = place === CLOUD && asks.length > 0;

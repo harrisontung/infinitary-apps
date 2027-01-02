@@ -1,4 +1,5 @@
 import type { CdpPipe } from "./cdpPipe";
+import type { WatchFront } from "./chromeFront";
 
 /**
  * A task browser's Chrome windows and the Mac's Dock (docs/task-browser.md,
@@ -23,6 +24,11 @@ const OPENING_QUIET_MS = 1_500;
 const LEAVE_QUESTION_MS = 1_500;
 /** How long a window takes to reach the Dock at most: Stage Manager holds one that is still out. */
 const LANDING_MS = 1_000;
+/**
+ * How long after the host brought a window out for the captain Chrome comes
+ * to the front for it, even while a page is opening too.
+ */
+const SHOWING_MS = 1_500;
 /** How long after the person's own browser was handed something a reopen hands it nothing more. */
 const HANDED_MS = 3_000;
 
@@ -37,6 +43,8 @@ export type ChromeDockOptions = {
   ownBrowser: ((url: string | undefined) => void) | undefined;
   /** `ChromeEngineOptions.hideApp`. */
   hideApp: ((pid: number) => Promise<void>) | undefined;
+  /** `ChromeEngineOptions.watchFront`. */
+  watchFront: WatchFront | undefined;
 };
 
 export type ChromeDock = {
@@ -50,7 +58,7 @@ export type ChromeDock = {
   isOut: (windowId: number) => Promise<boolean | undefined>;
   /** A page raised its leave question, which Chrome brings its window out to draw. */
   leaveQuestionRaised: () => void;
-  /** Run a page's opening, which brings its window out. */
+  /** Run a page's opening, which brings its window out and Chrome to the front. */
   whileOpening: (open: () => Promise<void>) => Promise<void>;
   /** Hand the person's own browser a link, or with none a Dock click. */
   handOff: (url: string | undefined) => void;
@@ -68,7 +76,7 @@ type Docking = {
 };
 
 export function createChromeDock(options: ChromeDockOptions): ChromeDock {
-  const { send, pid, name, log, ownBrowser, hideApp } = options;
+  const { send, pid, name, log, ownBrowser, hideApp, watchFront } = options;
   /**
    * The windows the host put in the Dock, by Chrome's window id. Each time
    * puts a new entry, so a reading asked for before never counts for it.
@@ -84,6 +92,8 @@ export function createChromeDock(options: ChromeDockOptions): ChromeDock {
   let quietUntil = 0;
   /** Until when a window out of the Dock is a leave question's, in ms since the epoch. */
   let questionUntil = 0;
+  /** Until when Chrome comes to the front for a window the host brought out, in ms since the epoch. */
+  let showingUntil = 0;
   /** When the person's own browser was last handed something, in ms since the epoch. */
   let handedAt = 0;
 
@@ -160,6 +170,15 @@ export function createChromeDock(options: ChromeDockOptions): ChromeDock {
   const opening = (): boolean => settling > 0 || Date.now() < quietUntil;
 
   /**
+   * Chrome takes the front by itself while a page opens or its leave question
+   * brings a window out, and at no other time: with its windows in the Dock,
+   * nothing else a page does brings it there.
+   */
+  const takesFront = (): boolean =>
+    (opening() || Date.now() < questionUntil) && Date.now() >= showingUntil;
+  const front = pid === undefined ? undefined : watchFront?.(pid, takesFront);
+
+  /**
    * On a Mac, a task window out of the Dock that the host did not bring out
    * and no page opening or leave question explains: the person's Dock click
    * reached this browser's Chrome, which shows its last window. It goes back,
@@ -209,8 +228,13 @@ export function createChromeDock(options: ChromeDockOptions): ChromeDock {
     bringOut: async (windowId) => {
       docked.delete(windowId);
       broughtOut.add(windowId);
-      await hiding;
-      await send("Browser.setWindowBounds", { windowId, bounds: { windowState: "normal" } });
+      showingUntil = Number.POSITIVE_INFINITY;
+      try {
+        await hiding;
+        await send("Browser.setWindowBounds", { windowId, bounds: { windowState: "normal" } });
+      } finally {
+        showingUntil = Date.now() + SHOWING_MS;
+      }
     },
     isOut,
     leaveQuestionRaised: () => {
@@ -218,6 +242,7 @@ export function createChromeDock(options: ChromeDockOptions): ChromeDock {
     },
     whileOpening: async (open) => {
       settling += 1;
+      front?.look();
       try {
         await open();
       } finally {
@@ -226,6 +251,9 @@ export function createChromeDock(options: ChromeDockOptions): ChromeDock {
       }
     },
     handOff,
-    stop: () => clearInterval(watch),
+    stop: () => {
+      clearInterval(watch);
+      front?.stop();
+    },
   };
 }

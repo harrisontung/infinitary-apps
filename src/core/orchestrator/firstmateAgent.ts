@@ -1163,6 +1163,7 @@ export class FirstmateAgent {
       this.wordsOf(askIds),
       this.anySpoken(askIds),
       sent.length > 0 ? Math.min(...sent) : undefined,
+      this.options.supervisor.overrides.cardWordsOf(askIds),
     );
   }
 

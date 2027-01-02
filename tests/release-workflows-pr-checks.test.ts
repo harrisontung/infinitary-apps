@@ -1095,7 +1095,14 @@ describe("local packaging identity (electron-builder.dev.yml)", () => {
       return name;
     });
     expect(projects).toEqual(
-      expect.arrayContaining(["pure", "unit", "unit-isolated", "integration", "probe"]),
+      expect.arrayContaining([
+        "pure",
+        "unit",
+        "unit-isolated",
+        "integration",
+        "integration-alone",
+        "probe",
+      ]),
     );
     return projects;
   };

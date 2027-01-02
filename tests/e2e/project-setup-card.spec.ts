@@ -33,7 +33,7 @@ import {
   PROPOSE_PROJECT_PROMPT_MARKER,
   projectProposal,
 } from "./scenarios/projectProposal";
-import { showCard, shownCard } from "./stack";
+import { expectNoCard, showCard, shownCard } from "./stack";
 import { pressKey } from "./windowKeys";
 
 /**
@@ -454,7 +454,7 @@ test("batch project-setup card Not now declines the whole set without adding any
     .locator("[data-card-layer]")
     .getByRole("button", { name: SETUP_CARD_WORDS.notNow, exact: true })
     .click();
-  await expect(shownCard(page, title)).toHaveCount(0, { timeout: 10_000 });
+  await expectNoCard(page, title);
   expect(await addedProjects(page)).toHaveLength(0);
 
   const declineLine = renderWake({

@@ -21,7 +21,7 @@ import { computerKnownHosts, type HeldForges } from "../../src/core/helper/forge
 import { joinHome } from "../../src/core/helper/join";
 import { PersonalCopy } from "../../src/core/helper/personalCopy";
 import type { PlacedTasks } from "../../src/core/helper/placedTasks";
-import { type HelperRun, startHelper } from "../../src/core/helper/run";
+import { type HelperRun, startHelper, workLog } from "../../src/core/helper/run";
 import { SessionHost } from "../../src/core/helper/sessionHost";
 import { startSignIns } from "../../src/core/helper/signIns";
 import { WorkingCopies } from "../../src/core/helper/workingCopies";
@@ -53,9 +53,11 @@ import { claimedPort } from "./claimedPort";
 import { piStubRuntime } from "./piStubRuntime";
 import { type PlacedHome, startPlacedHome } from "./placedHome";
 import { stopPlacedWorld, stops } from "./placedWorldStops";
+import { runInLimit } from "./runInLimit";
 import { scratchDir } from "./scratchDirs";
 import { throughCommandTool } from "./scriptedCalls";
 import type { ContractWorld } from "./sessionContract";
+import { StallReport } from "./stallReport";
 import { untilHolds } from "./traceWait";
 import { moveWorkFolder, olderWorkFolder } from "./workFolderMove";
 
@@ -585,7 +587,15 @@ export async function world(
   };
   stops.push(() => pairing?.dispose());
   const port = await claimedPort();
-  const homeOptions = { ...options, ...(options.ubuntu ? { build: options.ubuntu.build } : {}) };
+  const stall = new StallReport();
+  const homeOptions = {
+    ...options,
+    ...(options.ubuntu ? { build: options.ubuntu.build } : {}),
+    homeLog: (line: string) => {
+      stall.said("home", line);
+      options.homeLog?.(line);
+    },
+  };
   let home = startHome(userData, port, pairingNow, forgeFor, homeOptions);
   await home.listen();
   const { link } = pairingNow().invite(
@@ -638,8 +648,13 @@ export async function world(
     // A new run hands its conversations a PlacedTasks of its own, later; until then none is read.
     runTasks = undefined;
     runJobs = undefined;
+    const keepInWorkLog = workLog(dataDir);
     const started = startHelper({
       dataDir,
+      log: (line) => {
+        stall.said("computer", line);
+        keepInWorkLog(line);
+      },
       say: () => {},
       retryMs: [20],
       ...(version ? { protocolVersion: version } : {}),
@@ -744,7 +759,7 @@ export async function world(
           factories: {
             pi: createPiSessionFactory({
               agentDir: join(dir, "pi-agent"),
-              ...(jobs ? { runBash: (input) => jobs.run(input) } : {}),
+              ...(jobs ? { runBash: (input) => runInLimit(jobs, input) } : {}),
             }),
             ...(options.claude ? { claude: options.claude.factory } : {}),
           },
@@ -804,6 +819,7 @@ export async function world(
             ? { updateReturnMs: options.updateReturnMs }
             : {}),
           log: (line) => {
+            stall.said("computer", line);
             options.computerLog?.(line);
             if (process.env.PLACED_DEBUG) process.stderr.write(`[computer] ${line}\n`);
           },
@@ -814,7 +830,6 @@ export async function world(
         // its task's folder. Its own process ends with them; here that process
         // is the test's, which goes on, so the computer's stop waits for them
         // instead, and nothing writes into its folder after its test returns.
-        const answering = new Set<Promise<unknown>>();
         const answer = held.answer.bind(held);
         held.answer = (channel, args) => {
           ordered.push(channel);
@@ -822,17 +837,14 @@ export async function world(
             openedSpecs.push((args as [{ spec: PlacedSpec }])[0].spec);
           if (workOrderRefusal) return Promise.reject(workOrderRefusal);
           const answered = answer(channel, args);
-          answering.add(answered);
-          const settle = () => answering.delete(answered);
-          answered.then(settle, settle);
+          stall.follow(channel, args, answered);
           return answered;
         };
         return {
           host: held,
           ...(options.taskBrowserOrders && channel ? { browsers: channel } : {}),
           close: async () => {
-            await held.close();
-            await Promise.allSettled(answering);
+            await stall.close(() => held.close());
             channel?.closeAll();
             jobs?.disposeAll();
           },
@@ -842,7 +854,7 @@ export async function world(
     if (!started.ok) throw new Error(started.reason);
     run = started.run;
   };
-  stops.push(() => run?.stop());
+  stops.push(() => stall.stop(run));
   startComputer();
 
   /** Resolves once the computer is in reach and its roster read. */
@@ -916,12 +928,12 @@ export async function world(
       if (updated?.protocolVersion) protocolVersion = updated.protocolVersion;
       if (updated?.changes) changes = updated.changes;
       if (updated?.appVersion) appVersion = updated.appVersion;
-      await run?.stop();
+      await stall.stop(run);
       startComputer(updated?.tools);
     },
     /** The computer's own process quits, as when nobody is logged in there. */
     stopComputer: async () => {
-      await run?.stop();
+      await stall.stop(run);
     },
     /**
      * The computer's first update to Infinitary: its work stops, the
@@ -931,7 +943,7 @@ export async function world(
      */
     moveComputer: async (moved?: (work: string) => void) => {
       if (!appData) throw new Error("This computer's work is in no older folder.");
-      await run?.stop();
+      await stall.stop(run);
       dataDir = await moveWorkFolder(appData);
       moved?.(dataDir);
       startComputer();

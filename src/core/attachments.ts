@@ -50,7 +50,7 @@ const MESSAGE_DIR_MODE = 0o700;
 
 let attachmentsDir: string | undefined;
 
-/** Wires the app-scoped folder (services.ts, at boot); tests and scripts fall back to the temp dir. */
+/** Wires the app-scoped folder (homeStart.ts, at boot); tests and scripts fall back to the temp dir. */
 export function initAttachmentsDir(dir: string): void {
   attachmentsDir = dir;
 }

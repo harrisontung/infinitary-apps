@@ -74,6 +74,7 @@ export const noneKindClassifier: KindClassifier = {
  */
 export const KIND_SOURCE = {
   declared: "firstmate:",
+  planned: "crewmate:",
   classified: "classifier:",
   abstained: "classifier-abstained:",
   failed: "classifier-failed:",

@@ -1,4 +1,6 @@
+import { compareSemver } from "@shared/semver";
 import type { PushedWindow } from "../quota/pushedQuota";
+import { AGY_OLDEST_UNATTENDED_MAC } from "./antigravityWords";
 
 /**
  * Reads the Antigravity program's print-mode usage report
@@ -237,4 +239,50 @@ function readBucket(
     ...(Number.isNaN(resetsAt) ? {} : { resetsAt }),
     at: now,
   };
+}
+
+/** All of a limit, as the percent left of it counts. */
+const WHOLE_PERCENT = 100;
+
+/**
+ * A reading's groups when its read named none of its own: one group of
+ * every window's own left and reset, naming no family, so it holds the
+ * account as a whole.
+ */
+export function windowGroups(windows: readonly PushedWindow[]): UsageGroup[] {
+  const limits: UsageLimit[] = windows.flatMap((window) =>
+    window.utilization === undefined
+      ? []
+      : [
+          {
+            leftPercent: Math.max(
+              0,
+              Math.min(WHOLE_PERCENT, WHOLE_PERCENT * (1 - window.utilization)),
+            ),
+            ...(window.resetsAt !== undefined ? { resetsAt: window.resetsAt } : {}),
+          },
+        ],
+  );
+  return [{ name: "", families: [], limits }];
+}
+
+/** How one run of the program ended. */
+export type AgyRun = { code: number | null; stdout: string };
+
+/** A read that may have nobody there; both are asked again after the version run, which takes long enough for either to change. */
+export type ScheduledRead = {
+  /** False once a turn waits on the read. */
+  unasked: () => boolean;
+  /** Whether the account is still the one to read: not paused, switched away from or signed out. */
+  eligible: () => boolean;
+};
+
+/**
+ * Only a bare SemVer counts, as `agy --version` prints it: a sentence that
+ * merely mentions a version does not say the fix is in, and a prerelease of
+ * the floor sorts below it.
+ */
+export function namesUnattendedVersion(named: AgyRun | Error): boolean {
+  if (named instanceof Error || named.code !== 0) return false;
+  return (compareSemver(named.stdout.trim(), AGY_OLDEST_UNATTENDED_MAC) ?? -1) >= 0;
 }

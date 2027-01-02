@@ -41,6 +41,7 @@ Voir [Tâches et équipiers](/fr/tasks-and-crewmates/#where-a-task-stands).
 ### Lot {#batch}
 
 Pour un projet dont les changements partent en **demandes de tirage groupées**, une demande de tirage qui réunit vos changements approuvés, un commit pour chacun, et qui fusionne une fois ses vérifications réussies.
+Sur GitHub, il emporte aussi les demandes de tirage ouvertes que votre équipage a relues et que vous avez approuvées, leurs propres commits inchangés.
 Un changement qui attend son lot affiche « groupe » dans Tâches.
 Voir [Projets](/fr/projects/#how-changes-reach-your-project).
 

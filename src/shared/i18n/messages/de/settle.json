@@ -25,6 +25,7 @@
   "settleApprovalDraftNoOne": "niemand würde automatisch gefragt; nenne in einer Antwort jemanden für das Review",
   "settleApprovalDraftNoOneWaits": "dein Klick sendet ihn zum Review, fragt niemanden an und führt zusammen, sobald jemand genehmigt; nenne in einer Antwort jemanden für das Review",
   "settleApprovalDraftSignInMaySkip": "dein Klick markiert ihn als bereit und führt sofort zusammen; deine Anmeldung darf ohne Review zusammenführen",
+  "settleApprovalDraftSignInMaySkipChecks": "dein Klick markiert ihn als bereit und führt zusammen, sobald seine Prüfungen bestanden sind; deine Anmeldung darf ohne Review zusammenführen",
   "settleApprovalDraftSwitchOff": "dein Klick markiert ihn als bereit und führt ihn dann zusammen, sofern der Host des Projekts keine Genehmigung mehr verlangt",
   "settleApprovalDraftUnknown": "dein Klick sendet ihn zum Review und führt zusammen, sobald er genehmigt ist",
   "settleApprovalLabel": "Genehmigung",

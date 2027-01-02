@@ -85,6 +85,8 @@ export type TaskStatusInput = Pick<
     >
   > & {
     closedReason: string | null;
+    /** A stop this window sent and the home has not shown yet (./taskIntents.ts). */
+    stopping?: true | undefined;
   };
 
 /**
@@ -213,6 +215,7 @@ export function taskStatusOf(task: TaskStatusInput, now = Date.now()): TaskStatu
   ) {
     return reading("starting", "");
   }
+  if (task.status === "active" && task.stopping) return reading("working", m.crewmateStopping());
   // A switch to another model between its turns (docs/task-record.md,
   // "Switching a started task to another model"): working, on the switch.
   if (task.status === "active" && task.modelSwitch?.state === "switching")

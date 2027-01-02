@@ -5,11 +5,12 @@
  * plan's rule that nothing of a change runs before a review passes it.
  */
 
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { expect, it } from "vitest";
 import { CHECKS, checkVersion } from "../scripts/intake/review/checks";
+import { loadYamlFile } from "./helpers/releaseWorkflows";
 import { scratchDir } from "./helpers/scratchDirs";
 
 const ROOT = resolve(import.meta.dirname, "..");
@@ -249,4 +250,25 @@ it("runs nothing for a version git cannot merge, and refuses one that brings its
 it("names only scripts `pnpm check` still runs", () => {
   const { check } = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")).scripts;
   expect(CHECKS.filter((name) => !check.includes(`node scripts/${name}.ts`))).toEqual([]);
+});
+
+// The version reaches git's command line, and the artifact is found by it.
+it("refuses first a request that names no one version by its full id", () => {
+  const { jobs } = loadYamlFile(".github/workflows/outside-checks.yml") as {
+    jobs: { checks: { steps: { run?: string }[] } };
+  };
+  const script = jobs.checks.steps[0]!.run!;
+  const answer = (NUMBER: string, COMMIT: string) =>
+    spawnSync("bash", ["-c", script], { env: { PATH: process.env.PATH, NUMBER, COMMIT } }).status;
+  const commit = "0123456789abcdef".repeat(3).slice(0, 40);
+  expect(answer("50", commit)).toBe(0);
+  for (const [number, version] of [
+    ["50", commit.slice(0, 10)],
+    ["50", "refs/pull/50/head"],
+    ["50", `--upload-pack=${commit}`],
+    ["50", `${commit}\n${commit}`],
+    ["#50", commit],
+    ["", commit],
+  ] as const)
+    expect(answer(number, version), `${number} ${version}`).toBe(1);
 });

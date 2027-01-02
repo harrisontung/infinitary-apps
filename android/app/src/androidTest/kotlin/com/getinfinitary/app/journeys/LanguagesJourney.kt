@@ -97,6 +97,7 @@ class LanguagesJourney : TalkJourney() {
             waitUntilEnabled(By.res("card-action-$notNow"), "Not now")
             tap(By.res("card-action-$notNow"))
             requireSoon("The answered move card stayed") { !moveCardShown() }
+            undoRunsOut()
             home("move-card-past")
             fact("The past move card keeps its title, buttons and ending in $tag") {
                 requireSoon("The past move card never showed") { moveCardShown() }

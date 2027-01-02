@@ -31,7 +31,10 @@ import { FIRSTMATE_CARD_PREFIX } from "./cardIds";
 import { revisionLinks } from "./cardNavigation";
 import type { CardServiceHost, CardStack } from "./cardStackTypes";
 import type { CardThreads } from "./cardThreads";
+import { withDirectionMarks } from "./directionClicks";
+import { footerActions } from "./footerActions";
 import { waitingCardWords } from "./idleWakes";
+import { followApproval } from "./planCards";
 import { checkPutOffUntil, putOffCheckHostOf } from "./putOffChecks";
 import type { PutOffs } from "./putOffs";
 import { revisionLine } from "./revisionLine";
@@ -532,6 +535,7 @@ export class CardEmits {
       if (staged) this.stack.stage.hold(updated, { shown: staged });
       else if (onStage(updated)) this.stack.carried.revised(updated);
       this.stack.cards.set(resolved, updated);
+      followApproval(this.host, existing, updated);
       // A crewmate's revision of a card the captain put aside brings it back
       // when that crewmate's turn ends, never mid-turn (INF-926).
       if (existing.minimized && !aside && context.author === "crewmate")
@@ -764,7 +768,8 @@ export class CardEmits {
  * Uniform chrome for agent-emitted cards (crewmate and firstmate alike). A
  * card carries exactly the actions its author declared (cards/tasks/agents
  * P0, WI-1): the host prepends, appends, and arranges nothing - an agent
- * that wants "ask me tomorrow" declares that as an ordinary action.
+ * that wants "ask me tomorrow" declares that as an ordinary action. A merge
+ * card's and a plan card's buttons are the host's, worded before this.
  */
 export function buildEmittedCard(
   id: string,
@@ -779,38 +784,6 @@ export function buildEmittedCard(
   },
   createdAt: number,
 ): Card {
-  // The emitter's own default is the primary button (WI-10) - never an
-  // accident of which option it listed last.
-  // The footer reads the same on every card (design skill ResponseCard):
-  // the other choices, then the default last. Notes with no declared
-  // actions have no footer; close lives in the card chrome.
-  const rank = (action: EmittedCardInput["actions"][number]) => (action.default ? 1 : 0);
-  const declared: Card["actions"] = [...input.actions]
-    .sort((a, b) => rank(a) - rank(b))
-    .map((action) => {
-      // A destructive choice reads as one: declared danger, or a discard
-      // (which is always destructive). Danger outranks the default's primary.
-      const danger = action.danger === true || settleEffectOf(action) !== undefined;
-      return {
-        id: action.id,
-        label: action.label,
-        ...(action.follows ? { follows: action.follows } : {}),
-        variant: danger
-          ? ("danger" as const)
-          : action.default
-            ? ("primary" as const)
-            : ("secondary" as const),
-        ...(action.default ? { default: true } : {}),
-        ...(action.effect ? { effect: action.effect } : {}),
-        ...(danger ? { danger: true } : {}),
-        ...(action.declines ? { declines: true as const } : {}),
-        ...(action.care ? { care: action.care } : {}),
-        ...(action.critique ? { critique: true as const } : {}),
-        ...(action.advise ? { advise: true as const } : {}),
-        ...(action.builds ? { builds: true as const } : {}),
-        ...(action.until ? { until: action.until } : {}),
-      };
-    });
   const width = decidedCardWidth(input);
   return {
     id,
@@ -823,8 +796,8 @@ export function buildEmittedCard(
     ...(context.model ? { model: context.model } : {}),
     ...(context.modelEffort ? { modelEffort: context.modelEffort } : {}),
     ...(context.place ? { place: context.place } : {}),
-    body: input.body,
-    actions: declared,
+    body: withDirectionMarks(input.body, input.actions),
+    actions: footerActions(input.actions),
     status: "ready",
     createdAt,
     ...(input.pictures?.length ? { pictures: input.pictures } : {}),

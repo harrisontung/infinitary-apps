@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "put-aside-card-opens-at-press",
+      "kind": "improvement",
+      "area": "cards",
+      "title": "A card you put aside opens at once from its task",
+      "body": "Clicking a task whose card you put aside, in the Tasks panel or on the task board, now shows that card without a pause, also when you control your first mate from another computer. Infinitary gets the card ready while your pointer or keyboard rests on the task, one card at a time; moving quickly over many tasks gets none ready.",
+      "noPicture": "Cards look and move as before; only the wait before one appears is gone, which a still picture cannot show.",
+      "noDocsSite": "The docs site says that pressing a task brings its card back, which is unchanged; it gives no timing.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

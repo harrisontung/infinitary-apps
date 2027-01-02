@@ -392,10 +392,22 @@ export function firstMateLivesIn(homeData: string): boolean {
 const ASIDE_ROOTS: readonly string[] = [...RECORD_ROOTS, TASK_SEARCH_FILE];
 
 /**
+ * The mark on a record a first mate moved away from, until it is set aside
+ * (`putRecordAside`): it names the move. It goes aside as the record's last
+ * file, so it stands exactly as long as anything of that record may still be
+ * in place, and never beside another first mate's record: a move or a
+ * takeover that arrives sets it aside with what it found.
+ */
+export const RECORD_LEAVING = "record-leaving.json";
+
+/**
  * Sets the record in `userData` aside once the first mate moved away from
  * it, so nothing here opens it again: every record root, with what SQLite
  * kept beside its databases, goes under `moved-away/<move>/`. Nothing is
- * deleted. Answers where it went.
+ * deleted: a root made again since an earlier try set it aside goes under
+ * `made-since` there. What another program sets aside meanwhile is skipped,
+ * since the window and this computer's work may finish one record at once.
+ * Answers where it went.
  */
 export function setAsideRecord(
   userData: string,
@@ -403,14 +415,18 @@ export function setAsideRecord(
   also: readonly string[] = [],
 ): string {
   const aside = join(userData, MOVED_AWAY_DIR, move);
-  for (const root of [...ASIDE_ROOTS, ...also]) {
+  for (const root of [...ASIDE_ROOTS, ...also, RECORD_LEAVING]) {
     const from = join(userData, ...root.split("/"));
-    const extras = DATABASE_SIDECARS.map((suffix) => `${from}${suffix}`);
-    for (const each of [from, ...extras]) {
+    // Only a root made again: a database already aside whose sidecar stayed gets that sidecar beside it below.
+    if (existsSync(from) && existsSync(join(aside, relative(userData, from))))
+      moveMadeSince(userData, aside, from);
+    for (const each of pathsOf(from)) {
       if (!existsSync(each)) continue;
-      const to = join(aside, relative(userData, each));
-      mkdirSync(dirname(to), { recursive: true, mode: 0o700 });
-      renameSync(each, to);
+      try {
+        moveTo(each, join(aside, relative(userData, each)));
+      } catch (caught) {
+        if (existsSync(each)) throw caught;
+      }
     }
   }
   return aside;
@@ -422,6 +438,12 @@ export function setAsideRecord(
  * restored path (`restoreAside`).
  */
 export const MADE_SINCE_DIR = "made-since";
+
+/** Moves `from` to `to`, whose folders only this person's account may open. */
+function moveTo(from: string, to: string): void {
+  mkdirSync(dirname(to), { recursive: true, mode: 0o700 });
+  renameSync(from, to);
+}
 
 /** A root's own path, then each SQLite may keep beside it. */
 function pathsOf(root: string): string[] {
@@ -440,8 +462,7 @@ function moveMadeSince(userData: string, aside: string, root: string): void {
   let to = at;
   for (let n = 2; suffixes.some((suffix) => existsSync(`${to}${suffix}`)); n++)
     to = join(dirname(at), `${n}-${basename(at)}`);
-  mkdirSync(dirname(to), { recursive: true, mode: 0o700 });
-  for (const suffix of suffixes) renameSync(`${root}${suffix}`, `${to}${suffix}`);
+  for (const suffix of suffixes) moveTo(`${root}${suffix}`, `${to}${suffix}`);
 }
 
 /**
@@ -451,7 +472,7 @@ function moveMadeSince(userData: string, aside: string, root: string): void {
  */
 export function restoreAside(userData: string, move: string, also: readonly string[] = []): void {
   const aside = join(userData, MOVED_AWAY_DIR, move);
-  for (const root of [...ASIDE_ROOTS, ...also]) {
+  for (const root of [...ASIDE_ROOTS, ...also, RECORD_LEAVING]) {
     const from = join(userData, ...root.split("/"));
     for (const each of pathsOf(from)) {
       const kept = join(aside, relative(userData, each));
@@ -459,8 +480,7 @@ export function restoreAside(userData: string, move: string, also: readonly stri
       // Something made the path again since it went aside: it goes aside in
       // turn, deleted nowhere, and the kept one takes its place.
       if (existsSync(each)) moveMadeSince(userData, aside, each);
-      mkdirSync(dirname(each), { recursive: true, mode: 0o700 });
-      renameSync(kept, each);
+      moveTo(kept, each);
     }
   }
   pruneEmpty(aside);

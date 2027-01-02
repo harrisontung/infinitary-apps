@@ -11,6 +11,7 @@ import { Button, MicroLabel } from "../design";
 import { useConnectionNoticeCovers } from "../devices/RemoteControl";
 import { changesOff, changesOffWords, isView } from "../devices/viewWords";
 import { appReadExecutor } from "../plugins/reads/appExecutor";
+import { askBrowser } from "./browserAsks";
 
 /**
  * A card's live attachment (docs/task-browser.md, "From a card"; the design
@@ -73,7 +74,7 @@ function BrowserAttachment({
       onOpen={() => {
         useShellStore.getState().openBrowserView(taskId, { cardId, session, generation });
         if (pressReopens(detail, changesAreOff)) {
-          void window.infinitary.browser.reopen(taskId).catch(() => undefined);
+          void askBrowser(taskId, "opening", () => window.infinitary.browser.reopen(taskId));
         }
       }}
     />
@@ -84,8 +85,8 @@ function BrowserAttachment({
  * Whether the press also opens the task's stopped browser again, as the
  * view's Open again would (docs/task-browser.md, "From a card"): only
  * while it is stopped and may be opened again, never once its task closed
- * or while changes on the first mate's computer are off. A refusal shows
- * when the captain presses Open again in the view.
+ * or while changes on the first mate's computer are off. The view that opens
+ * says it is on its way, and why it was refused.
  */
 export function pressReopens(detail: TaskDetail | null, changesAreOff: boolean): boolean {
   const fact = detail?.browser;

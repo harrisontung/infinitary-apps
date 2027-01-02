@@ -49,7 +49,15 @@ export class StartsBehind {
     // A backlog task is queued while it starts, so a quit leaves it for the
     // next launch's sweep; a failure puts it back in the backlog.
     const backlog = record?.status === "open" && record.startPolicy === "on-request";
-    if (backlog) this.core.options.tasks.starts.queueForStart(taskId);
+    if (backlog)
+      try {
+        this.core.options.tasks.starts.queueForStart(taskId);
+      } catch (caught) {
+        this.core.unsaved.attempt(taskId, "start-shown", () =>
+          this.core.options.tasks.starts.clearStartAttempt(taskId),
+        );
+        throw caught;
+      }
     return this.runBehind(taskId, () =>
       this.starts
         .dispatchQueuedTask(taskId, {
@@ -84,8 +92,13 @@ export class StartsBehind {
             "agent",
           );
         })
-        .catch((caught: unknown) => {
+        .catch(async (caught: unknown) => {
           console.warn("[crew] a start behind the first mate's answer failed:", caught);
+          // The task would go on showing Starting.
+          if (record && !this.core.disposed())
+            await this.core.unsaved.attemptLater(taskId, "start-outcome", () =>
+              this.settle.settleStartAttempt(record, audience),
+            );
         }),
     );
   }
@@ -169,22 +182,27 @@ export class StartsBehind {
           // A quit stopped it; it did not fail (`dispatchOnce`).
           if (this.core.disposed()) return;
           const reason = startFailureReason(caught);
-          this.settle.settleOutsideStart(taskId, caught, true, false);
-          if (this.spent.failed(taskId, caught)) return;
-          const open = this.core.options.tasks.get(taskId)?.status === "open";
-          this.core.routeCrewEvent(
-            taskId,
-            this.settle.failedWake(
-              {
-                task: { id: taskId, title },
-                error: capWithOverflow(reason, "queue-start-failure"),
-                asked: true,
-                ...(open ? { open: true } : {}),
-              },
-              caught,
-            ),
-            "agent",
+          const { unsaved } = this.core;
+          unsaved.attempt(taskId, "start-failed", () =>
+            this.settle.settleOutsideStart(taskId, caught, true, false),
           );
+          unsaved.attempt(taskId, "start-failed-wake", () => {
+            if (this.spent.failed(taskId, caught)) return;
+            const open = this.core.options.tasks.get(taskId)?.status === "open";
+            this.core.routeCrewEvent(
+              taskId,
+              this.settle.failedWake(
+                {
+                  task: { id: taskId, title },
+                  error: capWithOverflow(reason, "queue-start-failure"),
+                  asked: true,
+                  ...(open ? { open: true } : {}),
+                },
+                caught,
+              ),
+              "agent",
+            );
+          });
         },
       ),
     );

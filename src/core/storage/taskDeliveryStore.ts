@@ -331,6 +331,29 @@ export class TaskDeliveryStore {
     ).run(taskId);
   }
 
+  /**
+   * Tasks that may hold a saved story on `branch` in `repoId`: indexed by
+   * `tasks_branch`, plus live tasks in the project via `tasks_status` so
+   * active story ownership on another branch is never missed before a
+   * changes row exists.
+   */
+  storyCandidateTaskIds(repoId: string | null, branch: string): string[] {
+    const ids = new Set<string>();
+    // i18n-exempt: SQL, never shown to a person
+    const byBranch = prepared(
+      this.db,
+      "SELECT id FROM tasks WHERE branch = ? AND repo_id IS ?",
+    ).all(branch, repoId) as { id: string }[];
+    for (const row of byBranch) ids.add(row.id);
+    // i18n-exempt: SQL, never shown to a person
+    const live = prepared(
+      this.db,
+      "SELECT id FROM tasks WHERE status IN ('open', 'active') AND repo_id IS ?",
+    ).all(repoId) as { id: string }[];
+    for (const row of live) ids.add(row.id);
+    return [...ids];
+  }
+
   deleteFor(taskId: string): void {
     if (!this.exists()) return;
     prepared(this.db, "DELETE FROM task_delivery_evidence WHERE task_id = ?").run(taskId);

@@ -148,7 +148,7 @@ export async function onGitHub(
  * person's own, its line standing in as what was put in it: every change
  * lined up, and every version an approving review went to.
  */
-export async function onGitHubInBatches() {
+export async function onGitHubInBatches(theirs?: Parameters<typeof onGitHub>[3]) {
   const lined: Parameters<Batches["enqueue"]>[1][] = [];
   const approvedAt: string[] = [];
   const batches = {
@@ -157,9 +157,10 @@ export async function onGitHubInBatches() {
     },
     standing: () => undefined,
     status: () => undefined,
+    placeOf: () => undefined,
     sentBack: () => [],
   } as unknown as Batches;
-  const at = await onGitHub(undefined, undefined, () => batches);
+  const at = await onGitHub(undefined, undefined, () => batches, theirs);
   at.repos.configure(at.task.repoId as string, { delivery: "queue-pr" });
   Object.assign(at.forge, {
     mergeWays: async () => ({ squash: true, rebase: true, merge: true }),
@@ -167,7 +168,7 @@ export async function onGitHubInBatches() {
       approvedAt.push(head);
     },
   });
-  return { at, lined, approvedAt };
+  return { at, batches, lined, approvedAt };
 }
 
 /** The merge card a contributor's pull request was approved on: one naming its review, or its saved story's. */

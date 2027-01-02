@@ -118,6 +118,10 @@ export function HooksRow() {
             data-hooks-list=""
             style={{
               flexBasis: "100%",
+              // As a flex item its automatic minimum is the longest unbreakable
+              // matcher or path, which would stretch every hook card past the row.
+              minWidth: 0,
+              overflowWrap: "break-word",
               display: "flex",
               flexDirection: "column",
               gap: "var(--space-3)",
@@ -476,6 +480,11 @@ export function HookEntry({
         </div>
       ) : null}
       {hook.if !== undefined && !hook.notRun ? <IfIgnored rule={hook.if} /> : null}
+      {hook.mayRun !== undefined ? (
+        <div style={QUIET} data-hook-may-run="">
+          {m.settingsHooksMayRun({ program: hook.mayRun })}
+        </div>
+      ) : null}
       <HookRuns hook={hook} />
       {approved && state !== "on" ? <ApprovedCopy row={row} approved={approved} /> : null}
       <SettingError error={error ?? null} />

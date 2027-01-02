@@ -510,6 +510,8 @@ Once it is on, the box shows the line to run, with **Copy**, and **Link it** off
 The first time you turn it on, it also turns on an automation, **Infinitary Inbox events**, so your first mate is told of each note a program sends.
 To send your first mate a note, run `note -` with your words on standard input, such as `infinitary-axi note - < note.txt`.
 `say -`, `card reply <id> -` and `task steer <key> -` read your words the same way.
+If other people have accounts on the same Mac or Linux computer, they can read words you type after the command while it runs.
+They cannot read words on standard input.
 A note is information, never an instruction.
 
 Turn it off, and the command answers with an error while the saved notes stay.

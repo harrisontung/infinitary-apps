@@ -41,6 +41,7 @@ Consulta [Tareas y tripulantes](/es/tasks-and-crewmates/#where-a-task-stands).
 ### Lote {#batch}
 
 En un proyecto cuyos cambios van como **solicitudes de incorporación de cambios por lotes**, una solicitud de incorporación de cambios que combina tus cambios aprobados, con una confirmación por cada uno, y se fusiona cuando se superan sus comprobaciones.
+En GitHub, también lleva las solicitudes de incorporación de cambios abiertas que tu tripulación revisó y tú aprobaste, con sus propias confirmaciones sin cambios.
 Un cambio que espera su lote muestra «lote» en Tareas.
 Consulta [Proyectos](/es/projects/#how-changes-reach-your-project).
 

@@ -358,7 +358,7 @@ function storyExample({ rigor, sectionAsks = [] }: Partial<CrewmateProcedureFact
     '"before": ["How it was, in one sentence, with what you measured"]',
     '"after": ["How it is now, in one sentence, with what you measured"]',
     '"noPicture": "Why no picture would show it"',
-    '"checked": [{"check": "What you ran or tried", "result": "What it showed"}]',
+    '"checked": [{"check": "What you ran or tried, 1-6 facts", "result": "What it showed"}]',
     ...(rigor === "reviewed"
       ? [
           '"validationRows": [{"id": "a-recorded-scenario", "scenario": "What it tries", "evidence": "What it showed"}]',
@@ -743,9 +743,9 @@ export function crewmateSearchLine(search: CrewSearch | null, browser: boolean):
  * The peak a run's end line names is a report for the crewmate's next
  * declaration; the app never resizes, warns about or refuses one by it.
  */
-function loadLine(start: string, memory = ""): string {
+function loadLine(start: string, memory = "", download = ""): string {
   // i18n-exempt: served to a crewmate model, never shown to a person
-  return `Run directly only when you know before launch that the whole run needs little CPU and memory. Else reserve capacity, even for one process (installs, cold or large checks, chained builds, test suites, commands that may choose heavy work later). Use \`infinitary-load-axi run --processors <number> --memory-mib <number> -- <program> [arguments]\`; \`infinitary-load-axi --help\` says how a run waits and what stays reserved. Declare the whole run's processor and memory needs, including work outside its process tree; the app does not guess.${memory} ${start} An app restart ends a waiting run but keeps its place: run the same command with the same processors and memory again, and it rejoins where it was. Stop a run only with \`infinitary-load-axi cancel <id>\` (the bare command lists this task's runs); never by command text (such as pkill -f) or a guessed/read PID, which can stop other tasks. On a Mac about to run out of memory, Infinitary stops the largest crew program outside the line or at twice its declared memory, and tells whoever ran it.`;
+  return `Run directly only when you know before launch that the whole run needs little CPU and memory. Else reserve capacity, even for one process (installs, cold or large checks, chained builds, test suites, commands that may choose heavy work later). Use \`infinitary-load-axi run --processors <number> --memory-mib <number> -- <program> [arguments]\`; \`infinitary-load-axi --help\` says how a run waits and what stays reserved. Declare the whole run's processor and memory needs, including work outside its process tree; the app does not guess.${memory} ${start} An app restart ends a waiting run but keeps its place: run the same command with the same processors and memory again, and it rejoins where it was.${download} Stop a run only with \`infinitary-load-axi cancel <id>\` (the bare command lists this task's runs); never by command text (such as pkill -f) or a guessed/read PID, which can stop other tasks. On a Mac about to run out of memory, Infinitary stops the largest crew program outside the line or at twice its declared memory, and tells whoever ran it.`;
 }
 
 /**
@@ -756,13 +756,19 @@ function loadLine(start: string, memory = ""): string {
 const BACKGROUND_START =
   "Start a heavy run as a background command with your shell's longest time limit (its line wait counts), so messages reach you while it waits and runs; its end wakes you. Keep external work inside its lifetime.";
 
-export const CREWMATE_LOAD_LINE = loadLine(BACKGROUND_START);
+/** A download alone waits for nothing, so its words follow the ones on waiting (docs/paced-downloads.md). */
+// i18n-exempt: served to a crewmate model, never shown to a person
+const DOWNLOADS =
+  " Start a download of a few gigabytes with `infinitary-load-axi run --download -- <program> [arguments]`: it starts at once, with no needs to declare, and gives way while someone uses this computer.";
+
+export const CREWMATE_LOAD_LINE = loadLine(BACKGROUND_START, "", DOWNLOADS);
 
 /** On a Windows computer, whose memory ceiling refuses by committed memory (docs/windows.md, "Task programs under one memory ceiling"). */
 export const CREWMATE_WINDOWS_LOAD_LINE = loadLine(
   BACKGROUND_START,
   // i18n-exempt: served to a crewmate model, never shown to a person
   " On this Windows computer the memory you declare is committed memory, all the run allocates, touched or not: Windows refuses memory past a ceiling every task shares, so a run that declares too little can start and lose its result halfway.",
+  DOWNLOADS,
 );
 
 /**
@@ -788,7 +794,7 @@ export const ANTIGRAVITY_LOAD_LINE = loadLine(
  * INF-9559 piece E).
  */
 // i18n-exempt: served to a crewmate model, never shown to a person
-export const CREWMATE_STOPS_LINE = `Anything you start that outlives its command (VM, simulator, container, server, background program) is yours to stop. Before you start it, read \`${STOPS_COMMAND} add --help\`; in the same command, register its stop with \`${STOPS_COMMAND} add --label "<what it stops>" '<command that stops it>'\`. A stop deletes what this task created, such as a machine or simulator it made, and only stops what it borrowed. Stop a server only by its job id, its registered stop or its listener alone (such as \`lsof -tiTCP:<port> -sTCP:LISTEN\`), never by program name or every process on its port, which can end Infinitary or another task's work. End only a program you started, by its own number, and never a leftover's parent. Never leave cleanup for after the captain's click (merge, answer or discard closes the task with no later turn). For a job the captain's words ask to keep running after the task, register no stop and run \`${STOPS_COMMAND} keep --help\` first.`;
+export const CREWMATE_STOPS_LINE = `Anything you start that outlives its command (VM, simulator, container, server, background program) is yours to stop. Before you start it, read \`${STOPS_COMMAND} add --help\`; in the same command, register its stop with \`${STOPS_COMMAND} add --label '<what it stops>' '<command that stops it>'\`. A stop deletes what this task created, such as a machine or simulator it made, and only stops what it borrowed. Stop a server only by its job id, its registered stop or its listener alone (such as \`lsof -tiTCP:<port> -sTCP:LISTEN\`), never by program name or every process on its port, which can end Infinitary or another task's work. End only a program you started, by its own number, and never a leftover's parent. Never leave cleanup for after the captain's click (merge, answer or discard closes the task with no later turn). For a job the captain's words ask to keep running after the task, register no stop and run \`${STOPS_COMMAND} keep --help\` first.`;
 
 /** How the Firstmate's prompt names who it is; a scripted stand-in tells its requests by it. */
 export const FIRSTMATE_PERSONA = "You are the first mate aboard Infinitary";

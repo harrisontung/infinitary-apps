@@ -778,14 +778,14 @@ export class CheckWatcher {
     const target = record?.delivery?.checkTarget;
     const batch = record?.delivery?.queueStatus;
     const outside =
-      target?.batch === true && isForkReview(target)
+      target?.batch === true
         ? batch?.head === head && batch?.leftOut
           ? "left-out"
           : "failed"
         : undefined;
     return {
       ...facts,
-      approval: `${keptApprovalLine(kept)} ${coveredNextStep(kept, failure, outside)}`,
+      approval: `${keptApprovalLine(kept)} ${coveredNextStep(kept, failure, outside, target !== undefined && !isForkReview(target))}`,
     };
   }
 

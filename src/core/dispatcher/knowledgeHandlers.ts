@@ -1,6 +1,7 @@
 import type { CoreInvokeChannel, InvokeRequest, InvokeResponse } from "@shared/ipc";
 import { KNOWLEDGE_OFF } from "@shared/knowledge";
 import type { CoreServices } from "../coreServices";
+import type { DirectionBy } from "../knowledge/directions";
 import { resolveDirectionUntil } from "../orchestrator/directionsUntilTask";
 
 type KnowledgeHandlers = {
@@ -37,11 +38,9 @@ export function knowledgeHandlers(
     "inf:knowledge:directions": (args = { scope: "all" }) =>
       knowledgeOf(services).directions.page(args),
     "inf:knowledge:direction": (args) => knowledgeOf(services).directions.read(args),
-    "inf:knowledge:direction:set": (change, heardAt?: number) =>
-      knowledgeOf(services).directions.change(
-        resolveDirectionUntil(services.tasks, change),
-        heardAt,
-      ),
+    // `by` is the dispatcher's own second argument (`heardFromActor`), which no request can carry.
+    "inf:knowledge:direction:set": (change, ...by: DirectionBy[]) =>
+      knowledgeOf(services).directions.change(resolveDirectionUntil(services.tasks, change), by[0]),
     "inf:knowledge:refs": (args) => {
       const { window, directions } = knowledgeOf(services);
       const read = window.refs(args);

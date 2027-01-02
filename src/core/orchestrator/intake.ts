@@ -94,6 +94,8 @@ export type TaskIntakeHost = {
   /** Let go of a crewmate's session (`CrewSessions.releaseSession`); `ended` when its task stops here. */
   releaseSession(runtime: TaskRuntime, ended?: boolean): void;
   forgetRuntime(taskId: string): void;
+  /** Saves a finished turn that waits; throws while the disk refuses it (`UnsavedWrites.saveTurnEnd`). */
+  saveTurnEnd(taskId: string): void;
   /** The interrupt request or outcome's timeline event. */
   recordInterrupt(
     taskId: string,
@@ -130,8 +132,8 @@ export type TaskIntakeHost = {
   ): Promise<void>;
   /**
    * Whether a standing direction could set new work's merging as it starts
-   * in this project: the merge decision use is on and a direction heard from
-   * the captain is served to its crew (`CaptainOverrides.startDirectionServed`).
+   * in this project: the merge decision use is on and a direction the
+   * captain confirmed is served to its crew (`CaptainOverrides.startDirectionServed`).
    */
   directionCanSetMerging(repoId: string): boolean;
   /** A started task the first mate's answer did not wait for; a failure wakes it. */
@@ -295,7 +297,7 @@ export class TaskIntake {
      * What the first mate's spawn said of its merging beside autonomy_ask:
      * `project` when it left merging to the project on purpose, `unsaid`
      * when it said nothing, which a project change started now is refused
-     * for while a heard direction could set it (`directionCanSetMerging`).
+     * for while a confirmed direction could set it (`directionCanSetMerging`).
      * The app's own starts pass none.
      */
     merging?: "project" | "unsaid";
@@ -500,6 +502,8 @@ export class TaskIntake {
       },
       intent,
     );
+    // Before the fresh row exists: the attempt it replaces is let go with its last turn saved.
+    if (escalation) this.host.saveTurnEnd(escalation.previous.id);
     const graph = {
       ...(placement.parentId ? { parentId: placement.parentId } : {}),
       ...(input.priority !== undefined ? { priority: input.priority } : {}),
@@ -538,7 +542,7 @@ export class TaskIntake {
 
     // A standing direction sets merging only as work starts (docs/delivery-
     // rigor.md, "Merging set at start from a direction"), and this work starts
-    // in this call: while one heard from the captain could set it, a change
+    // in this call: while one the captain confirmed could set it, a change
     // in a project that asks first, whose spawn said nothing of its merging,
     // is refused before a row exists. A project that merges on its own needs
     // no direction to merge, so its spawn passes.
@@ -580,6 +584,8 @@ export class TaskIntake {
     // the claimed row instead of asking the first mate for the go again, and
     // the start reads the record once the attempt is closed.
     const superseded = escalation ? this.applyEscalation(escalation, taskId) : undefined;
+    // A start refused at once throws past the await below, and a rejection nobody hears is unhandled.
+    superseded?.catch(() => {});
     const started = this.host.startBehind(taskId, {
       requested: { by: "firstmate", spawned: true },
       message: { attachments: input.attachments ?? [], files: input.messageFiles ?? [] },

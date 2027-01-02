@@ -213,6 +213,10 @@
   line-height: var(--leading-body);
   overflow-wrap: anywhere;
 }
+[data-now-queue-wait][data-now-refusal] {
+  color: var(--danger);
+  font-family: inherit;
+}
 /* Where the typed words matched a row found in earlier work: one line,
    cut at the row's end. */
 [data-now-match] {

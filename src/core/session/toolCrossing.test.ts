@@ -1,69 +1,9 @@
 import { createHash } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import type { WorkInvokeChannel } from "@shared/ipc";
-import { workRequests } from "@shared/work";
 import { describe, expect, it } from "vitest";
-import { scratchDir } from "../../../tests/helpers/scratchDirs";
-import { PlacedTasks } from "../helper/placedTasks";
-import { type TaskAsks, toolCallbacks } from "../helper/toolCallbacks";
-import { answerCall, type CallbackReach, type CallingTask } from "../placed/placedCallbacks";
-import type { CrewmateToolDelegate } from "./tools";
-
-const TASK = "task-crossing";
-const EVERY_CHANGE = [
-  "followup-build-rows",
-  "report-waits-on",
-  "tasks-tag",
-  "tasks-side-effect",
-  "tasks-batches",
-  "task-markers",
-  "check-list-card",
-  "read-many-runs",
-];
-
-/**
- * A computer that runs work, asking a home over the wire: each request is
- * parsed by its declared schema as the connection parses it, then answered
- * by the home's own `answerCall` with the home's callbacks.
- */
-function crossing(
-  home: Partial<CrewmateToolDelegate>,
-  homeChanges: readonly string[],
-  // A stand-in home that takes each proof piece, for a report that sends proof before it.
-  takesMedia = false,
-) {
-  const asked: WorkInvokeChannel[] = [];
-  const placed = {
-    task: TASK,
-    deviceId: "work-computer",
-    ledger: { begin: () => {} },
-    live: async () => ({ callbacks: home }),
-  } as unknown as CallingTask;
-  const asks: TaskAsks = {
-    task: TASK,
-    call: async (channel, fields) => {
-      asked.push(channel);
-      if (takesMedia && channel === "inf:work:media") return undefined as never;
-      const [request] = workRequests[channel as keyof typeof workRequests].request.parse([
-        { task: TASK, ...fields },
-      ]);
-      const home = {
-        host: () => undefined,
-        asksRunWatch: () => true,
-      } as unknown as CallbackReach;
-      return answerCall(home, placed, channel, request as Record<string, unknown>);
-    },
-    withDeadline: (_channel, run, toolSignal) => run(toolSignal ?? new AbortController().signal),
-    log: () => {},
-  };
-  const tasks = new PlacedTasks(scratchDir("infinitary-tool-crossing-"));
-  return {
-    asked,
-    tasks,
-    computer: toolCallbacks(asks, tasks.ensure(TASK), { tasks, homeChanges: () => homeChanges }),
-  };
-}
+import { crossing, EVERY_CHANGE, CROSSING_TASK as TASK } from "../../../tests/helpers/toolCrossing";
+import type { PlacedTasks } from "../helper/placedTasks";
 
 describe("a crewmate tool on a computer that runs work", () => {
   // INF-8661's plan, part 8: file_followup carries issue and startAs, so the

@@ -272,6 +272,11 @@ export type VoiceInputProps = {
    * one to interrupt and no room is kept for it.
    */
   interrupt?: { onInterrupt: () => void; stopping: boolean } | undefined;
+  /**
+   * At rest beside a card on a phone: one line whatever the draft holds, with
+   * no Add files and no row above or below the text but its attachments.
+   */
+  oneLine?: boolean;
 };
 
 /** The field stops growing here and scrolls inside (design skill, "Shape"). */
@@ -630,6 +635,7 @@ export function VoiceInput({
   files,
   call,
   interrupt,
+  oneLine = false,
 }: VoiceInputProps) {
   const recording = mode === "recording";
   const text = value ?? "";
@@ -659,7 +665,7 @@ export function VoiceInput({
   const multiLine = text.includes("\n") || wrapped || hasChips;
   // A slash command being typed shows the foot row, whose hint names it.
   const slash = typingSlashCommand(text);
-  const foot = multiLine || recording || slash || replacing;
+  const foot = recording || (!oneLine && (multiLine || slash || replacing));
   const onCall = call?.face != null;
   const callAnywhere = onCall || call?.other != null;
   // The Call button stands where Submit does, while there is nothing to send.
@@ -672,7 +678,7 @@ export function VoiceInput({
   // placeholder centers on the input; the Call button fills that column itself.
   const endPad = foot
     ? FIELD_PAD + column * (interrupt ? 2 : 1)
-    : files && !disabled && text === "" && !startCall
+    : files && !disabled && !oneLine && text === "" && !startCall
       ? FIELD_PAD + column
       : FIELD_PAD;
   // Over the empty field's end, the button moves nothing as it comes and goes.
@@ -770,7 +776,7 @@ export function VoiceInput({
       data-file-drop={drop.over ? "over" : files ? "ready" : undefined}
       {...drop.handlers}
     >
-      {replacing && !recording && (
+      {replacing && !recording && !oneLine && (
         <div
           data-voice-input-replaces=""
           style={{
@@ -830,7 +836,7 @@ export function VoiceInput({
           padding: "var(--space-3) 0",
         }}
       >
-        {files && !recording && !disabled ? (
+        {files && !recording && !disabled && !oneLine ? (
           // Held to the line's height, so the one-line pill never grows.
           <span style={{ display: "flex", margin: "calc(-1 * var(--space-1)) 0" }}>
             <AddFilesButton intake={files} />
@@ -850,7 +856,7 @@ export function VoiceInput({
           disabled={disabled}
           value={text}
           onChange={onChange}
-          lineCap={LINE_CAP}
+          lineCap={oneLine ? 1 : LINE_CAP}
           frame={shellEl}
           frameMaxHeight={maxHeight}
           recording={recording}

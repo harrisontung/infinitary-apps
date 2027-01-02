@@ -1,9 +1,10 @@
 /**
  * What GitHub's review says of one version, decided with no model from the reviewer's answer, the
  * focused readers' and the second reader's (docs/outside-intake.md, "Reviewed on GitHub"). Only a
- * finding the second reader holds too that names a line of the change is kept, and anything
- * unfinished, doubted or left to a person is the crew's: a missing or odd answer, or a check of
- * main's that refuses the change, can hold a version back, never pass one.
+ * finding the second reader holds too that names a line of the change is kept, and one it calls a
+ * small point sends nothing back. Anything unfinished, doubted or left to a person is the crew's: a
+ * missing or odd answer, or a check of main's that refuses the change, can hold a version back, never
+ * pass one.
  */
 
 import { passMark } from "../../intake-labels.mjs";
@@ -17,17 +18,12 @@ import { reviewMark } from "./thread.mjs";
 
 /** The most comments that ask one pull request's author for changes, the crew's and GitHub's together. */
 export const MOST_REQUESTS = 2;
-/**
- * The most changed lines of code in a version GitHub passes. On versions people had reviewed, readers
- * who cannot run anything passed larger ones whose faults showed only once `main`'s own code was tried.
- */
-export const MOST_PASSED = 20;
 /** The most commits of main it may lack: a file it never touches may have changed what it relies on, and no reader sees what main changed. */
 export const MOST_BEHIND = 1_500;
 const MOST_FINDINGS = 12;
 const MOST_WORDS = 1_200;
 
-export type Finding = { file: string; line: number; severity: "serious" | "ordinary"; title: string; problem: string; change: string };
+export type Finding = { file: string; line: number; severity: "serious" | "ordinary" | "small"; title: string; problem: string; change: string };
 type HandOver = { reason: string; why: string };
 export type Review = {
   readAll: boolean;
@@ -48,7 +44,7 @@ export type Look = { readAll: boolean; findings: Finding[] };
 export type Second = {
   readAll: boolean;
   /** `of` is the finding that one that `repeats` says again. */
-  findings: { index: number; verdict: "holds" | "fails" | "cannot-tell" | "repeats"; serious: boolean; of?: number }[];
+  findings: { index: number; verdict: "holds" | "small" | "fails" | "cannot-tell" | "repeats"; serious: boolean; of?: number }[];
   requests: { id: string; agrees: boolean }[];
   need: { agrees: boolean };
   criteria: { agrees: boolean };
@@ -64,7 +60,7 @@ const isList = (value: unknown, each: (one: Record<string, unknown>) => boolean)
 const isHandOver = (one: Record<string, unknown>) => isText(one.reason) && isText(one.why);
 
 const isFinding = (one: Record<string, unknown>) =>
-  isText(one.file) && Number.isInteger(one.line) && isOneOf(one.severity, "serious", "ordinary") && isText(one.title) && isText(one.problem) && isText(one.change);
+  isText(one.file) && Number.isInteger(one.line) && isOneOf(one.severity, "serious", "ordinary", "small") && isText(one.title) && isText(one.problem) && isText(one.change);
 
 /** The reviewer's answer when every part has the shape its prompt names, else null: a part that is missing is never read as nothing found. */
 export function readReviewAnswer(answer: unknown): Review | null {
@@ -108,7 +104,7 @@ export function readSecondAnswer(answer: unknown): Second | null {
   const agrees = (value: unknown) => isRecord(value) && typeof value.agrees === "boolean";
   const ok =
     typeof second.readAll === "boolean" &&
-    isList(second.findings, (one) => Number.isInteger(one.index) && isOneOf(one.verdict, "holds", "fails", "cannot-tell", "repeats") && typeof one.serious === "boolean" && (one.verdict !== "repeats" || Number.isInteger(one.of))) &&
+    isList(second.findings, (one) => Number.isInteger(one.index) && isOneOf(one.verdict, "holds", "small", "fails", "cannot-tell", "repeats") && typeof one.serious === "boolean" && (one.verdict !== "repeats" || Number.isInteger(one.of))) &&
     isList(second.requests, (one) => isText(one.id) && typeof one.agrees === "boolean") &&
     agrees(second.need) &&
     agrees(second.criteria) &&
@@ -200,8 +196,8 @@ function holdsBack(facts: Facts, checks: Checked): string[] {
   ];
 }
 
-/** Decides one reading. `review`, `looks` and `second` are the agents' answers as parsed JSON, null for one that never came, and `checks` is null when main's checks did not end. */
-export function decide({ facts, checks, review: reviewed, looks, second: checked, repo = DEFAULT_REPO }: { facts: Facts; checks: Checked | null; review: unknown; looks: readonly unknown[]; second: unknown; repo?: string }): Decision {
+/** Decides one reading. `review`, `looks` and `second` are the agents' answers as parsed JSON, null for one that never came, `checks` is null when main's checks did not end, and `flagged` says the model's own safeguards ended a reading. */
+export function decide({ facts, checks, review: reviewed, looks, second: checked, flagged = false, repo = DEFAULT_REPO }: { facts: Facts; checks: Checked | null; review: unknown; looks: readonly unknown[]; second: unknown; flagged?: boolean; repo?: string }): Decision {
   const kept: Finding[] = [];
   const dropped: Decision["dropped"] = [];
   const ends = (outcome: Outcome, why: string[], more: Partial<Decision> = {}): Decision => ({
@@ -219,6 +215,8 @@ export function decide({ facts, checks, review: reviewed, looks, second: checked
     ...more,
   });
   if (checks?.head !== facts.head) return ends("unfinished", ["main's checks did not end"]);
+  // Another try would read the same words, and no other model goes on with them.
+  if (flagged) return ends("crew", ["the model's safeguards ended a reading"]);
   const review = readReviewAnswer(reviewed);
   if (!review) return ends("unfinished", ["the reviewer gave no whole answer"]);
   // The second reader is not asked about a version the reviewer already leaves to a person.
@@ -247,12 +245,15 @@ export function decide({ facts, checks, review: reviewed, looks, second: checked
       drop("the second reader found it does not hold");
       // Words planted in a change may fool one reader, so a serious fault takes both to clear it.
       if (finding.severity === "serious") doubts.push(`the second reader rejects a fault a reader calls serious, at ${finding.file}:${finding.line}`);
+    } else if (verdict.verdict === "small") {
+      drop("it is a small point, which sends nothing back by itself");
+      if (finding.severity === "serious" || verdict.serious) doubts.push(`the readers differ on whether a fault is small or serious, at ${finding.file}:${finding.line}`);
     } else if (verdict.verdict === "repeats") {
       drop("another finding says the same");
       // Only one judged by itself carries it: two that name each other would drop the fault.
       const judged = verdict.of === undefined || verdict.of === at ? undefined : verdictAt(verdict.of);
       if (judged === undefined || judged === "repeats") doubts.push(`the second reader names no judged finding that ${finding.file}:${finding.line} repeats`);
-      else if (judged === "fails" && finding.severity === "serious") doubts.push(`the second reader rejects a fault a reader calls serious, at ${finding.file}:${finding.line}`);
+      else if ((judged === "fails" || judged === "small") && finding.severity === "serious") doubts.push(`the second reader rejects a fault a reader calls serious, at ${finding.file}:${finding.line}`);
       else standIns.push({ finding, of: verdict.of as number });
     } else if (verdict.verdict === "cannot-tell") {
       drop("the second reader could not tell");
@@ -275,7 +276,9 @@ export function decide({ facts, checks, review: reviewed, looks, second: checked
       doubts.push(`a fault both readers hold, at ${finding.file}:${finding.line}, was left out as the repeat of one about a line already read`);
   if (doubts.length > 0) return ends("crew", doubts);
   if (second.missed.length > 0) return ends("crew", second.missed.map((each) => `the second reader found what the review left out, at ${each.file}:${each.line}: ${each.problem}`));
-  if (review.verdict === "changes" && review.findings.length === 0 && !review.requests.some((each) => each.verdict === "open")) return ends("crew", ["the reviewer asks for changes and names none"]);
+  // Small points alone name no change, unless the second reader makes one of them a request.
+  const names = review.requests.some((each) => each.verdict === "open") || (kept.length > 0 ? review.findings.length > 0 : review.findings.some((each) => each.severity !== "small"));
+  if (review.verdict === "changes" && !names) return ends("crew", ["the reviewer asks for changes and names none"]);
   if (kept.length > MOST_FINDINGS) return ends("crew", [`it has ${kept.length} findings, more than one comment asks for`]);
 
   // Earlier requests.
@@ -300,7 +303,7 @@ export function decide({ facts, checks, review: reviewed, looks, second: checked
       yes = `It is accepted: it does what [#${need.issue}](https://github.com/${repo}/issues/${need.issue}) asks, which the project already agreed to.`;
     else if (fits && need.kind === "bug" && need.where) yes = "It is accepted: it fixes a bug that is on `main` today.";
     if (yes === null) return ends("crew", ["the need is not one the project already agreed to, or a reader could not confirm it"]);
-  } else if (criteria.strategy === "against" || criteria.duplicate !== null || !second.criteria.agrees) return ends("crew", ["a reader doubts the project still wants it"]);
+  } else if (criteria.strategy === "against" || !second.criteria.agrees) return ends("crew", ["a reader doubts the project still wants it"]);
 
   // What is said.
   const reply = facts.kind === "reply" ? review.reply : null;
@@ -328,11 +331,11 @@ export function decide({ facts, checks, review: reviewed, looks, second: checked
   if (held.length > 0) return ends("crew", held);
   const why = [
     ...(facts.inGitHub.length > 0 ? [`nothing to change, and it changes ${facts.inGitHub.join(", ")}, whose checks a maintainer starts`] : []),
-    ...(facts.code > MOST_PASSED ? [`nothing to change, and it changes ${facts.code} lines of code, more than the ${MOST_PASSED} GitHub passes`] : []),
     ...(facts.behind > MOST_BEHIND ? [`nothing to change, and it lacks ${facts.behind} commits of main, more than the ${MOST_BEHIND} GitHub passes`] : []),
   ];
   if (why.length > 0) {
     return yes ? send({ kind: "accept", findings: [], stands: [], answer }, why) : ends("crew", why);
   }
-  return send({ kind: "pass", findings: [], stands: [], answer });
+  // Each of two accepted ones for the same thing is judged by itself; the maintainer picks which goes in.
+  return send({ kind: "pass", findings: [], stands: [], answer }, criteria.duplicate === null ? [] : [`another open pull request, #${criteria.duplicate}, covers the same thing`]);
 }

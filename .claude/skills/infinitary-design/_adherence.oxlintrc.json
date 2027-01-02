@@ -144,8 +144,8 @@
         "message": "<QuotaMeter> pace must be one of 'ahead' | 'on_pace' | 'behind' | 'unknown'."
       },
       {
-        "selector": "JSXOpeningElement[name.name='ResponseCard'] > JSXAttribute > JSXIdentifier[name!=/^(?:kind|kindChip|chrome|recordTaskId|title|titleWords|taskKey|reviewFinding|quick|theirs|meta|place|model|actions|attachment|comment|commentEnd|facts|factsLine|aside|closeRef|corner|pointAt|children|width|minHeight|surface|headExtra|revised|asked|unsafeData|capture|footer|bare|style|bodyStyle|bodyRef|key|ref|className|style|children)$/]",
-        "message": "<ResponseCard> doesn't accept that prop. Declared props: kind, kindChip, chrome, recordTaskId, title, titleWords, taskKey, reviewFinding, quick, theirs, meta, place, model, actions, attachment, comment, commentEnd, facts, factsLine, aside, closeRef, corner, pointAt, children, width, minHeight, surface, headExtra, revised, asked, unsafeData, capture, footer, bare, style, bodyStyle, bodyRef."
+        "selector": "JSXOpeningElement[name.name='ResponseCard'] > JSXAttribute > JSXIdentifier[name!=/^(?:kind|kindChip|chrome|recordTaskId|title|titleWords|taskKey|reviewFinding|quick|theirs|meta|place|model|actions|attachment|comment|commentEnd|facts|factsLine|aside|closeRef|corner|pointAt|children|width|minHeight|surface|headExtra|revised|asked|unsafeData|capture|footer|bare|phone|count|thread|style|bodyStyle|bodyRef|key|ref|className|style|children)$/]",
+        "message": "<ResponseCard> doesn't accept that prop. Declared props: kind, kindChip, chrome, recordTaskId, title, titleWords, taskKey, reviewFinding, quick, theirs, meta, place, model, actions, attachment, comment, commentEnd, facts, factsLine, aside, closeRef, corner, pointAt, children, width, minHeight, surface, headExtra, revised, asked, unsafeData, capture, footer, bare, phone, count, thread, style, bodyStyle, bodyRef."
       },
       {
         "selector": "JSXOpeningElement[name.name='ResponseCard'] > JSXAttribute[name.name='kind'] > Literal[value!=/^(?:decision|note|attention|record|ended)$/]",
@@ -164,8 +164,8 @@
         "message": "<Switch> doesn't accept that prop. Declared props: checked, onChange, label, disabled, aria-label, tabIndex, off, note."
       },
       {
-        "selector": "JSXOpeningElement[name.name='VoiceInput'] > JSXAttribute > JSXIdentifier[name!=/^(?:mode|keybindHint|typingMark|disabled|value|onChange|level|onAbandon|onAccept|onSubmit|onFocusChange|onKeystroke|width|style|inputRef|shellRef|maxHeight|attachments|onAttach|onPictureTooBig|onRemoveAttachment|onPaste|pastes|onPasteText|onRemovePaste|attachedFiles|onRemoveAttachedFile|onCaretChange|onRecall|onScrollCard|replacing|files|call|interrupt|key|ref|className|style|children)$/]",
-        "message": "<VoiceInput> doesn't accept that prop. Declared props: mode, keybindHint, typingMark, disabled, value, onChange, level, onAbandon, onAccept, onSubmit, onFocusChange, onKeystroke, width, style, inputRef, shellRef, maxHeight, attachments, onAttach, onPictureTooBig, onRemoveAttachment, onPaste, pastes, onPasteText, onRemovePaste, attachedFiles, onRemoveAttachedFile, onCaretChange, onRecall, onScrollCard, replacing, files, call, interrupt."
+        "selector": "JSXOpeningElement[name.name='VoiceInput'] > JSXAttribute > JSXIdentifier[name!=/^(?:mode|keybindHint|typingMark|disabled|value|onChange|level|onAbandon|onAccept|onSubmit|onFocusChange|onKeystroke|width|style|inputRef|shellRef|maxHeight|attachments|onAttach|onPictureTooBig|onRemoveAttachment|onPaste|pastes|onPasteText|onRemovePaste|attachedFiles|onRemoveAttachedFile|onCaretChange|onRecall|onScrollCard|replacing|files|call|interrupt|oneLine|key|ref|className|style|children)$/]",
+        "message": "<VoiceInput> doesn't accept that prop. Declared props: mode, keybindHint, typingMark, disabled, value, onChange, level, onAbandon, onAccept, onSubmit, onFocusChange, onKeystroke, width, style, inputRef, shellRef, maxHeight, attachments, onAttach, onPictureTooBig, onRemoveAttachment, onPaste, pastes, onPasteText, onRemovePaste, attachedFiles, onRemoveAttachedFile, onCaretChange, onRecall, onScrollCard, replacing, files, call, interrupt, oneLine."
       },
       {
         "selector": "JSXOpeningElement[name.name='VoiceInput'] > JSXAttribute[name.name='mode'] > Literal[value!=/^(?:idle|recording)$/]",

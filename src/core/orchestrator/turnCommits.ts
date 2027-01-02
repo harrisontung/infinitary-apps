@@ -10,7 +10,7 @@ import type { CrewCore } from "./crewCore";
  * a container holds this turn's commits only after the sync.
  */
 export function readTurnCommits(
-  core: Pick<CrewCore, "options" | "tasks" | "watch">,
+  core: Pick<CrewCore, "options" | "tasks" | "watch" | "unsaved">,
   taskId: string,
 ): void {
   const { tasks } = core.options;
@@ -18,9 +18,10 @@ export function readTurnCommits(
   void syncTaskClone(tasks.get(taskId)?.worktreeDir ?? "")
     .then((apart) => {
       if (task && apart && task.branchApartAt !== apart.tip) {
-        tasks.note(taskId, said("crewmateCloneBranchApart", { branch: apart.branch }), {
-          news: true,
-        });
+        const words = said("crewmateCloneBranchApart", { branch: apart.branch });
+        core.unsaved.attempt(taskId, "branch-line", () =>
+          tasks.note(taskId, words, { news: true }),
+        );
       }
       if (task) task.branchApartAt = apart?.tip;
     })

@@ -4,6 +4,7 @@ import { type KeyedService, keyedService } from "../../../tests/helpers/keyedSer
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { PROVIDERS } from "../../../worker-environments/drivers/cloud/providers.ts";
 import { wordSaid } from "../../shared/i18n/said";
+import { CloudConnectionStore } from "../storage/cloudConnectionStore";
 import { CloudSpendingStore } from "../storage/cloudSpendingStore";
 import { type AppDatabase, openInMemoryDatabase } from "../storage/db";
 import { type CloudSandboxes, type CloudTask, cloudSandboxes } from "./cloudSandboxes";
@@ -38,6 +39,8 @@ let environments: TaskEnvironments;
 /** What the integrations' own settings say, by connection. */
 let paused: Set<string>;
 let served: Set<string>;
+/** Each batch of tasks the accounts said to read again. */
+let moved: string[][];
 
 /** The accounts as the app opens them when it starts, on the platform of that moment. */
 const open = () => {
@@ -67,6 +70,7 @@ const open = () => {
     environments: () => environments,
     now: () => Date.now(),
     changed: () => {},
+    moved: (taskIds) => moved.push(taskIds),
     address: stand.url,
     log: () => {},
   });
@@ -75,6 +79,7 @@ const open = () => {
 const none = {
   connections: () => [],
   name: () => undefined,
+  forgets: () => undefined,
   choose: () => "",
   refusal: () => undefined,
 };
@@ -85,6 +90,7 @@ beforeEach(async () => {
   secrets = integrationKeys();
   db = openInMemoryDatabase();
   paused = new Set();
+  moved = [];
   served = new Set(["e2b", "e2b-2"]);
   cloud = open();
 });
@@ -338,5 +344,64 @@ describe("a task that no cloud provider can take", () => {
     expect(refused()).toBe(
       "This computer runs Windows, where Infinitary cannot run a task in a cloud sandbox yet. In the project’s settings, set Runs on to This computer, then start the task again.",
     );
+  });
+});
+
+// The approved plan for the crew animation's provider groups (INF-24136): each task names its
+// provider "as soon as an account is picked, before the sandbox is up", says when its sandbox
+// stands still, and names no provider once it has none.
+describe("the provider of a task's sandbox", () => {
+  const gone = (environment: string) => new CloudSpendingStore(db).ended(environment);
+
+  it("is known from the pick, stands still as its time ends, and is none once it is let go", async () => {
+    vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
+    await cloud.add(e2b);
+    cloud.allow(["e2b"], ["website"]);
+    expect(cloud.sandboxOf("task")).toBeUndefined();
+    expect(moved).toEqual([]);
+
+    expect(chosen()).toBe("e2b");
+    expect(cloud.sandboxOf("task")).toEqual({ provider: "e2b", stopped: false });
+    expect(moved).toEqual([["task"]]);
+
+    spend("e2b", 0.5, "task-00000000");
+    cloud.setLimits("e2b", { limitUsd: 20, leaseMinutes: 30 });
+    // The machine that came of the pick is the same fact, so nothing is said twice.
+    expect(moved).toEqual([["task"]]);
+    vi.advanceTimersByTime(0.5 * 3_600_000 + 1000);
+    expect(cloud.sandboxOf("task")).toEqual({ provider: "e2b", stopped: true });
+    expect(moved).toEqual([["task"], ["task"]]);
+
+    gone("task-00000000");
+    cloud.setLimits("e2b", { limitUsd: 10, leaseMinutes: 30 });
+    expect(cloud.sandboxOf("task")).toBeUndefined();
+    expect(moved).toEqual([["task"], ["task"], ["task"]]);
+  });
+
+  it("follows a later pick at another provider at once, and a refused one leaves none", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    await cloud.add(e2b);
+    cloud.allow(["e2b"], ["website"]);
+    spend("e2b", 0.5, "task-00000000");
+    gone("task-00000000");
+    vi.setSystemTime(Date.now() + 1000);
+    new CloudConnectionStore(db, () => Date.now()).add({ id: "boat", provider: "boat", ref: "k" });
+    served.add("boat");
+    cloud.allow(["boat"], ["website"]);
+    paused.add("e2b");
+    expect(chosen()).toBe("boat");
+    expect(cloud.sandboxOf("task")).toEqual({ provider: "boat", stopped: false });
+    paused.add("boat");
+    expect(chosen()).toContain("is paused");
+    expect(cloud.sandboxOf("task")).toBeUndefined();
+  });
+
+  it("is the same for two accounts at one provider, and names neither account", async () => {
+    await cloud.add(e2b);
+    await cloud.add({ ...e2b, name: "E2B for the shop" });
+    spend("e2b", 0.5, "task-00000000");
+    spend("e2b-2", 0.5, "stopped-00000000");
+    const one = { provider: "e2b", stopped: false };
+    expect([cloud.sandboxOf("task"), cloud.sandboxOf("stopped")]).toEqual([one, one]);
   });
 });

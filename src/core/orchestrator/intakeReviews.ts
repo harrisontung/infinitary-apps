@@ -362,7 +362,7 @@ export class IntakeReviews {
     const card = shown ? this.host.cards.get(shown.cardId) : undefined;
     if (!shown || !card || card.taskId !== planner.id)
       throw new Error(
-        `${NOTHING_SPAWNED} ${handle} has no ready plan card up, so there is no plan to critique. A critique reads a planning task's plan card once it is up; a card that only asks a question or only shows a design is not one.`,
+        `${NOTHING_SPAWNED} ${handle} has no plan card up, so there is no plan to critique. A critique reads a card that declares parts, or a planning task's card that declares required_actions, once it is up; a card that only asks a question or only shows a design is not one.`,
       );
     const open = this.options.tasks.graph
       .children(planner.id)

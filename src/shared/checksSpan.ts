@@ -5,6 +5,7 @@ import {
   ownChecks,
   queuedSince,
   runNotStarted,
+  startsOnReady,
 } from "./checkSnapshot";
 import { FACT_GAP } from "./factGap.ts";
 import { formatTime } from "./i18n/format.ts";
@@ -48,7 +49,9 @@ export function checksSpanOf(
   if (startedAt === undefined) return null;
   if (ci === "pending") return { startedAt, finishedAt: null, joint: "for" };
   if (finishedAt === undefined) return null;
-  if (ci === "green") return { startedAt, finishedAt, joint: "in" };
+  // How long a draft's checks took says nothing of those still to come on ready.
+  if (ci === "green")
+    return own.some(startsOnReady) ? null : { startedAt, finishedAt, joint: "in" };
   if (ci === "red") return { startedAt, finishedAt, joint: "after" };
   return null;
 }

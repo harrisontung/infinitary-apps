@@ -196,17 +196,20 @@ The step's card shows the command whole, in mono, with Copy, then where to press
 The command sits in a block marked `data-inf-copy`, so its Copy is the card frame's own (docs/card-authoring.md, "Text to take out"); the card carries no script of its own.
 A window or phone app from before that Copy shows the command with no Copy, where selecting it by hand still copies it.
 Every step with a command has one completion button, I ran it myself, in every window and on the phones, so a step someone ran by hand, or from a window where Run in Terminal does not show, finishes there (INF-14990).
+Run here opens a terminal in the card itself, in every desktop window, on any computer the step names (`docs/terminals.md`, "A step in its card").
+Run in Terminal keeps the default where it shows; in any other window Run here takes that place.
 For completion `terminal` the card says the step completes when the command exits with status 0 or when the captain chooses I ran it myself, and Run in Terminal stays its default; for manual completion I ran it myself takes the place of the step's own label and is the default, unless the step names a site, whose crew's browser button is.
 
 Run in Terminal shows only in a window in front of a computer the step names (`terminalStepFor`, `src/core/connection/terminalStepCompatibility.ts`):
 
 | Where the captain is | What the card offers | Why |
 | --- | --- | --- |
-| Infinitary's window on a named computer, or a view on the first mate's Mac when `this-mac` is named | Run in Terminal, I ran it myself, the command and Copy | The terminal opens where the captain sits. |
-| A window on another computer | The command, Copy, I ran it myself, where Run in Terminal opens it, and Run over SSH when the step names the first mate’s computer | An SSH session needs no terminal on either screen. |
+| Infinitary's window on a named computer, or a view on the first mate's Mac when `this-mac` is named | Run in Terminal, Run here, I ran it myself, the command and Copy | The terminal opens where the captain sits. |
+| A window on another computer | Run here, the command, Copy, I ran it myself, where Run in Terminal opens it, and Run over SSH when the step names the first mate’s computer | The terminal in the card reaches the computer the step names; an SSH session needs no terminal on either screen. |
 | A phone | The command, Copy, I ran it myself, and where to press | A phone runs no terminal step. |
+| A window from an Infinitary without Run here | Everything else its place offers | It draws no terminal (`src/shared/contract-changes/step-terminal-here.md`). |
 | A window from an Infinitary before this change | The command and I ran it myself, with no Run in Terminal, and with Copy only from a version that draws a marked block's Copy | It cannot read the step's `terminal` (`src/shared/contract-changes/terminal-step.md`). |
-| A named computer with no display of the person's own, or no terminal the app can find | Copy and I ran it myself, after a host line says no terminal opened | Nothing can show the command there. |
+| A named computer with no display of the person's own, or no terminal the app can find | Run here, Copy and I ran it myself, after a host line says no terminal opened | Nothing can show the command there; the card can. |
 
 The press is checked again before the card closes (`TerminalSteps.check`): the step must be the generation the card shows, the window must stand in front of one of its computers (`askedInFrontOf`, the same check the file change service's restart uses), and a computer that runs work must list the change; otherwise the card stays up and says where to press, or to update that computer.
 
@@ -261,7 +264,7 @@ A step that did not run names its own reason (`adminResultSchema`, `src/shared/a
 | `changed` | The offer changed since the review, or the shell that signed in belongs to another account. |
 | `timeout` | That computer answered, but the sign-in did not finish, as when OpenSSH turns a computer away for a while after several refused sign-ins. |
 
-The same shell runs the command without standard input, so a command that needs an interactive terminal or whose sudo policy requires a terminal still needs the manual route.
+The same shell runs the command without standard input, so a command that needs an interactive terminal or whose sudo policy requires a terminal needs Run here or the manual route.
 
 After authentication the window checks it still controls the same first mate and asks that computer to check the exact offer again (`HomeAdminSteps`).
 The first mate checks the presenting card, generation, named computers and waits, and accepts a result only from the same paired computer for that outstanding run.
@@ -314,7 +317,7 @@ A wait the first mate puts on the step while its run is out, such as work it nee
 Its host button records manual completion of that generation in the closing interaction's transaction.
 A submitted stale or remounted offer refuses confirmation, a step's Decline or consequential merging before anything closes.
 The captain's own confirmation reads “Confirmed by you”, even for a terminal step.
-When exit 0 completes a terminal step, the record reads “Ran in your terminal” for a local run and “Ran over SSH” for an SSH run.
+When exit 0 completes a terminal step, the record reads “Ran in your terminal” for a local run, “Ran in its card” for Run here and “Ran over SSH” for an SSH run.
 Instructions are inert text; a confirmation runs nothing.
 Not now, the close control, navigation, replies and opening Devices do not complete the action.
 Deferred actions stay under Waiting on you in Tasks, with Show the card on the record.

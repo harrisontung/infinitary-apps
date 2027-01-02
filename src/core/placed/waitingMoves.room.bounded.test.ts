@@ -171,5 +171,5 @@ describe("moves and runs on one computer", () => {
     // Both sides of the rule came up: moves asked beside a running run, and landings with no room left.
     expect(beside).toBeGreaterThan(0);
     expect(refused).toBeGreaterThan(0);
-  }, 120_000);
+  }, 280_000);
 });

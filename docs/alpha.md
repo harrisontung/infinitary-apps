@@ -309,6 +309,7 @@ A window holds such words while a dictation records or becomes words,
 whichever field it goes to,
 while the message box,
 a reply under a card or the message box of a crewmate whose task is open holds something written there and not yet sent,
+while a choice on a card waits for Undo (`primitives/predicted-changes.md`, "The wait before a send"),
 and while any of it is on its way,
 until the first mate's computer answers,
 since a refusal puts it back (`holdsUnsentWords`,
@@ -468,7 +469,21 @@ The switch lists `alpha` and `stable`; releases of either channel also update th
 - **Full alpha checks, inherited stable checks (FI3-482).**
   Every alpha needs every Playwright journey passed on its exact files, on Linux in shards (`docs/testing.md`, "The Linux source desktop") and on the Mac, since main runs none of the old journey set (INF-2480, the captain: "old set at the release check only, from the first piece on").
   An automatic alpha whose files a green swept batch checked with every journey reuses that run and runs no lane itself (the captain on INF-2508: "Keep every journey in the batch, and let an alpha reuse them"; `docs/testing.md`, "The swept batch").
-  Any other automatic alpha calls `verify.yml` with `part: journeys` for them, and reuses the rest of the completed rolling-main run's full check without running it again: its Linux checks, the `linux-checks` lane's typecheck, lint, adherence lint and build and every Linux test group's unit, integration, probe and browser tests, and its Mac lanes' macOS unit tests, tests tagged `MAC_ONLY_TAG`, installed Claude client check, replay gate, and development package with its signature, data-folder and bundled-git checks.
+  Any other automatic alpha calls `verify.yml` with `part: journeys` for them,
+  and reuses the rest of the completed rolling-main run's full check without running it again:
+  its Linux checks,
+  the `linux-checks` lane's typecheck,
+  lint,
+  adherence lint and build and every Linux test group's unit,
+  integration,
+  probe and browser tests,
+  and its Mac lanes' macOS unit tests,
+  tests tagged `MAC_ONLY_TAG`,
+  installed Claude client check,
+  replay gate,
+  and development package with its signature,
+  data-folder,
+  bundled-git and installed-terminal checks.
   Since INF-2779 the full check's Mac work is native tests, replay and package, in two jobs since INF-10880 (the Mac's unit files, and the replay gate and package); parallel journeys; and, since INF-6249, desktop journeys in two groups (`docs/testing.md`, "E2E scheduling and launch diagnostics").
   The journeys part runs only the two journey jobs, each with only the install, the build, the recorder and the suite.
   The release also runs the update check (`mac-update.yml`, "The update check" below) on Apple silicon: the real update from the signing job's zip, once every check passed, before publication.

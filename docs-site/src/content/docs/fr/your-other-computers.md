@@ -160,8 +160,15 @@ Vos autres seconds restent, et un second gardé sur l’ordinateur que vous util
 Au premier lancement, quand rien n'a encore été configuré, rejoindre remplace plutôt le second de l’ordinateur que vous utilisez, et la question avant de rejoindre dit ce qui se passe.
 Un ordinateur qui a son propre second, ou qui exécute le travail d'un second, ne fait que piloter les seconds qu'il ajoute, et leur travail n'y tourne pas.
 
-Avec plus d'un, le coin supérieur gauche de la fenêtre nomme le second montré.
-Cliquez dessus, ou appuyez sur ⌘I (Ctrl+I sous Linux et Windows), pour changer : le menu liste chaque second et s'il répond d'ici, puis **Ajouter un autre second** et **Gérer les seconds**.
+Pour donner à un autre Mac ou ordinateur Linux son propre second, choisissez **Sur un autre ordinateur** à côté de **Installer un nouveau second** au même endroit, et saisissez l’adresse de cet ordinateur telle que vous vous y connectez en SSH.
+L’ordinateur que vous utilisez l’installe, et continue quand vous fermez les Réglages ou montrez un autre second ; quitter Infinitary l’arrête.
+Le menu en haut à gauche montre où il en est et quand il attend votre réponse.
+Quand il est prêt, cliquez sur **L’afficher et se connecter** pour lui connecter un abonnement ; d’ici là, la fenêtre garde le second qu’elle montre.
+Un compte qui exécute déjà le travail d’un second ne peut pas avoir le sien : utilisez un autre compte là-bas.
+
+Le coin supérieur gauche de la fenêtre nomme le second montré.
+Cliquez dessus, ou appuyez sur ⌘I (Ctrl+I sous Linux et Windows), pour ouvrir un menu : il liste chaque second et s'il répond d'ici, pour que vous puissiez changer, puis **Installer un nouveau second**, **Se connecter à un second existant**, qui ouvre **Rejoindre par son adresse**, et **Gérer les seconds**.
+Là où rejoindre remplacerait le second de l’ordinateur que vous utilisez, ce coin reste vide.
 Chaque second que vous gardez et qui n'est pas montré envoie ses cartes ici en notifications, chacune à son nom ; cliquez sur l'une d'elles pour montrer ce second et sa carte.
 
 La ligne de chaque second dans Réglages → **Appareils** propose **Quitter**, qu’il soit montré ou non.
@@ -235,7 +242,6 @@ Infinitary envoie à cet ordinateur l’historique du projet, et le travail de c
 
 Quand l’app choisit l’ordinateur d’une tâche, vos consignes permanentes peuvent dire lequel prend le travail, comme « fais le travail de facturation sur l’iMac » ou « pas pendant que je l’utilise ».
 Elle les lit au démarrage de la tâche, et la tâche attend tant qu’une consigne écarte pour l’instant le nouveau travail d’un ordinateur.
-Elle ne suit une consigne sur l’utilisation d’un ordinateur que lorsqu’un de vos propres modèles fait le choix, pas **Jev** ni un autre modèle de décision.
 Un ordinateur Linux ne peut pas savoir si quelqu’un l’utilise.
 Une tâche que vous lancez avec **Démarrer maintenant** démarre quand même.
 Réglages → **Appareils** cite la consigne sur la ligne de chaque ordinateur, et l’**Activité** de la tâche indique quelle consigne elle a suivie.
@@ -283,6 +289,7 @@ La fiche de la tâche montre alors une exécution qui attend son tour, et elle d
 Le désactiver pendant que des exécutions attendent demande d’abord confirmation et indique combien démarrent aussitôt.
 Les exécutions déjà en cours continuent dans les deux cas.
 Après la mise à jour qui l’a ajouté, un ordinateur dont l’équipage avait des exécutions en attente ou en cours l’a gardé activé ; les autres commencent avec lui désactivé.
+Quand il est activé, votre équipage lance aussi un téléchargement de quelques gigaoctets de façon qu’il cède le passage : pendant que vous utilisez cet ordinateur, ou, sur celui de votre second, pendant que vous êtes devant n’importe quelle fenêtre ou téléphone, tout le reste sur sa connexion reste rapide, et quand personne n’est là, le téléchargement va à pleine vitesse. Les envois et certains outils, comme la récupération d’images Docker, ne cèdent pas le passage.
 
 Quand un autre ordinateur peut prendre ce travail maintenant, il n’attend pas des heures.
 Quand une exécution attend depuis 30 minutes, l’app déplace sa tâche vers un ordinateur qui prend du travail, a encore plus de 30 minutes dans ses horaires, n’a aucune exécution lourde en attente et a de la place pour elle, sauf si vous avez choisi ou gardé l’ordinateur de la tâche ou si vos consignes disent autre chose.
@@ -307,6 +314,8 @@ Une tâche démarrée peut passer sur un autre ordinateur qui exécute le travai
 Ouvrez sa fiche et appuyez sur **Déplacer vers un ordinateur**, puis choisissez sa destination.
 Elle garde sa clé, sa branche, ses fichiers et sa fiche.
 La tâche se déplace une fois que son équipier a fini ce qu’il fait ; d’ici là, vous pouvez appuyer sur **Annuler le déplacement**.
+Dans l’animation de l’équipage, groupée par ordinateur, son équipier continue de travailler à sa place tant que le déplacement attend, et quelques-unes de ses lignes se tendent vers l’autre ordinateur.
+Quand son travail passe de l’un à l’autre, l’équipier est dessiné à moitié sur chaque ordinateur jusqu’à son arrivée, et son résumé dit où il va.
 
 Quand l’ordinateur sur lequel une tâche s’exécute est éteint ou hors de portée, **Déplacer vers un ordinateur** fonctionne quand même.
 La tâche reprend alors à partir du commit le plus récent que l’ordinateur où vit votre second en a rapporté.
@@ -345,10 +354,14 @@ Ce que cet ordinateur exécutait déjà pour vous revient à votre second : ses 
 Si votre second s’y est installé avec une version antérieure, il fait de même au premier démarrage après une mise à jour, et Activité le dit une fois ; s’il n’y arrive pas, la ligne de cet ordinateur dans Réglages → **Appareils** le dit, son travail continue comme avant, et votre second réessaie après sa prochaine mise à jour.
 Quand un ordinateur manque de l’espace disque dont le déplacement a besoin, **Chercher de l’espace à libérer** sous cette ligne demande à votre second d’y regarder ; sa carte liste ce qui peut partir, et rien n’est supprimé sans votre choix.
 
+Quand le nouvel ordinateur cesse de répondre pendant le déplacement de vos tâches démarrées, le déplacement le dit et l’interroge à nouveau pendant une minute avant d’abandonner.
 Pendant que le déplacement se termine là-bas, Infinitary n’ouvre sur le nouvel ordinateur qu’une fenêtre disant que votre second s’y déplace ; rouvrez-le dans quelques minutes.
 Si le déplacement ne peut pas se terminer, le nouvel ordinateur annule ce que le déplacement a changé, et votre second redémarre là où il était.
 Quand un programme y a ouvert un fichier dont cela a besoin, les deux ordinateurs nomment le fichier : fermez ce programme, et le nouvel ordinateur continue tout seul.
 Tout ce que votre second y a écrit avant cela est conservé, jamais supprimé, et l’ordinateur qu’il a quitté nomme le dossier.
+
+Après le déplacement, l’ordinateur que votre second a quitté met ses anciens fichiers de côté, sans rien supprimer.
+Quand un autre programme y a ouvert l’un d’eux, Infinitary nomme le fichier : fermez ce programme et choisissez **Réessayer**, ou redémarrez cet ordinateur.
 
 ## Garder une copie sur un autre ordinateur {#keep-a-copy-on-another-computer}
 
